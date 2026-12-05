@@ -1,6 +1,6 @@
 # The King-Gallery — Development Roadmap
 
-Status: Phase 0 baseline complete; Phase 1 foundation complete; Phase 2 database and core business services complete and live-verified against the dedicated Supabase project (one follow-up migration `20261206000400_harden_service_role_grants.sql` ready for owner apply to revoke Supabase-inherited default `DELETE` on `store_settings` and `UPDATE` on `order_items`). Read AGENTS.md, PROJECT_SPEC.md and ARCHITECTURE.md before each phase. Read Tripleo handover and relevant source selectively; reference repository is read-only. Do not proceed beyond current phase until owner approves it. No automated test code of any kind.
+Status: Phase 0 baseline complete; Phase 1 foundation complete; Phase 2 database and core business services complete and fully live-verified against the dedicated Supabase project (Migrations 1–4 applied and verified across service_role, anon, and authenticated roles). Read AGENTS.md, PROJECT_SPEC.md and ARCHITECTURE.md before each phase. Read Tripleo handover and relevant source selectively; reference repository is read-only. Do not proceed beyond current phase until owner approves it. No automated test code of any kind.
 
 ## Workflow for every phase
 
@@ -26,14 +26,13 @@ Acceptance: app starts, minimal pages render, lint/typecheck/build pass; no test
 
 Suggested commit: `chore: initialize King-Gallery project foundation`
 
-## Phase 2 — Database and core business services (complete — live verified; Migration 4 apply pending owner)
+## Phase 2 — Database and core business services (complete — fully live verified)
 
 Goal: new relational schema and authoritative rules supporting all later surfaces.
 
 - [x] Write fresh versioned migrations for dynamic universities/collections/products/images, settings, pickup points, per-size surcharges, orders/items snapshots, durable submission identity and rate limiting. Add explicit RLS/grants, indexes, transactional RPCs and constraints. Review catalog cascade vs order history, integer money, delivery/status constraints and lookup normalization.
 - [x] Implement typed repositories, domain contracts, pricing/shipping/discount rules, product eligibility, stable order/item identity, validated settings/default copy, idempotency and safe transactional persistence. Keep media compensation boundaries explicit. Provide only owner-approved seed values; use no real customer data from Tripleo.
-- [x] Verify live dedicated Supabase project against Migrations 1–3: all 10 tables, structural `store_settings` defaults, triggers, constraints, RPC atomicity/rollback, concurrent idempotency, stale-quote/pricing guards, cascade delete snapshot preservation, shared-media protection, and concurrent rate limiting verified with clean database teardown.
-- [ ] Owner applies follow-up migration `20261206000400_harden_service_role_grants.sql` (revoking Supabase-inherited `DELETE` on `store_settings` and `UPDATE` on `order_items` from `service_role`) and confirms `anon`/`authenticated` JWT denial via Supabase Dashboard / publishable key if desired.
+- [x] Verify live dedicated Supabase project against Migrations 1–4: all 10 tables (exact 140-column TypeScript alignment), structural `store_settings` defaults, triggers, constraints, RPC atomicity/rollback, concurrent idempotency, stale-quote/pricing guards, cascade delete snapshot preservation, shared-media protection, concurrent rate limiting, `service_role` least-privilege revokes (`DELETE store_settings` and `UPDATE order_items` denied `42501`), and `anon`/`authenticated` `42501` denial across all 10 tables and 12 RPCs, with clean zero-residue database teardown.
 
 Acceptance: manual SQL inspection confirms tables, constraints, grants and no browser access; manually inspect known pricing examples (40/45/50 shipping, pickup zero, per-size surcharge, discount threshold), catalog hierarchy and snapshot deletion safety. Check submission uniqueness and RPC atomicity manually in disposable environment; no automated test scripts. Lint/typecheck/build. Report any unverified live operations.
 
