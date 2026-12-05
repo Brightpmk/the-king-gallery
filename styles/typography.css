@@ -1,0 +1,120 @@
+/* ==========================================================================
+   Typography — Editorial Serif Headings + Bilingual English / Thai Roles
+   ========================================================================== */
+
+.display-xl {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(2.25rem, 8.5vw, 4.5rem);
+  font-weight: 500;
+  line-height: 0.98;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+  color: var(--ink);
+}
+
+.display-lg {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.625rem, 5.5vw, 2.5rem);
+  font-weight: 500;
+  line-height: 1.08;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+  color: var(--ink);
+}
+
+.display-md {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.25rem, 3.8vw, 1.625rem);
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+
+.eyebrow {
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+.lede {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.68;
+  color: var(--ink-2);
+  text-wrap: pretty;
+}
+
+.body-sm {
+  font-size: 0.875rem;
+  line-height: 1.55;
+  color: var(--ink-2);
+}
+
+.caption {
+  font-size: 0.78125rem;
+  line-height: 1.45;
+  color: var(--ink-3);
+}
+
+.serif-italic {
+  font-family: var(--font-serif);
+  font-style: italic;
+}
+
+/* ── Thai typographic roles ──────────────────────────────────────────────── */
+
+.th-body {
+  font-size: var(--th-body-size);
+  font-weight: var(--th-body-weight);
+  line-height: var(--th-body-line);
+  letter-spacing: var(--th-tracking);
+  text-transform: none;
+  color: var(--th-muted);
+  overflow-wrap: anywhere;
+}
+
+.th-label {
+  font-size: var(--th-label-size);
+  font-weight: var(--th-label-weight);
+  line-height: var(--th-label-line);
+  letter-spacing: var(--th-tracking);
+  text-transform: none;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.th-section-label {
+  font-size: var(--th-section-size);
+  font-weight: var(--th-section-weight);
+  line-height: var(--th-section-line);
+  letter-spacing: var(--th-tracking);
+  text-transform: none;
+  color: var(--ink-3);
+  overflow-wrap: anywhere;
+}
+
+.th-cta {
+  font-size: var(--th-cta-size);
+  font-weight: var(--th-cta-weight);
+  line-height: var(--th-cta-line);
+  letter-spacing: var(--th-tracking);
+  text-transform: none;
+}
+
+.th-helper {
+  font-size: var(--th-helper-size);
+  font-weight: var(--th-helper-weight);
+  line-height: var(--th-helper-line);
+  letter-spacing: var(--th-tracking);
+  text-transform: none;
+  color: var(--th-muted);
+  overflow-wrap: anywhere;
+}

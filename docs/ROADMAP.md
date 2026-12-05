@@ -1,0 +1,108 @@
+# The King-Gallery — Development Roadmap
+
+Status: Phase 0 baseline complete; Phase 1 foundation complete (local lint, typecheck, production build, npm audit, and startup verified; external Supabase/Vercel/Blob provisioning pending owner setup). Read AGENTS.md, PROJECT_SPEC.md and ARCHITECTURE.md before each phase. Read Tripleo handover and relevant source selectively; reference repository is read-only. Do not proceed beyond current phase until owner approves it. No automated test code of any kind.
+
+## Workflow for every phase
+
+1. Inspect relevant existing code and git status; identify scope and dependencies. Work only in TheKingGallery. Never copy secrets or legacy business data.
+2. Implement only current phase. Prefer small, readable modules and proven patterns; do not invent business requirements. Update primary docs if approved changes arise.
+3. Run applicable lint, typecheck and production build. Perform manual verification and code/security review; explicitly mark unavailable infrastructure checks as not run. No test files, test runners, test fixtures or automated test scripts.
+4. Follow the Automatic Git Workflow in AGENTS.md: review git status and diff, run validation checks, commit related changes with a concise Conventional Commit message, and push to the current branch without requesting confirmation. Report changed files, decisions, manual results, commands, commit message, commit hash, push status, owner actions, blockers, and remaining risks.
+
+## Phase 0 — Requirements and design (baseline complete)
+
+Deliverables: PROJECT_SPEC.md, ARCHITECTURE.md, ROADMAP.md; root AGENTS.md maintained by owner; technical handover available from Tripleo. All eight requirement topics confirmed. Design defaults needing verification are explicitly called out in spec, including printed-number length and quantity safety bounds, default-copy semantics, simple promotion details and privacy trade-off. Actual merchant data not yet supplied. No implementation or infrastructure changes in this phase.
+
+## Phase 1 — Project foundation and resource isolation (complete — external provisioning pending owner)
+
+Goal: a clean independent runnable Next.js foundation, not a full copied application.
+
+- [x] Verify workspace paths and empty/new repository state; read AGENTS and handover. Establish package/lockfile, compatible Next.js/React/TypeScript, ESLint, CSS tokens, basic layouts and minimal placeholder pages. Use only required dependencies; no test dependencies.
+- [x] Establish folder structure, server-only env validation, Supabase client, basic public/private Blob adapter configuration, shared admin auth foundation and password hash tool as appropriate. Selectively reuse proven reference modules, not legacy Drive/Sheets paths or Tripleo branding/assets.
+- [x] Prepare .env.example without values, README setup, .gitignore; ensure new repository has no copied .git or secrets. Do not create production records or apply migrations yet.
+- [ ] Owner provisions new Vercel and Supabase projects, isolated public/private Blob stores and credentials as needed for subsequent phases. Preview must not accidentally connect to Tripleo or production data.
+
+Acceptance: app starts, minimal pages render, lint/typecheck/build pass; no test directories/dependencies, no old branding/runtime Google integration; verify no reference repository changes or secret leakage. Report which real services remain unconfigured.
+
+Suggested commit: `chore: initialize King-Gallery project foundation`
+
+## Phase 2 — Database and core business services
+
+Goal: new relational schema and authoritative rules supporting all later surfaces.
+
+- Write fresh versioned migrations for dynamic universities/collections/products/images, settings, pickup points, per-size surcharges, orders/items snapshots, durable submission identity and rate limiting. Add explicit RLS/grants, indexes, transactional RPCs and constraints. Review catalog cascade vs order history, integer money, delivery/status constraints and lookup normalization.
+- Implement typed repositories, domain contracts, pricing/shipping/discount rules, product eligibility, stable order/item identity, validated settings/default copy, idempotency and safe transactional persistence. Keep media compensation boundaries explicit. Provide only owner-approved seed values; use no real customer data from Tripleo.
+- Owner verifies correct new Supabase project and applies migrations explicitly; inspect actual schema/grants. Prepare configuration with no placeholder payment QR exposed as real.
+
+Acceptance: manual SQL inspection confirms tables, constraints, grants and no browser access; manually inspect known pricing examples (40/45/50 shipping, pickup zero, per-size surcharge, discount threshold), catalog hierarchy and snapshot deletion safety. Check submission uniqueness and RPC atomicity manually in disposable environment; no automated test scripts. Lint/typecheck/build. Report any unverified live operations.
+
+Suggested commit: `feat: add catalog and order database foundation`
+
+## Phase 3 — Admin catalog and settings
+
+Goal: owner can configure real catalog without editing code or DB manually.
+
+- Complete shared password auth, serverless durable rate limiting, session gates and admin shell (light/dark, mobile). Build Universities, Collections, Products and Settings.
+- Implement CRUD, activation/closed visibility, two-stage destructive confirmation, drag/drop plus accessible alternatives, duplicate collection settings only, duplicate product with safe asset handling, collection default price, bulk price/activation updates, per-size fees, charts, multiple gallery uploads/reorder/cover, QR/payee, pickup point management, shipping, promotion and optional cap.
+- Implement cache invalidation and DB-first cleanup; ensure no catalog delete affects historical snapshots. Use real data through admin as owner provides it.
+
+Acceptance: manually log in/out; unauthorized API blocked; create university and collection, duplicate settings, create multiple products, confirm prefilled/default semantics, change individual/bulk prices, reorder on desktop/mobile, upload/reorder/delete images, replace QR/chart, deactivate/reactivate/closed visibility, delete disposable hierarchy with counts and confirmation. Verify public media is readable and old/new storage isolation. Check responsive layouts at 320/390/768/desktop, build/lint/typecheck. No checkout UI required yet.
+
+Suggested commit: `feat: build admin catalog and store settings`
+
+## Phase 4 — Luxury storefront and cart foundation
+
+Goal: customer can browse real catalog and build a valid persistent cart.
+
+- Create monochrome luxury homepage, dynamic university selection, collection pages, product grids (one item per row on mobile), product detail with gallery/full image/lightbox, collection size chart, responsive header/cart and actual branding assets.
+- Implement real routes, metadata, empty/error/closed states, active hierarchy filtering, display prices and surcharge, accessible controls and subtle transitions. Use optimized image delivery and cache invalidation from admin.
+- Implement hydration-safe persistent cart with grouped display and stable physical jersey identities. Same-university multi-collection purchases, warning before clearing on switch, change quantities/sizes, stale catalog handling. No customization forms inside product cards.
+
+Acceptance: manual deep links, refresh/back, invalid slugs, hidden/closed catalog, price updates, gallery swipe/lightbox, responsive single-column mobile product cards, keyboard navigation, cart persistence and cross-university confirmation. Verify no overflow and usable 320px widths. Manual Lighthouse baseline on homepage/catalog/detail; record actual results. Lint/typecheck/build.
+
+Suggested commit: `feat: build luxury storefront and persistent cart`
+
+## Phase 5 — Checkout, private payment and tracking
+
+Goal: real guest orders persist safely with correct personalization and payment evidence.
+
+- Build checkout steps per spec, automatically generate one name/number form per jersey; preserve stable drafts through refresh/back/cart edits. Add customer contact, single address or eligible pickup, transfer QR and date/time, slip upload/progress, review and confirmation.
+- Implement server canonical price/eligibility validation, quote-change handling, bounded multipart validation, private Blob OIDC upload, atomic RPC and durable idempotency, compensation for failed/uncertain commits. Store one immutable item row per jersey. Ensure no customer PII/slip persisted locally or leaked in responses.
+- Build public exact name OR phone tracking, bounded pagination, explicit projection including personalization and rate limits. Add minimal authenticated order detail and slip viewer needed for end-to-end verification; full operations in Phase 6.
+
+Acceptance: on isolated Preview/local resources, manually submit multi-collection same-university order with distinct names/numbers including leading zeros, refresh drafts, verify size fees/discount/shipping/pickup calculations, required fields, QR/transfer time, valid and invalid slip types, limits, price-change behavior, duplicate click/retry, DB persistence and one item per jersey. Verify failed submission preserves cart, success clears it, private blob anonymous read fails, admin can view slip, unauthenticated viewer rejected, tracking matches exact normalized data and omits contact/slip. Inspect safe logs and failure cleanup where reproducible without unsafe production fault injection. Lint/typecheck/build.
+
+Suggested commit: `feat: implement personalized checkout and order tracking`
+
+## Phase 6 — Order operations, production and reporting
+
+Goal: complete staff workflow from verification to delivery.
+
+- Complete Dashboard, Orders, status updates, shipping details, bulk changes, separate cancel/permanent delete and post-commit slip cleanup. Enforce verified-payment and delivery-compatible transitions as specified. No edits to immutable order/customer/item financial details.
+- Implement Production filters and Excel export one row per verified, noncancelled jersey, no contact data. Implement Sales Summary and Data views/export adapted to collection and personalization. Preserve text leading zeros, prevent spreadsheet formula injection, label filter scope and gross/net/discount/shipping metrics, use paging/filtered DB queries.
+- Ensure snapshots remain usable after catalog deletion and multiple collections in one order are handled as whole-order fulfillment. No production batch or ERP.
+
+Acceptance: manually verify payment status, production/ready/shipped/pickup/completed transitions, bulk eligible and skipped cases, tracking updates, cancel vs delete, cleanup after successful DB deletion, historical reporting after catalog delete, workbook opens and retains names/numbers/text safely, totals match known manual sample and no sensitive fields in production export. Admin mobile usability; lint/typecheck/build.
+
+Suggested commit: `feat: complete order operations and production reporting`
+
+## Phase 7 — Production readiness and deployment
+
+Goal: verified real-world deployment, not merely a successful build.
+
+- Review all requirements and source reuse, service-role permissions, every privileged endpoint, CSRF/origin protections, session configuration, durable rate limits, tracking exposure, idempotency, upload validation, bounded request sizes, safe cleanup, cache behavior, error/log redaction and export access.
+- Owner verifies actual merchant branding, QR scans to correct account, prices, size charts, pickup details, printed-text manufacturing limits, request safety ceiling, privacy notice/retention and acknowledges single-factor tracking risk. Confirm no Google dependencies, no static Blob token and no legacy infrastructure.
+- Manual end-to-end walkthrough in Preview and owner-approved production smoke order; verify public/private stores, correct Supabase project, env scopes, OIDC, QR and private slip access. Use disposable order and cleanup only with approval. Do not run destructive checks on real customer data.
+- Manual Lighthouse mobile >=90 target on representative homepage, collection and product detail (checkout too where practical); review CWV and accessibility. Check slow mobile network, 320/360/390/430px and tablet/desktop, touch/keyboard, image load, reduced motion, no accidental overflow. Record actual results, remaining issues and any accepted deviations.
+- Final lint/typecheck/build, dependency review, README setup/operations and deployment checklist. Owner controls branch merges and production deployment (never force-push or auto-merge branches). Rollback via known compatible deployment; review schema compatibility before any rollback. No destructive rollback SQL by default.
+
+Acceptance: all mandatory manual checks pass or owner explicitly accepts documented limitations; new orders/production exports work without Tripleo, Google Drive/Sheets or shared secrets. No automated test code. Report live vs unverified checks honestly.
+
+Suggested commit: `chore: prepare King-Gallery for production`
+
+## Owner setup checklist (when needed)
+
+- New GitHub repo and workspace already prepared; preserve read-only Tripleo sibling.
+- Place these three docs under docs/ and existing AGENTS.md at root; keep technical handover accessible as reference, not a fourth normative spec.
+- New Supabase project and migrations; new Vercel project and two Blob stores (public catalog, private slips), OIDC links; isolated preview credentials/resources.
+- Configure required env vars independently; no old keys. Supply production assets and operational settings. Review each validated phase before approving the next phase.

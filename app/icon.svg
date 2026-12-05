@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="The King-Gallery">
+  <rect width="64" height="64" rx="8" fill="#0A0A0B" />
+  <rect x="4" y="4" width="56" height="56" rx="5" fill="none" stroke="#373740" stroke-width="1.5" />
+  <text
+    x="32"
+    y="40"
+    text-anchor="middle"
+    fill="#F6F4EF"
+    font-family="Georgia, 'Times New Roman', serif"
+    font-size="24"
+    font-weight="600"
+    letter-spacing="2"
+  >
+    KG
+  </text>
+</svg>

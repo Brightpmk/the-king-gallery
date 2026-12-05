@@ -1,0 +1,169 @@
+/* ==========================================================================
+   The King-Gallery — Monochrome Luxury Design Tokens
+   ========================================================================== */
+
+:root {
+  color-scheme: dark;
+
+  /* Core monochrome palette (editorial obsidian & ivory) */
+  --bg: #0a0a0b;
+  --bg-sunken: #050506;
+  --surface: #121214;
+  --surface-2: #19191d;
+  --surface-3: #222228;
+  --media: #16161a;
+
+  /* Architectural hairlines */
+  --line: #242429;
+  --line-strong: #373740;
+  --line-bright: #52525e;
+
+  /* Ink */
+  --ink: #f6f4ef;
+  --ink-2: #b5b1a8;
+  --ink-3: #837f78;
+  --on-accent: #0a0a0b;
+
+  /* Accent — pure ivory / white */
+  --accent: #f6f4ef;
+  --accent-hi: #ffffff;
+  --accent-dim: rgba(246, 244, 239, 0.08);
+  --accent-line: rgba(246, 244, 239, 0.28);
+  --focus-ring: #ffffff;
+
+  /* Semantic tones — restrained for luxury monochrome */
+  --ok: #88b896;
+  --ok-dim: rgba(136, 184, 150, 0.12);
+  --ok-line: rgba(136, 184, 150, 0.28);
+  --warn: #d9b574;
+  --warn-dim: rgba(217, 181, 116, 0.12);
+  --warn-line: rgba(217, 181, 116, 0.28);
+  --bad: #e07266;
+  --bad-dim: rgba(224, 114, 102, 0.12);
+  --bad-line: rgba(224, 114, 102, 0.28);
+
+  /* Typography — offline-safe luxury serif + readable Latin/Thai UI sans.
+     Owner-supplied self-hosted brand fonts can bind to --font-serif-brand
+     or --font-sans-brand via next/font/local in Phase 4 without changing
+     component styles. */
+  --font-body: var(--font-sans-brand, "Inter"), -apple-system,
+    BlinkMacSystemFont, "Segoe UI", "Sukhumvit Set", "Leelawadee UI", Tahoma,
+    "Noto Sans Thai", Arial, sans-serif;
+  --font-serif: var(--font-serif-brand, "Cormorant Garamond"), "Didot",
+    "Bodoni 72", "Palatino Linotype", Garamond, Georgia, "Times New Roman",
+    serif;
+  --font-display: var(--font-serif);
+  --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Consolas, monospace;
+
+  /* Thai typographic roles (five consistent scales across storefront & admin) */
+  --th-tracking: 0.01em;
+  --th-muted: var(--ink-2);
+
+  --th-body-size: 1rem;
+  --th-body-weight: 400;
+  --th-body-line: 1.7;
+
+  --th-label-size: 0.875rem;
+  --th-label-weight: 600;
+  --th-label-line: 1.55;
+
+  --th-section-size: 0.8125rem;
+  --th-section-weight: 600;
+  --th-section-line: 1.5;
+
+  --th-cta-size: 0.9375rem;
+  --th-cta-weight: 600;
+  --th-cta-line: 1.45;
+
+  --th-helper-size: 0.8125rem;
+  --th-helper-weight: 400;
+  --th-helper-line: 1.65;
+
+  /* Spacing scale */
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 20px;
+  --s-6: 24px;
+  --s-7: 32px;
+  --s-8: 40px;
+  --s-9: 56px;
+  --s-10: 72px;
+  --s-11: 96px;
+
+  /* Architectural radii */
+  --r-1: 2px;
+  --r-2: 4px;
+  --r-3: 8px;
+  --r-4: 12px;
+  --r-pill: 999px;
+
+  /* Elevation */
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow-2: 0 12px 32px rgba(0, 0, 0, 0.42);
+  --shadow-3: 0 24px 64px rgba(0, 0, 0, 0.56);
+
+  /* Layout & touch ergonomics */
+  --gutter: clamp(16px, 4.5vw, 44px);
+  --maxw: 1200px;
+  --header-h: 60px;
+  --tap: 44px;
+
+  /* Motion */
+  --ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --t-1: 150ms;
+  --t-2: 260ms;
+  --t-3: 420ms;
+}
+
+/* ==========================================================================
+   Contextual Light Surface (for ivory/white luxury storefront bands)
+   and Admin Light Theme (Phase 3+)
+   ========================================================================== */
+
+.surface-light,
+[data-admin-theme="light"] {
+  color-scheme: light;
+
+  --bg: #faf9f6;
+  --bg-sunken: #f2f0eb;
+  --surface: #ffffff;
+  --surface-2: #f5f3ee;
+  --surface-3: #eae7df;
+  --media: #efede8;
+
+  --line: #e2dfd7;
+  --line-strong: #c8c4ba;
+  --line-bright: #9e9a90;
+
+  --ink: #0f0f11;
+  --ink-2: #4e4c47;
+  --ink-3: #706d66;
+  --on-accent: #faf9f6;
+
+  --accent: #0f0f11;
+  --accent-hi: #000000;
+  --accent-dim: rgba(15, 15, 17, 0.06);
+  --accent-line: rgba(15, 15, 17, 0.22);
+  --focus-ring: #0f0f11;
+
+  --ok: #256c42;
+  --ok-dim: rgba(37, 108, 66, 0.09);
+  --ok-line: rgba(37, 108, 66, 0.25);
+  --warn: #8c5c12;
+  --warn-dim: rgba(140, 92, 18, 0.09);
+  --warn-line: rgba(140, 92, 18, 0.25);
+  --bad: #b33329;
+  --bad-dim: rgba(179, 51, 41, 0.09);
+  --bad-line: rgba(179, 51, 41, 0.24);
+
+  --shadow-1: 0 1px 2px rgba(15, 15, 17, 0.06);
+  --shadow-2: 0 10px 28px rgba(15, 15, 17, 0.08);
+  --shadow-3: 0 22px 54px rgba(15, 15, 17, 0.12);
+}
+
+/* Explicit dark scope for admin theme switching */
+[data-admin-theme="dark"] {
+  color-scheme: dark;
+}

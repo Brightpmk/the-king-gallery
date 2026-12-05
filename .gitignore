@@ -1,0 +1,24 @@
+# Dependencies
+node_modules/
+
+# Next.js and build outputs
+.next/
+.next-*/
+out/
+dist/
+build/
+next-env.d.ts
+*.tsbuildinfo
+
+# Local environment and platform state
+.env
+.env*.local
+!.env.example
+.vercel/
+
+# Supabase local CLI artifacts
+supabase/.temp/
+
+# OS and editor noise
+.DS_Store
+Thumbs.db
