@@ -8,6 +8,7 @@ Thai-first, mobile-first monochrome luxury pre-order e-commerce platform for per
 - [Architecture](docs/ARCHITECTURE.md) — system boundaries, data model, and security design
 - [Development Roadmap](docs/ROADMAP.md) — phased delivery plan and acceptance criteria
 - [Development Rules](AGENTS.md) — engineering constraints and repository workflow
+- [Database Migrations](supabase/migrations/README.md) — versioned PostgreSQL schema and safe apply guide
 
 ## Tech Stack
 

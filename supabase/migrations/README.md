@@ -1,14 +1,59 @@
 # Database Migrations
 
-Versioned PostgreSQL migrations for The King-Gallery live in this directory and
-are executed in ascending filename order (`YYYYMMDDHHMMSS_description.sql`).
+Versioned PostgreSQL migrations for **The King-Gallery** live in this directory
+and must be applied in ascending filename order against a **fresh, dedicated**
+Supabase project.
 
-## Phase 1 Status
+## Migration Files
 
-No schema migrations are included in Phase 1. The fresh relational schema,
-row-level security policies, explicit `service_role` grants, indexes, and
-transactional RPCs are introduced in **Phase 2 — Database and core business
-services**.
+1. `20261206000100_core_schema.sql` — Extensions, normalization/validation
+   helpers, all 10 application tables, constraints, indexes, triggers, and the
+   singleton `store_settings` structural default row.
+2. `20261206000200_transactional_rpcs.sql` — `SECURITY INVOKER` RPCs for atomic
+   order persistence with durable idempotency and live price/eligibility
+   rechecks, gallery reordering, reference-safe catalog cascade deletes,
+   permanent order deletion, and atomic PostgreSQL rate limiting.
+3. `20261206000300_rls_and_grants.sql` — Row-Level Security enablement,
+   deny-all browser policies, privilege revocation from `public`/`anon`/
+   `authenticated`, and explicit `service_role` table and RPC grants.
 
-Never replay historical Tripleo migrations or apply migrations to any
-non-dedicated Supabase project.
+## Applying Migrations Safely
+
+Never run these migrations against Tripleo's Supabase project or any shared
+production database.
+
+1. Confirm you are targeting the new The King-Gallery Supabase project ref:
+
+   ```bash
+   npx supabase login
+   npx supabase link --project-ref <YOUR_KING_GALLERY_PROJECT_REF>
+   ```
+
+2. Review the pending SQL files and push migrations:
+
+   ```bash
+   npx supabase db push --dry-run
+   npx supabase db push
+   ```
+
+3. Alternatively, execute each `.sql` file in exact filename order in the
+   Supabase Dashboard SQL Editor for the dedicated project.
+
+## Manual Verification Checklist (Disposable / Preview DB)
+
+- Confirm RLS is enabled on all 10 tables and `anon`/`authenticated` queries
+  return permission denied or zero rows.
+- Confirm `store_settings` has 1 singleton row (`shipping_first_item_thb = 40`,
+  `shipping_additional_item_thb = 5`, `quantity_discount_enabled = false`,
+  `max_order_quantity = null`, `default_base_price_thb = null`,
+  `payment_qr_image_url = null`).
+- Test `create_order_with_items`:
+  - First call returns `outcome = "created"` with order + all jersey rows.
+  - Repeat with same `submission_key` and same `request_fingerprint` returns
+    `outcome = "replayed"` with the original order and no duplicate row.
+  - Repeat with same `submission_key` and different `request_fingerprint` raises
+    `23505` (`submission_key_conflict`).
+- Test deleting a disposable university/collection/product via cascade RPCs and
+  verify existing `orders` and `order_items` snapshots remain intact.
+- Test `consume_rate_limit` up to and past `p_limit` and verify `allowed`
+  transitions from `true` to `false` with positive `retry_after_seconds`.

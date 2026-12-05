@@ -1,6 +1,6 @@
 # The King-Gallery — Development Roadmap
 
-Status: Phase 0 baseline complete; Phase 1 foundation complete (local lint, typecheck, production build, npm audit, and startup verified; external Supabase/Vercel/Blob provisioning pending owner setup). Read AGENTS.md, PROJECT_SPEC.md and ARCHITECTURE.md before each phase. Read Tripleo handover and relevant source selectively; reference repository is read-only. Do not proceed beyond current phase until owner approves it. No automated test code of any kind.
+Status: Phase 0 baseline complete; Phase 1 foundation complete; Phase 2 database migrations and core business services complete locally (lint, typecheck, build, npm audit, and SQL/security review passed; live Supabase migration apply and disposable DB verification pending owner provisioning). Read AGENTS.md, PROJECT_SPEC.md and ARCHITECTURE.md before each phase. Read Tripleo handover and relevant source selectively; reference repository is read-only. Do not proceed beyond current phase until owner approves it. No automated test code of any kind.
 
 ## Workflow for every phase
 
@@ -26,13 +26,13 @@ Acceptance: app starts, minimal pages render, lint/typecheck/build pass; no test
 
 Suggested commit: `chore: initialize King-Gallery project foundation`
 
-## Phase 2 — Database and core business services
+## Phase 2 — Database and core business services (implementation complete — live DB verification pending owner)
 
 Goal: new relational schema and authoritative rules supporting all later surfaces.
 
-- Write fresh versioned migrations for dynamic universities/collections/products/images, settings, pickup points, per-size surcharges, orders/items snapshots, durable submission identity and rate limiting. Add explicit RLS/grants, indexes, transactional RPCs and constraints. Review catalog cascade vs order history, integer money, delivery/status constraints and lookup normalization.
-- Implement typed repositories, domain contracts, pricing/shipping/discount rules, product eligibility, stable order/item identity, validated settings/default copy, idempotency and safe transactional persistence. Keep media compensation boundaries explicit. Provide only owner-approved seed values; use no real customer data from Tripleo.
-- Owner verifies correct new Supabase project and applies migrations explicitly; inspect actual schema/grants. Prepare configuration with no placeholder payment QR exposed as real.
+- [x] Write fresh versioned migrations for dynamic universities/collections/products/images, settings, pickup points, per-size surcharges, orders/items snapshots, durable submission identity and rate limiting. Add explicit RLS/grants, indexes, transactional RPCs and constraints. Review catalog cascade vs order history, integer money, delivery/status constraints and lookup normalization.
+- [x] Implement typed repositories, domain contracts, pricing/shipping/discount rules, product eligibility, stable order/item identity, validated settings/default copy, idempotency and safe transactional persistence. Keep media compensation boundaries explicit. Provide only owner-approved seed values; use no real customer data from Tripleo.
+- [ ] Owner verifies correct new Supabase project and applies migrations explicitly; inspect actual schema/grants and run manual disposable DB checks for RPC atomicity, idempotency, cascade deletion safety, and rate limiting. Prepare configuration with no placeholder payment QR exposed as real.
 
 Acceptance: manual SQL inspection confirms tables, constraints, grants and no browser access; manually inspect known pricing examples (40/45/50 shipping, pickup zero, per-size surcharge, discount threshold), catalog hierarchy and snapshot deletion safety. Check submission uniqueness and RPC atomicity manually in disposable environment; no automated test scripts. Lint/typecheck/build. Report any unverified live operations.
 
