@@ -1,0 +1,64 @@
+# Development Rules
+
+## Reference Codebase
+
+- `../Trippleo` is a read-only technical reference.
+- Never modify, delete, or commit changes to the reference project.
+- All implementation must take place inside `TheKingGallery`.
+- Never copy existing environment secrets, production data, deployment credentials, or infrastructure identifiers.
+
+## Strict Testing Policy
+
+- Do not write automated test code.
+- Do not create unit, integration, snapshot, or automated end-to-end test files.
+- Do not copy existing test files from Tripleo.
+- Do not install testing frameworks or testing-specific dependencies.
+- Do not generate mock fixtures solely for automated testing.
+- Do not create temporary automated test scripts as a workaround.
+
+Validate implementation using:
+
+- ESLint
+- TypeScript type checking
+- Production builds
+- Manual functional verification
+- Manual browser-based end-to-end verification
+- Security and business logic review
+
+Only introduce automated tests if the project owner explicitly requests them.
+
+## Code Quality
+
+- Prefer simplicity, readability, and maintainability.
+- Avoid overengineering and unnecessary abstractions.
+- Reuse proven implementations where appropriate.
+- Avoid excessively large components and files with unrelated responsibilities.
+- Do not introduce unnecessary dependencies.
+- Keep business logic separate from UI components.
+- Maintain server-side validation and security.
+- Never trust client-submitted prices or order totals.
+
+## Development Workflow
+
+- Follow the project specification and development roadmap.
+- Complete one development phase at a time.
+- Do not implement unrelated features.
+- Report significant architectural decisions and unresolved requirements.
+- Run lint, type checking, and production build after significant changes.
+
+## Automatic Git Workflow
+
+- After completing every requested implementation, fix, refactor, or documentation change, automatically commit and push the changes to GitHub.
+- Generate concise, meaningful Conventional Commit messages based on the actual changes.
+- Group related changes into logical commits. Do not create a commit for every individual file edit.
+- Run the appropriate validation checks before committing.
+- Resolve any validation failures introduced by your changes before pushing.
+- Review the Git diff and status before staging files.
+- Never commit secrets, credentials, `.env` files, temporary files, build artifacts, or unrelated changes.
+- Only commit and push changes within the `TheKingGallery` repository.
+- Never modify or push changes to the `Tripleo` reference repository.
+- Push to the current working branch.
+- Never force-push, rewrite Git history, or automatically merge branches.
+- Do not request confirmation for routine commits and pushes.
+- If a push fails or a merge conflict occurs, report the issue rather than performing destructive recovery.
+- Include the commit message, commit hash, and push status in the final implementation report.
