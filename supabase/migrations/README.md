@@ -16,6 +16,10 @@ Supabase project.
 3. `20261206000300_rls_and_grants.sql` — Row-Level Security enablement,
    deny-all browser policies, privilege revocation from `public`/`anon`/
    `authenticated`, and explicit `service_role` table and RPC grants.
+4. `20261206000400_harden_service_role_grants.sql` — Explicitly revokes
+   Supabase-inherited default `DELETE` on `public.store_settings` and `UPDATE`
+   on `public.order_items` from `service_role`, enforcing singleton and
+   immutable-snapshot guarantees at the privilege layer.
 
 ## Applying Migrations Safely
 
