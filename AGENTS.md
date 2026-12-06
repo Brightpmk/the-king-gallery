@@ -51,6 +51,7 @@ Only introduce automated tests if the project owner explicitly requests them.
 
 - Treat The King-Gallery storefront as an extended version of Tripleo's storefront, with additional pages and functionality rather than a redesigned website.
 - Reuse Tripleo's existing storefront UX/UI and presentation code as closely as possible across all current and future customer-facing pages (including storefront browsing, cart, customization, checkout, and public order tracking).
+- **Explicit page-specific exception (`/checkout/success`):** The Order Success page intentionally departs from Tripleo's receipt layout to present a minimal, premium monochrome fashion-brand confirmation (animated checkmark, `"ORDER placed."`, Thai confirmation message, closing thank-you note, and only two actions: `Track Order` and `Continue Shopping`, with no visible order ID, status cards, delivery details, jersey summaries, or price breakdown). All underlying order persistence and public tracking behavior remain unchanged.
 - Introduce new UI elements only when required by The King-Gallery's additional functionality.
 - Ensure all new customer-facing pages and states feel like native extensions of Tripleo's existing design.
 - Do not introduce unnecessary marketing copy, promotional sections, or decorative elements.

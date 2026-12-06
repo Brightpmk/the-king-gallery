@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useCart } from "@/components/CartProvider";
 import { useCheckout } from "@/components/checkout/CheckoutProvider";
 import {
@@ -36,7 +36,7 @@ type CheckoutReviewViewProps = {
   initialRules: StoreOrderRules;
 };
 
-type SubmitStage = "idle" | "uploading" | "confirming";
+type SubmitStage = "idle" | "submitting" | "complete";
 
 type OrderApiResponse =
   | { ok: true; order: StoreConfirmedOrder }
@@ -133,7 +133,12 @@ export function CheckoutReviewView({ initialRules }: CheckoutReviewViewProps) {
   > | null>(null);
   const [reconcileError, setReconcileError] = useState("");
   const [submitStage, setSubmitStage] = useState<SubmitStage>("idle");
-  const [uploadPercent, setUploadPercent] = useState(0);
+  const [submitProgress, setSubmitProgress] = useState(0);
+  const progressRafRef = useRef<number | null>(null);
+  const progressValueRef = useRef(0);
+  const uploadFractionRef = useRef(0);
+  const uploadDoneRef = useRef(false);
+  const submitStartedAtRef = useRef(0);
   const [submissionError, setSubmissionError] = useState("");
   const [submissionFieldErrors, setSubmissionFieldErrors] = useState<string[]>(
     []
@@ -306,6 +311,50 @@ export function CheckoutReviewView({ initialRules }: CheckoutReviewViewProps) {
 
   const isSubmitting = submitStage !== "idle";
 
+  function stopProgressAnimation() {
+    if (progressRafRef.current !== null) {
+      window.cancelAnimationFrame(progressRafRef.current);
+      progressRafRef.current = null;
+    }
+  }
+
+  useEffect(() => {
+    return () => {
+      if (progressRafRef.current !== null) {
+        window.cancelAnimationFrame(progressRafRef.current);
+      }
+    };
+  }, []);
+
+  function startSmoothProgressAnimation() {
+    stopProgressAnimation();
+    progressValueRef.current = 8;
+    uploadFractionRef.current = 0;
+    uploadDoneRef.current = false;
+    submitStartedAtRef.current = performance.now();
+    setSubmitProgress(8);
+
+    const tick = (now: number) => {
+      const elapsedSec = Math.max(0, (now - submitStartedAtRef.current) / 1000);
+      // Map actual XHR upload (0..1) into 8..58%, and smoothly ease toward 93%
+      // during server-side validation, private Blob upload, and atomic DB commit.
+      const uploadTarget = 8 + uploadFractionRef.current * 50;
+      const processingTarget = uploadDoneRef.current
+        ? 58 + (93 - 58) * (1 - Math.exp(-elapsedSec * 0.55))
+        : 8 + (88 - 8) * (1 - Math.exp(-elapsedSec * 0.45));
+      const target = Math.min(94, Math.max(uploadTarget, processingTarget));
+
+      const current = progressValueRef.current;
+      const next = current + (target - current) * 0.085;
+      progressValueRef.current = Math.min(94, Math.max(current, next));
+      setSubmitProgress(Math.round(progressValueRef.current));
+
+      progressRafRef.current = window.requestAnimationFrame(tick);
+    };
+
+    progressRafRef.current = window.requestAnimationFrame(tick);
+  }
+
   async function handleConfirmOrder() {
     if (
       isSubmitting ||
@@ -320,8 +369,8 @@ export function CheckoutReviewView({ initialRules }: CheckoutReviewViewProps) {
 
     setSubmissionError("");
     setSubmissionFieldErrors([]);
-    setSubmitStage("uploading");
-    setUploadPercent(0);
+    setSubmitStage("submitting");
+    startSmoothProgressAnimation();
 
     const payload = {
       submissionKey,
@@ -354,17 +403,40 @@ export function CheckoutReviewView({ initialRules }: CheckoutReviewViewProps) {
     try {
       const { status, body } = await submitOrderMultipart(
         formData,
-        (pct) => setUploadPercent(pct),
-        () => setSubmitStage("confirming")
+        (pct) => {
+          uploadFractionRef.current = Math.max(
+            uploadFractionRef.current,
+            Math.min(1, pct / 100)
+          );
+        },
+        () => {
+          uploadFractionRef.current = 1;
+          uploadDoneRef.current = true;
+        }
       );
 
       if (body.ok && body.order) {
+        stopProgressAnimation();
+        progressValueRef.current = 100;
+        setSubmitProgress(100);
+        setSubmitStage("complete");
         setConfirmedOrder(body.order);
         clearCart();
         clearEphemeralCheckout();
+
+        const prefersReduced =
+          typeof window !== "undefined" &&
+          window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        if (!prefersReduced) {
+          await new Promise((resolve) => window.setTimeout(resolve, 320));
+        }
+
         router.replace("/checkout/success");
         return;
       }
+
+      stopProgressAnimation();
+      setSubmitProgress(0);
 
       if (!body.ok && (body.code === "QUOTE_CHANGED" || status === 409)) {
         if (body.latestQuote) {
@@ -394,6 +466,8 @@ export function CheckoutReviewView({ initialRules }: CheckoutReviewViewProps) {
       );
       setSubmitStage("idle");
     } catch {
+      stopProgressAnimation();
+      setSubmitProgress(0);
       // Preserve identical submissionKey on network/timeout errors so retry is safely idempotent!
       setSubmissionError(
         "การเชื่อมต่อขัดข้องหรือหมดเวลา ตะกร้าและข้อมูลของคุณยังอยู่ครบ สามารถกดยืนยันอีกครั้งได้อย่างปลอดภัย (ระบบป้องกันการสั่งซ้ำอัตโนมัติ)"
@@ -733,32 +807,31 @@ export function CheckoutReviewView({ initialRules }: CheckoutReviewViewProps) {
         <div className="submit-status" role="status" aria-live="polite">
           <div className="submit-status-head">
             <span className="submit-status-label">
-              {submitStage === "uploading"
-                ? "กำลังอัปโหลดสลิป…"
-                : "กำลังบันทึกคำสั่งซื้อ…"}
+              {submitStage === "complete"
+                ? "บันทึกคำสั่งซื้อเรียบร้อยแล้ว"
+                : submitProgress < 55
+                  ? "กำลังส่งข้อมูลและสลิปการโอนเงิน…"
+                  : "กำลังตรวจสอบและยืนยันคำสั่งซื้อ…"}
             </span>
-            {submitStage === "uploading" ? (
-              <span className="submit-status-percent">{`${uploadPercent}%`}</span>
-            ) : null}
+            <span className="submit-status-percent">{`${submitProgress}%`}</span>
           </div>
           <div
             className="submit-progress"
             role="progressbar"
+            aria-label="ความคืบหน้าการบันทึกคำสั่งซื้อ"
             aria-valuemin={0}
             aria-valuemax={100}
-            aria-valuenow={submitStage === "uploading" ? uploadPercent : undefined}
+            aria-valuenow={submitProgress}
           >
             <span
-              className={`submit-progress-fill${submitStage === "confirming" ? " is-indeterminate" : ""}`}
-              style={
-                submitStage === "uploading"
-                  ? { width: `${uploadPercent}%` }
-                  : undefined
-              }
+              className={`submit-progress-fill${submitStage === "complete" ? " is-complete" : ""}`}
+              style={{ width: `${submitProgress}%` }}
             />
           </div>
           <p className="submit-status-note">
-            กรุณาเปิดหน้านี้ค้างไว้ อย่าปิดหรือรีเฟรชหน้าจอ
+            {submitStage === "complete"
+              ? "กำลังพาคุณไปยังหน้ายืนยันคำสั่งซื้อ…"
+              : "กรุณาเปิดหน้านี้ค้างไว้ อย่าปิดหรือรีเฟรชหน้าจอ"}
           </p>
         </div>
       ) : null}
@@ -793,7 +866,7 @@ export function CheckoutReviewView({ initialRules }: CheckoutReviewViewProps) {
               {isSubmitting ? (
                 <>
                   <span className="spinner" aria-hidden="true" />
-                  {submitStage === "confirming" ? "กำลังยืนยัน" : "กำลังส่ง"}
+                  {submitStage === "complete" ? "เสร็จสมบูรณ์" : "กำลังดำเนินการ"}
                 </>
               ) : quoteChangeAlert ? (
                 "ยืนยันคำสั่งซื้อตามยอดล่าสุด"
