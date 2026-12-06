@@ -4,6 +4,7 @@ import { revalidatePath, revalidateTag } from "next/cache";
 
 export const CATALOG_CACHE_TAGS = {
   all: "catalog",
+  settings: "catalog:settings",
   universities: "catalog:universities",
   university: (slug: string) => `catalog:university:${slug}`,
   collection: (universitySlug: string, collectionSlug: string) =>
@@ -97,6 +98,33 @@ export function invalidateProductCatalogCache(params: {
       seen.add(productId);
       revalidateTag(CATALOG_CACHE_TAGS.product(productId), { expire: 0 });
       revalidatePath(`/products/${productId}`);
+    }
+  } catch {
+    // Allow service functions to be exercised outside a Next.js request lifecycle.
+  }
+}
+
+/**
+ * Invalidates storefront caches affected by store settings or pickup point changes.
+ */
+export function invalidateStoreSettingsCache(
+  affectedUniversitySlugs: ReadonlyArray<string | null | undefined> = []
+): void {
+  try {
+    revalidateTag(CATALOG_CACHE_TAGS.all, { expire: 0 });
+    revalidateTag(CATALOG_CACHE_TAGS.settings, { expire: 0 });
+    revalidatePath("/");
+    revalidatePath("/checkout");
+
+    const seen = new Set<string>();
+    for (const rawSlug of affectedUniversitySlugs) {
+      const slug = rawSlug?.trim();
+      if (!slug || seen.has(slug)) {
+        continue;
+      }
+      seen.add(slug);
+      revalidateTag(CATALOG_CACHE_TAGS.university(slug), { expire: 0 });
+      revalidatePath(`/shop/${slug}`);
     }
   } catch {
     // Allow service functions to be exercised outside a Next.js request lifecycle.

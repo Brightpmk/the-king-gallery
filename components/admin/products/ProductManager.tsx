@@ -14,9 +14,14 @@ import {
   Pencil,
   Plus,
   Shirt,
+  Tag,
   Trash2,
   X
 } from "lucide-react";
+import {
+  ProductBulkConfirmDialog,
+  type BulkProductDialogMode
+} from "@/components/admin/products/ProductBulkConfirmDialog";
 import { ProductDeleteDialog } from "@/components/admin/products/ProductDeleteDialog";
 import { ProductFormDialog } from "@/components/admin/products/ProductFormDialog";
 import { ProductGalleryManager } from "@/components/admin/products/ProductGalleryManager";
@@ -54,11 +59,41 @@ export function ProductManager({
   const [deleteTarget, setDeleteTarget] = useState<AdminProductRecord | null>(
     null
   );
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [bulkDialog, setBulkDialog] = useState<
+    | { open: false }
+    | {
+        open: true;
+        mode: BulkProductDialogMode;
+        targets: AdminProductRecord[];
+      }
+  >({ open: false });
 
   const [notice, setNotice] = useState<{
     tone: "ok" | "bad";
     text: string;
   } | null>(null);
+
+  const selectedIdSet = new Set(selectedIds);
+  const selectedProducts = products.filter((p) => selectedIdSet.has(p.id));
+  const allSelected =
+    products.length > 0 && selectedProducts.length === products.length;
+
+  function toggleProductSelection(productId: string) {
+    setSelectedIds((prev) =>
+      prev.includes(productId)
+        ? prev.filter((id) => id !== productId)
+        : [...prev, productId]
+    );
+  }
+
+  function toggleSelectAll() {
+    if (allSelected) {
+      setSelectedIds([]);
+    } else {
+      setSelectedIds(products.map((p) => p.id));
+    }
+  }
 
   async function refreshProducts(successMessage?: string) {
     const response = await fetch(
@@ -79,7 +114,9 @@ export function ProductManager({
       return;
     }
 
+    const nextIds = new Set(payload.products.map((p) => p.id));
     setProducts(payload.products);
+    setSelectedIds((prev) => prev.filter((id) => nextIds.has(id)));
     if (successMessage) {
       setNotice({ tone: "ok", text: successMessage });
     }
@@ -335,51 +372,159 @@ export function ProductManager({
           </button>
         </section>
       ) : (
-        <div className="uni-list" aria-label="Configured products">
-          {products.map((product, index) => {
-            const isRowBusy = busyId === product.id || reordering;
+        <>
+          <div className="bulk-toolbar" role="region" aria-label="Bulk product actions">
+            <label className="admin-checkbox-row bulk-select-all">
+              <input
+                type="checkbox"
+                checked={allSelected}
+                onChange={toggleSelectAll}
+                disabled={reordering}
+              />
+              <span>
+                {selectedProducts.length > 0
+                  ? `${selectedProducts.length} of ${products.length} selected`
+                  : `Select all (${products.length})`}
+              </span>
+            </label>
 
-            return (
-              <article
-                key={product.id}
-                className="uni-item"
-                draggable={!reordering && products.length > 1}
-                data-dragging={draggedId === product.id ? "true" : "false"}
-                data-drag-over={dragOverId === product.id ? "true" : "false"}
-                onDragStart={(event) => {
-                  setDraggedId(product.id);
-                  event.dataTransfer.effectAllowed = "move";
-                  event.dataTransfer.setData("text/plain", product.id);
-                }}
-                onDragOver={(event) => {
-                  event.preventDefault();
-                  if (dragOverId !== product.id) {
-                    setDragOverId(product.id);
+            <div className="uni-actions-row">
+              {selectedProducts.length === 0 ? (
+                <button
+                  type="button"
+                  className="admin-btn admin-btn-sm"
+                  disabled={reordering}
+                  onClick={() =>
+                    setBulkDialog({
+                      open: true,
+                      mode: "set_price",
+                      targets: products
+                    })
                   }
-                }}
-                onDragLeave={() => {
-                  if (dragOverId === product.id) {
+                >
+                  <Tag size={14} strokeWidth={1.75} aria-hidden="true" />
+                  <span>Bulk Update Collection Prices</span>
+                </button>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    className="admin-btn admin-btn-sm"
+                    disabled={reordering}
+                    onClick={() =>
+                      setBulkDialog({
+                        open: true,
+                        mode: "set_price",
+                        targets: selectedProducts
+                      })
+                    }
+                  >
+                    <Tag size={14} strokeWidth={1.75} aria-hidden="true" />
+                    <span>Set Price ({selectedProducts.length})</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    className="admin-btn admin-btn-sm"
+                    disabled={reordering}
+                    onClick={() =>
+                      setBulkDialog({
+                        open: true,
+                        mode: "activate",
+                        targets: selectedProducts
+                      })
+                    }
+                  >
+                    <Eye size={14} strokeWidth={1.75} aria-hidden="true" />
+                    <span>Activate ({selectedProducts.length})</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    className="admin-btn admin-btn-sm"
+                    disabled={reordering}
+                    onClick={() =>
+                      setBulkDialog({
+                        open: true,
+                        mode: "deactivate",
+                        targets: selectedProducts
+                      })
+                    }
+                  >
+                    <EyeOff size={14} strokeWidth={1.75} aria-hidden="true" />
+                    <span>Deactivate ({selectedProducts.length})</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    className="admin-btn admin-btn-sm admin-btn-ghost"
+                    disabled={reordering}
+                    onClick={() => setSelectedIds([])}
+                  >
+                    <span>Clear</span>
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+
+          <div className="uni-list" aria-label="Configured products">
+            {products.map((product, index) => {
+              const isRowBusy = busyId === product.id || reordering;
+              const isSelected = selectedIdSet.has(product.id);
+
+              return (
+                <article
+                  key={product.id}
+                  className="uni-item"
+                  draggable={!reordering && products.length > 1}
+                  data-selected={isSelected ? "true" : "false"}
+                  data-dragging={draggedId === product.id ? "true" : "false"}
+                  data-drag-over={dragOverId === product.id ? "true" : "false"}
+                  onDragStart={(event) => {
+                    setDraggedId(product.id);
+                    event.dataTransfer.effectAllowed = "move";
+                    event.dataTransfer.setData("text/plain", product.id);
+                  }}
+                  onDragOver={(event) => {
+                    event.preventDefault();
+                    if (dragOverId !== product.id) {
+                      setDragOverId(product.id);
+                    }
+                  }}
+                  onDragLeave={() => {
+                    if (dragOverId === product.id) {
+                      setDragOverId(null);
+                    }
+                  }}
+                  onDrop={(event) => {
+                    event.preventDefault();
+                    handleDropOn(product.id);
+                  }}
+                  onDragEnd={() => {
+                    setDraggedId(null);
                     setDragOverId(null);
-                  }
-                }}
-                onDrop={(event) => {
-                  event.preventDefault();
-                  handleDropOn(product.id);
-                }}
-                onDragEnd={() => {
-                  setDraggedId(null);
-                  setDragOverId(null);
-                }}
-              >
-                <div className="uni-item-head">
-                  <div className="uni-item-identity">
-                    <span
-                      className="uni-drag-handle"
-                      aria-hidden="true"
-                      title="Drag to reorder"
-                    >
-                      <GripVertical size={18} strokeWidth={1.75} />
-                    </span>
+                  }}
+                >
+                  <div className="uni-item-head">
+                    <div className="uni-item-identity">
+                      <label className="bulk-item-check">
+                        <input
+                          type="checkbox"
+                          checked={isSelected}
+                          disabled={isRowBusy}
+                          aria-label={`Select ${product.name} (${product.color})`}
+                          onChange={() => toggleProductSelection(product.id)}
+                        />
+                      </label>
+
+                      <span
+                        className="uni-drag-handle"
+                        aria-hidden="true"
+                        title="Drag to reorder"
+                      >
+                        <GripVertical size={18} strokeWidth={1.75} />
+                      </span>
 
                     <div className="uni-title-group">
                       <div className="uni-title-row">
@@ -518,8 +663,24 @@ export function ProductManager({
               </article>
             );
           })}
-        </div>
+          </div>
+        </>
       )}
+
+      {bulkDialog.open ? (
+        <ProductBulkConfirmDialog
+          collectionId={collection.id}
+          collectionName={collection.name}
+          collectionDefaultPriceThb={collection.defaultPriceThb}
+          mode={bulkDialog.mode}
+          targetProducts={bulkDialog.targets}
+          onClose={() => setBulkDialog({ open: false })}
+          onApplied={async (message) => {
+            setSelectedIds([]);
+            await refreshProducts(message);
+          }}
+        />
+      ) : null}
 
       {formModal.open ? (
         <ProductFormDialog

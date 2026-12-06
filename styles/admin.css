@@ -1025,6 +1025,205 @@
   background: var(--surface);
 }
 
+/* ── Phase 3C: Store Settings, Payment QR, Pickup Points & Bulk Actions ──── */
+
+.settings-stack {
+  display: grid;
+  gap: var(--s-5);
+}
+
+.settings-section {
+  display: grid;
+  gap: var(--s-5);
+}
+
+.settings-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--s-3);
+}
+
+.settings-section-title {
+  margin: var(--s-1) 0 var(--s-1);
+  font-family: var(--font-serif);
+  font-size: 1.375rem;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--ink);
+}
+
+.settings-preview-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-3) var(--s-5);
+  padding: var(--s-3) var(--s-4);
+  border: 1px solid var(--line);
+  border-radius: var(--r-2);
+  background: var(--surface-2);
+  font-size: 0.875rem;
+  color: var(--ink-2);
+}
+
+.settings-preview-strip strong {
+  color: var(--ink);
+}
+
+.settings-payment-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--s-5);
+  align-items: start;
+}
+
+.settings-qr-box {
+  display: grid;
+  gap: var(--s-3);
+  padding: var(--s-4);
+  border: 1px solid var(--line);
+  border-radius: var(--r-2);
+  background: var(--surface-2);
+}
+
+.settings-qr-frame {
+  position: relative;
+  width: min(100%, 240px);
+  aspect-ratio: 1 / 1;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-2);
+  background: var(--media-frame-bg);
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+}
+
+.settings-qr-frame img {
+  object-fit: contain;
+  padding: var(--s-2);
+}
+
+.settings-save-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  padding: var(--s-4) var(--s-5);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-3);
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
+}
+
+.pickup-item {
+  border: 1px solid var(--line);
+  border-radius: var(--r-2);
+  background: var(--surface-2);
+  padding: var(--s-4);
+  transition: border-color var(--t-1) var(--ease),
+    background-color var(--t-1) var(--ease),
+    opacity var(--t-1) var(--ease);
+}
+
+.pickup-item[data-dragging="true"] {
+  opacity: 0.55;
+  border-style: dashed;
+}
+
+.pickup-item[data-drag-over="true"] {
+  border-color: var(--accent);
+  background: var(--surface-3);
+}
+
+.pickup-item-title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.bulk-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  padding: var(--s-3) var(--s-4);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-3);
+  background: var(--surface);
+}
+
+.bulk-select-all {
+  min-height: 36px;
+  font-weight: 500;
+}
+
+.bulk-item-check {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  min-height: 28px;
+  cursor: pointer;
+}
+
+.bulk-item-check input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.uni-item[data-selected="true"] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent-dim);
+}
+
+.bulk-preview-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 240px;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--r-2);
+  background: var(--surface-2);
+}
+
+.bulk-preview-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
+  padding: var(--s-2) var(--s-3);
+  border-bottom: 1px solid var(--line);
+  font-size: 0.875rem;
+}
+
+.bulk-preview-row:last-child {
+  border-bottom: none;
+}
+
+.bulk-preview-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--s-2);
+}
+
+.bulk-preview-change {
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.bulk-preview-change strong {
+  color: var(--ink);
+}
+
 /* ── Responsive Breakpoints ──────────────────────────────────────────────── */
 
 @media (max-width: 479px) {
@@ -1058,6 +1257,10 @@
 }
 
 @media (min-width: 900px) {
+  .settings-payment-grid {
+    grid-template-columns: minmax(0, 1fr) 300px;
+  }
+
   .surcharge-grid,
   .size-picker-grid {
     grid-template-columns: repeat(7, minmax(0, 1fr));

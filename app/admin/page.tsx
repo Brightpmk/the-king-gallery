@@ -1,7 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowRight, Building2, FolderKanban, Shirt } from "lucide-react";
+import {
+  ArrowRight,
+  Building2,
+  FolderKanban,
+  Settings,
+  Shirt
+} from "lucide-react";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { hasValidAdminSession } from "@/lib/server/auth/admin-session";
 import { listAdminUniversities } from "@/lib/server/services/university-admin-service";
@@ -33,12 +39,12 @@ export default async function AdminDashboardPage() {
     <AdminShell title="Dashboard">
       <div className="admin-page-head">
         <div className="admin-page-head-copy">
-          <p className="eyebrow">Admin Catalog — Phase 3B</p>
+          <p className="eyebrow">Admin Catalog &amp; Settings — Phase 3</p>
           <h2 className="display-md">Storefront Catalog Overview</h2>
           <p className="body-sm flush-bottom">
-            Manage universities, collections, per-size surcharges, products, and
-            product galleries. Global store settings, pickup points, and bulk
-            operations unlock in Phase 3C.
+            Manage universities, collections, per-size surcharges, products,
+            galleries, bulk updates, global pricing defaults, shipping fees,
+            payment QR, and campus pickup points.
           </p>
         </div>
 
@@ -58,6 +64,10 @@ export default async function AdminDashboardPage() {
           <Link href="/admin/products" className="admin-btn">
             <Shirt size={16} strokeWidth={1.75} aria-hidden="true" />
             <span>Products</span>
+          </Link>
+          <Link href="/admin/settings" className="admin-btn">
+            <Settings size={16} strokeWidth={1.75} aria-hidden="true" />
+            <span>Settings</span>
           </Link>
         </div>
       </div>

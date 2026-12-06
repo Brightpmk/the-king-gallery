@@ -303,6 +303,43 @@ export async function updateProductSortOrders(
   }
 }
 
+/**
+ * Atomically updates a validated set of products within a single collection
+ * in one SQL UPDATE statement. Returns updated product public IDs.
+ */
+export async function bulkUpdateProductsInCollection(
+  collectionId: string,
+  productUuids: readonly string[],
+  patch: { basePriceThb?: number; active?: boolean }
+): Promise<Array<{ id: string; productId: string }>> {
+  const payload: Record<string, unknown> = {};
+  if (patch.basePriceThb !== undefined) {
+    payload.base_price_thb = patch.basePriceThb;
+  }
+  if (patch.active !== undefined) {
+    payload.active = patch.active;
+  }
+
+  const client = getSupabaseServiceClient();
+  const { data, error } = await client
+    .from("products")
+    .update(payload)
+    .eq("collection_id", collectionId)
+    .in("id", [...productUuids])
+    .select("id, product_id");
+
+  if (error) {
+    handleProductDbError(error, "bulk-update-products");
+  }
+
+  return ((data ?? []) as Array<{ id: string; product_id: string }>).map(
+    (row) => ({
+      id: row.id,
+      productId: row.product_id
+    })
+  );
+}
+
 export async function listExistingProductPublicIds(
   prefix: string
 ): Promise<Set<string>> {

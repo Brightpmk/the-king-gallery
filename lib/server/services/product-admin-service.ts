@@ -22,6 +22,7 @@ import {
 } from "@/lib/server/supabase/catalog-repository";
 import { getAdminCollectionContext } from "@/lib/server/supabase/collection-admin-repository";
 import {
+  bulkUpdateProductsInCollection,
   createProductRow,
   deleteProductImageRow,
   getAdminProductByUuid,
@@ -434,6 +435,86 @@ export async function deleteAdminProduct(
   });
 
   return deleted;
+}
+
+export type BulkProductAction =
+  | { type: "set_price"; basePriceThb: number }
+  | { type: "set_active"; active: boolean };
+
+/**
+ * Validates parent collection scope and every target product UUID before
+ * executing an atomic single-statement bulk update. Never silently skips or
+ * mutates products outside the specified collection.
+ */
+export async function bulkUpdateAdminProducts(params: {
+  collectionId: string;
+  productIds: readonly string[];
+  action: BulkProductAction;
+}): Promise<{ updatedCount: number; products: AdminProductRecord[] }> {
+  assertUuid(params.collectionId, "collection identifier");
+
+  if (!Array.isArray(params.productIds) || params.productIds.length === 0) {
+    throw new ValidationError("Select at least one product to update.");
+  }
+
+  const uniqueIds = Array.from(new Set(params.productIds));
+  for (const id of uniqueIds) {
+    assertUuid(id, "product identifier");
+  }
+
+  if (params.action.type === "set_price") {
+    const price = Number(params.action.basePriceThb);
+    if (!Number.isSafeInteger(price) || price <= 0 || price > MAX_PRICE_THB) {
+      throw new ValidationError(
+        `Bulk price must be a positive integer THB (1–${MAX_PRICE_THB}).`,
+        {
+          basePriceThb: `Bulk price must be a positive integer THB (1–${MAX_PRICE_THB}).`
+        }
+      );
+    }
+  } else if (
+    params.action.type !== "set_active" ||
+    typeof params.action.active !== "boolean"
+  ) {
+    throw new ValidationError("Unsupported bulk product action.");
+  }
+
+  const context = await getAdminCollectionContext(params.collectionId);
+  if (!context) {
+    throw new NotFoundError("Collection not found.");
+  }
+
+  const collectionProducts = await listAdminProductsByCollection(
+    context.collection.id
+  );
+  const validIdsInCollection = new Set(collectionProducts.map((p) => p.id));
+  const invalidTargets = uniqueIds.filter((id) => !validIdsInCollection.has(id));
+
+  if (invalidTargets.length > 0) {
+    throw new ValidationError(
+      "One or more selected products do not belong to this collection."
+    );
+  }
+
+  const updatedRows = await bulkUpdateProductsInCollection(
+    context.collection.id,
+    uniqueIds,
+    params.action.type === "set_price"
+      ? { basePriceThb: params.action.basePriceThb }
+      : { active: params.action.active }
+  );
+
+  invalidateProductCatalogCache({
+    universitySlug: context.university.slug,
+    collectionSlug: context.collection.slug,
+    productIds: updatedRows.map((row) => row.productId)
+  });
+
+  const refreshed = await listAdminProductsByCollection(context.collection.id);
+  return {
+    updatedCount: updatedRows.length,
+    products: refreshed
+  };
 }
 
 // ── Product Gallery Management (Single Unified Workflow) ────────────────────

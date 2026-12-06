@@ -82,8 +82,7 @@ const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
     href: "/admin/settings",
     label: "Settings",
     Icon: Settings,
-    enabled: false,
-    phaseLabel: "3C"
+    enabled: true
   }
 ];
 
