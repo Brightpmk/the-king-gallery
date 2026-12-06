@@ -60,8 +60,7 @@ const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
     href: "/admin/production",
     label: "Production",
     Icon: Factory,
-    enabled: false,
-    phaseLabel: "P6"
+    enabled: true
   },
   {
     href: "/admin/sales",
