@@ -38,6 +38,15 @@ Only introduce automated tests if the project owner explicitly requests them.
 - Maintain server-side validation and security.
 - Never trust client-submitted prices or order totals.
 
+## Theme Standards
+
+- All storefront and admin UI components must support both Light and Dark themes (plus System preference).
+- Use semantic CSS variables from `styles/tokens.css` instead of hardcoded theme-dependent colors.
+- Keep storefront and admin theme preferences independent (`kinggallery.theme.storefront.v1` vs `kinggallery.theme.admin.v1`).
+- Do not duplicate component implementations solely to support different themes.
+- Never auto-invert product photography, payment QR codes, uploaded artwork, or size charts.
+- Validate both Light and Dark themes during manual UI verification.
+
 ## Development Workflow
 
 - Follow the project specification and development roadmap.

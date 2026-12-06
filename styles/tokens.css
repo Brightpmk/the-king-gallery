@@ -1,46 +1,101 @@
 /* ==========================================================================
-   The King-Gallery — Monochrome Luxury Design Tokens
+   The King-Gallery — Monochrome Luxury Design Tokens (Light & Dark)
+   ==========================================================================
+   - Default `:root` defines the Light luxury palette (white & ivory).
+   - `@media (prefers-color-scheme: dark)` applies Dark luxury tokens when
+     System mode is active and JS has not explicitly forced `data-theme="light"`.
+   - `[data-theme="light"]` and `[data-theme="dark"]` explicitly control the
+     active document theme (for both storefront and admin scopes).
+   - `.surface-light`, `.surface-dark`, and `.surface-contrast` allow
+     intentional contrasting editorial bands inside either theme.
+   - Product photography, QR codes, artwork, and size charts are never inverted.
    ========================================================================== */
 
 :root {
-  color-scheme: dark;
+  color-scheme: light;
 
-  /* Core monochrome palette (editorial obsidian & ivory) */
-  --bg: #0a0a0b;
-  --bg-sunken: #050506;
-  --surface: #121214;
-  --surface-2: #19191d;
-  --surface-3: #222228;
-  --media: #16161a;
+  /* Page backgrounds */
+  --bg: #faf9f6;
+  --bg-sunken: #f2f0ea;
+  --bg-elevated: #ffffff;
 
-  /* Architectural hairlines */
-  --line: #242429;
-  --line-strong: #373740;
-  --line-bright: #52525e;
+  /* Primary and secondary surfaces */
+  --surface: #ffffff;
+  --surface-2: #f5f3ee;
+  --surface-3: #eae7df;
+  --header-bg: rgba(250, 249, 246, 0.88);
+  --media: #efede8;
+  --media-frame-bg: #ffffff;
 
-  /* Ink */
-  --ink: #f6f4ef;
-  --ink-2: #b5b1a8;
-  --ink-3: #837f78;
-  --on-accent: #0a0a0b;
+  /* Borders and dividers */
+  --line: #e2dfd7;
+  --line-strong: #c8c4ba;
+  --line-bright: #979389;
+  --divider: #dad6cd;
 
-  /* Accent — pure ivory / white */
-  --accent: #f6f4ef;
-  --accent-hi: #ffffff;
-  --accent-dim: rgba(246, 244, 239, 0.08);
-  --accent-line: rgba(246, 244, 239, 0.28);
-  --focus-ring: #ffffff;
+  /* Primary and muted text */
+  --ink: #111113;
+  --ink-2: #4a4843;
+  --ink-3: #636059;
+  --ink-disabled: #9b978e;
+  --on-accent: #faf9f6;
 
-  /* Semantic tones — restrained for luxury monochrome */
-  --ok: #88b896;
-  --ok-dim: rgba(136, 184, 150, 0.12);
-  --ok-line: rgba(136, 184, 150, 0.28);
-  --warn: #d9b574;
-  --warn-dim: rgba(217, 181, 116, 0.12);
-  --warn-line: rgba(217, 181, 116, 0.28);
-  --bad: #e07266;
-  --bad-dim: rgba(224, 114, 102, 0.12);
-  --bad-line: rgba(224, 114, 102, 0.28);
+  /* Interactive accents */
+  --accent: #111113;
+  --accent-hi: #000000;
+  --accent-dim: rgba(17, 17, 19, 0.06);
+  --accent-line: rgba(17, 17, 19, 0.22);
+  --interactive-hover: rgba(17, 17, 19, 0.05);
+  --interactive-active: rgba(17, 17, 19, 0.1);
+
+  /* Buttons */
+  --btn-primary-bg: #111113;
+  --btn-primary-bg-hover: #000000;
+  --btn-primary-fg: #faf9f6;
+  --btn-primary-border: #111113;
+  --btn-secondary-bg: #ffffff;
+  --btn-secondary-bg-hover: #f2f0ea;
+  --btn-secondary-fg: #111113;
+  --btn-secondary-border: #c8c4ba;
+  --btn-ghost-hover: rgba(17, 17, 19, 0.06);
+
+  /* Input fields */
+  --input-bg: #ffffff;
+  --input-bg-disabled: #f2f0ea;
+  --input-border: #c8c4ba;
+  --input-border-hover: #8f8b82;
+  --input-border-focus: #111113;
+  --input-fg: #111113;
+  --input-placeholder: #78746c;
+
+  /* Cards and dialogs */
+  --card-bg: #ffffff;
+  --card-border: #e2dfd7;
+  --card-border-hover: #979389;
+  --dialog-bg: #ffffff;
+  --dialog-border: #d6d2c9;
+
+  /* Focus indicators */
+  --focus-ring: #111113;
+  --focus-ring-offset: #faf9f6;
+
+  /* Semantic states — restrained luxury tones (WCAG AA+) */
+  --ok: #1f633b;
+  --ok-dim: rgba(31, 99, 59, 0.09);
+  --ok-line: rgba(31, 99, 59, 0.28);
+  --warn: #85560e;
+  --warn-dim: rgba(133, 86, 14, 0.1);
+  --warn-line: rgba(133, 86, 14, 0.28);
+  --bad: #a82e24;
+  --bad-dim: rgba(168, 46, 36, 0.09);
+  --bad-line: rgba(168, 46, 36, 0.28);
+
+  /* Shadows and overlays */
+  --shadow-1: 0 1px 2px rgba(17, 17, 19, 0.06);
+  --shadow-2: 0 10px 28px rgba(17, 17, 19, 0.08);
+  --shadow-3: 0 22px 54px rgba(17, 17, 19, 0.14);
+  --overlay-scrim: rgba(17, 17, 19, 0.48);
+  --overlay-strong: rgba(17, 17, 19, 0.78);
 
   /* Typography — offline-safe luxury serif + readable Latin/Thai UI sans.
      Owner-supplied self-hosted brand fonts can bind to --font-serif-brand
@@ -99,11 +154,6 @@
   --r-4: 12px;
   --r-pill: 999px;
 
-  /* Elevation */
-  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.35);
-  --shadow-2: 0 12px 32px rgba(0, 0, 0, 0.42);
-  --shadow-3: 0 24px 64px rgba(0, 0, 0, 0.56);
-
   /* Layout & touch ergonomics */
   --gutter: clamp(16px, 4.5vw, 44px);
   --maxw: 1200px;
@@ -118,52 +168,247 @@
 }
 
 /* ==========================================================================
-   Contextual Light Surface (for ivory/white luxury storefront bands)
-   and Admin Light Theme (Phase 3+)
+   Dark Luxury Theme (explicit data-theme="dark", .surface-dark, or
+   contrasting editorial band inside Light mode)
+   ========================================================================== */
+
+:root[data-theme="dark"],
+.surface-dark,
+:root[data-theme="light"] .surface-contrast {
+  color-scheme: dark;
+
+  --bg: #0a0a0b;
+  --bg-sunken: #050506;
+  --bg-elevated: #141417;
+
+  --surface: #121214;
+  --surface-2: #19191d;
+  --surface-3: #222228;
+  --header-bg: rgba(10, 10, 11, 0.88);
+  --media: #16161a;
+  --media-frame-bg: #ffffff;
+
+  --line: #242429;
+  --line-strong: #373740;
+  --line-bright: #5a5a66;
+  --divider: #2a2a31;
+
+  --ink: #f6f4ef;
+  --ink-2: #b8b4ab;
+  --ink-3: #928e86;
+  --ink-disabled: #64615b;
+  --on-accent: #0a0a0b;
+
+  --accent: #f6f4ef;
+  --accent-hi: #ffffff;
+  --accent-dim: rgba(246, 244, 239, 0.09);
+  --accent-line: rgba(246, 244, 239, 0.28);
+  --interactive-hover: rgba(246, 244, 239, 0.08);
+  --interactive-active: rgba(246, 244, 239, 0.14);
+
+  --btn-primary-bg: #f6f4ef;
+  --btn-primary-bg-hover: #ffffff;
+  --btn-primary-fg: #0a0a0b;
+  --btn-primary-border: #f6f4ef;
+  --btn-secondary-bg: #121214;
+  --btn-secondary-bg-hover: #1d1d22;
+  --btn-secondary-fg: #f6f4ef;
+  --btn-secondary-border: #373740;
+  --btn-ghost-hover: rgba(246, 244, 239, 0.08);
+
+  --input-bg: #121214;
+  --input-bg-disabled: #19191d;
+  --input-border: #373740;
+  --input-border-hover: #5a5a66;
+  --input-border-focus: #f6f4ef;
+  --input-fg: #f6f4ef;
+  --input-placeholder: #8a867e;
+
+  --card-bg: #121214;
+  --card-border: #242429;
+  --card-border-hover: #52525e;
+  --dialog-bg: #141417;
+  --dialog-border: #33333c;
+
+  --focus-ring: #ffffff;
+  --focus-ring-offset: #0a0a0b;
+
+  --ok: #88b896;
+  --ok-dim: rgba(136, 184, 150, 0.13);
+  --ok-line: rgba(136, 184, 150, 0.3);
+  --warn: #dfb976;
+  --warn-dim: rgba(223, 185, 118, 0.13);
+  --warn-line: rgba(223, 185, 118, 0.3);
+  --bad: #ea7b6f;
+  --bad-dim: rgba(234, 123, 111, 0.13);
+  --bad-line: rgba(234, 123, 111, 0.3);
+
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.42);
+  --shadow-2: 0 12px 32px rgba(0, 0, 0, 0.5);
+  --shadow-3: 0 24px 64px rgba(0, 0, 0, 0.64);
+  --overlay-scrim: rgba(0, 0, 0, 0.64);
+  --overlay-strong: rgba(0, 0, 0, 0.86);
+}
+
+/* ==========================================================================
+   CSS-only System Dark Fallback (handles no-JS / pre-script System mode)
+   ========================================================================== */
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+
+    --bg: #0a0a0b;
+    --bg-sunken: #050506;
+    --bg-elevated: #141417;
+
+    --surface: #121214;
+    --surface-2: #19191d;
+    --surface-3: #222228;
+    --header-bg: rgba(10, 10, 11, 0.88);
+    --media: #16161a;
+    --media-frame-bg: #ffffff;
+
+    --line: #242429;
+    --line-strong: #373740;
+    --line-bright: #5a5a66;
+    --divider: #2a2a31;
+
+    --ink: #f6f4ef;
+    --ink-2: #b8b4ab;
+    --ink-3: #928e86;
+    --ink-disabled: #64615b;
+    --on-accent: #0a0a0b;
+
+    --accent: #f6f4ef;
+    --accent-hi: #ffffff;
+    --accent-dim: rgba(246, 244, 239, 0.09);
+    --accent-line: rgba(246, 244, 239, 0.28);
+    --interactive-hover: rgba(246, 244, 239, 0.08);
+    --interactive-active: rgba(246, 244, 239, 0.14);
+
+    --btn-primary-bg: #f6f4ef;
+    --btn-primary-bg-hover: #ffffff;
+    --btn-primary-fg: #0a0a0b;
+    --btn-primary-border: #f6f4ef;
+    --btn-secondary-bg: #121214;
+    --btn-secondary-bg-hover: #1d1d22;
+    --btn-secondary-fg: #f6f4ef;
+    --btn-secondary-border: #373740;
+    --btn-ghost-hover: rgba(246, 244, 239, 0.08);
+
+    --input-bg: #121214;
+    --input-bg-disabled: #19191d;
+    --input-border: #373740;
+    --input-border-hover: #5a5a66;
+    --input-border-focus: #f6f4ef;
+    --input-fg: #f6f4ef;
+    --input-placeholder: #8a867e;
+
+    --card-bg: #121214;
+    --card-border: #242429;
+    --card-border-hover: #52525e;
+    --dialog-bg: #141417;
+    --dialog-border: #33333c;
+
+    --focus-ring: #ffffff;
+    --focus-ring-offset: #0a0a0b;
+
+    --ok: #88b896;
+    --ok-dim: rgba(136, 184, 150, 0.13);
+    --ok-line: rgba(136, 184, 150, 0.3);
+    --warn: #dfb976;
+    --warn-dim: rgba(223, 185, 118, 0.13);
+    --warn-line: rgba(223, 185, 118, 0.3);
+    --bad: #ea7b6f;
+    --bad-dim: rgba(234, 123, 111, 0.13);
+    --bad-line: rgba(234, 123, 111, 0.3);
+
+    --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.42);
+    --shadow-2: 0 12px 32px rgba(0, 0, 0, 0.5);
+    --shadow-3: 0 24px 64px rgba(0, 0, 0, 0.64);
+    --overlay-scrim: rgba(0, 0, 0, 0.64);
+    --overlay-strong: rgba(0, 0, 0, 0.86);
+  }
+}
+
+/* ==========================================================================
+   Contextual Light Surface (.surface-light or contrasting band in Dark mode)
    ========================================================================== */
 
 .surface-light,
-[data-admin-theme="light"] {
+:root[data-theme="dark"] .surface-contrast {
   color-scheme: light;
 
   --bg: #faf9f6;
-  --bg-sunken: #f2f0eb;
+  --bg-sunken: #f2f0ea;
+  --bg-elevated: #ffffff;
+
   --surface: #ffffff;
   --surface-2: #f5f3ee;
   --surface-3: #eae7df;
+  --header-bg: rgba(250, 249, 246, 0.88);
   --media: #efede8;
+  --media-frame-bg: #ffffff;
 
   --line: #e2dfd7;
   --line-strong: #c8c4ba;
-  --line-bright: #9e9a90;
+  --line-bright: #979389;
+  --divider: #dad6cd;
 
-  --ink: #0f0f11;
-  --ink-2: #4e4c47;
-  --ink-3: #706d66;
+  --ink: #111113;
+  --ink-2: #4a4843;
+  --ink-3: #636059;
+  --ink-disabled: #9b978e;
   --on-accent: #faf9f6;
 
-  --accent: #0f0f11;
+  --accent: #111113;
   --accent-hi: #000000;
-  --accent-dim: rgba(15, 15, 17, 0.06);
-  --accent-line: rgba(15, 15, 17, 0.22);
-  --focus-ring: #0f0f11;
+  --accent-dim: rgba(17, 17, 19, 0.06);
+  --accent-line: rgba(17, 17, 19, 0.22);
+  --interactive-hover: rgba(17, 17, 19, 0.05);
+  --interactive-active: rgba(17, 17, 19, 0.1);
 
-  --ok: #256c42;
-  --ok-dim: rgba(37, 108, 66, 0.09);
-  --ok-line: rgba(37, 108, 66, 0.25);
-  --warn: #8c5c12;
-  --warn-dim: rgba(140, 92, 18, 0.09);
-  --warn-line: rgba(140, 92, 18, 0.25);
-  --bad: #b33329;
-  --bad-dim: rgba(179, 51, 41, 0.09);
-  --bad-line: rgba(179, 51, 41, 0.24);
+  --btn-primary-bg: #111113;
+  --btn-primary-bg-hover: #000000;
+  --btn-primary-fg: #faf9f6;
+  --btn-primary-border: #111113;
+  --btn-secondary-bg: #ffffff;
+  --btn-secondary-bg-hover: #f2f0ea;
+  --btn-secondary-fg: #111113;
+  --btn-secondary-border: #c8c4ba;
+  --btn-ghost-hover: rgba(17, 17, 19, 0.06);
 
-  --shadow-1: 0 1px 2px rgba(15, 15, 17, 0.06);
-  --shadow-2: 0 10px 28px rgba(15, 15, 17, 0.08);
-  --shadow-3: 0 22px 54px rgba(15, 15, 17, 0.12);
-}
+  --input-bg: #ffffff;
+  --input-bg-disabled: #f2f0ea;
+  --input-border: #c8c4ba;
+  --input-border-hover: #8f8b82;
+  --input-border-focus: #111113;
+  --input-fg: #111113;
+  --input-placeholder: #78746c;
 
-/* Explicit dark scope for admin theme switching */
-[data-admin-theme="dark"] {
-  color-scheme: dark;
+  --card-bg: #ffffff;
+  --card-border: #e2dfd7;
+  --card-border-hover: #979389;
+  --dialog-bg: #ffffff;
+  --dialog-border: #d6d2c9;
+
+  --focus-ring: #111113;
+  --focus-ring-offset: #faf9f6;
+
+  --ok: #1f633b;
+  --ok-dim: rgba(31, 99, 59, 0.09);
+  --ok-line: rgba(31, 99, 59, 0.28);
+  --warn: #85560e;
+  --warn-dim: rgba(133, 86, 14, 0.1);
+  --warn-line: rgba(133, 86, 14, 0.28);
+  --bad: #a82e24;
+  --bad-dim: rgba(168, 46, 36, 0.09);
+  --bad-line: rgba(168, 46, 36, 0.28);
+
+  --shadow-1: 0 1px 2px rgba(17, 17, 19, 0.06);
+  --shadow-2: 0 10px 28px rgba(17, 17, 19, 0.08);
+  --shadow-3: 0 22px 54px rgba(17, 17, 19, 0.14);
+  --overlay-scrim: rgba(17, 17, 19, 0.48);
+  --overlay-strong: rgba(17, 17, 19, 0.78);
 }

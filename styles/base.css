@@ -46,6 +46,14 @@ svg {
   max-width: 100%;
 }
 
+/* Preserve photographic accuracy and QR scannability across both themes. */
+img,
+picture,
+canvas,
+[data-media-preserve="true"] {
+  filter: none;
+}
+
 button,
 input,
 select,

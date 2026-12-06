@@ -48,7 +48,7 @@ export default function HomePage() {
         </section>
 
         <section
-          className="pillars-section surface-light"
+          className="pillars-section"
           aria-labelledby="campuses-heading"
         >
           <div className="container">

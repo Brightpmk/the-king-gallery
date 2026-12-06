@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from "next";
+import { ThemeProvider } from "@/components/ThemeProvider";
 import { BRAND } from "@/lib/domain/brand";
+import { buildThemeInitScript } from "@/lib/theme";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -14,8 +16,13 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#0A0A0B"
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#FAF9F6" },
+    { media: "(prefers-color-scheme: dark)", color: "#0A0A0B" }
+  ]
 };
+
+const themeInitScript = buildThemeInitScript();
 
 export default function RootLayout({
   children
@@ -23,12 +30,17 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="th">
+    <html lang="th" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+      </head>
       <body>
-        <a href="#main-content" className="skip-link th-cta">
-          ข้ามไปยังเนื้อหาหลัก
-        </a>
-        <div className="app-shell">{children}</div>
+        <ThemeProvider>
+          <a href="#main-content" className="skip-link th-cta">
+            ข้ามไปยังเนื้อหาหลัก
+          </a>
+          <div className="app-shell">{children}</div>
+        </ThemeProvider>
       </body>
     </html>
   );

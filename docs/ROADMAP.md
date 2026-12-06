@@ -1,12 +1,12 @@
 # The King-Gallery — Development Roadmap
 
-Status: Phase 0 baseline complete; Phase 1 foundation complete; Phase 2 database and core business services complete and fully live-verified against the dedicated Supabase project (Migrations 1–4 applied and verified across service_role, anon, and authenticated roles). Read AGENTS.md, PROJECT_SPEC.md and ARCHITECTURE.md before each phase. Read Tripleo handover and relevant source selectively; reference repository is read-only. Do not proceed beyond current phase until owner approves it. No automated test code of any kind.
+Status: Phase 0 baseline complete; Phase 1 foundation complete; Phase 2 database and core business services complete and live-verified; Phase 2.5 light and dark theme foundation complete. Read AGENTS.md, PROJECT_SPEC.md and ARCHITECTURE.md before each phase. Read Tripleo handover and relevant source selectively; reference repository is read-only. Do not proceed beyond current phase until owner approves it. No automated test code of any kind.
 
 ## Workflow for every phase
 
 1. Inspect relevant existing code and git status; identify scope and dependencies. Work only in TheKingGallery. Never copy secrets or legacy business data.
 2. Implement only current phase. Prefer small, readable modules and proven patterns; do not invent business requirements. Update primary docs if approved changes arise.
-3. Run applicable lint, typecheck and production build. Perform manual verification and code/security review; explicitly mark unavailable infrastructure checks as not run. No test files, test runners, test fixtures or automated test scripts.
+3. Run applicable lint, typecheck and production build. Perform manual verification (including both Light and Dark themes for UI changes) and code/security review; explicitly mark unavailable infrastructure checks as not run. No test files, test runners, test fixtures or automated test scripts.
 4. Follow the Automatic Git Workflow in AGENTS.md: review git status and diff, run validation checks, commit related changes with a concise Conventional Commit message, and push to the current branch without requesting confirmation. Report changed files, decisions, manual results, commands, commit message, commit hash, push status, owner actions, blockers, and remaining risks.
 
 ## Phase 0 — Requirements and design (baseline complete)
@@ -37,6 +37,19 @@ Goal: new relational schema and authoritative rules supporting all later surface
 Acceptance: manual SQL inspection confirms tables, constraints, grants and no browser access; manually inspect known pricing examples (40/45/50 shipping, pickup zero, per-size surcharge, discount threshold), catalog hierarchy and snapshot deletion safety. Check submission uniqueness and RPC atomicity manually in disposable environment; no automated test scripts. Lint/typecheck/build. Report any unverified live operations.
 
 Suggested commit: `feat: add catalog and order database foundation`
+
+## Phase 2.5 — Light & Dark Theme Foundation (complete)
+
+Goal: shared Light, Dark, and System theme foundation for both storefront and admin before building Phase 3+ interfaces.
+
+- [x] Implement Light, Dark, and System theme system (`lib/theme.ts`, `components/ThemeProvider.tsx`) defaulting to System, reacting to OS `prefers-color-scheme` changes, persisting independent storefront (`kinggallery.theme.storefront.v1`) and admin (`kinggallery.theme.admin.v1`) preferences in `localStorage`, and preventing wrong-theme flashes and hydration mismatches via a pre-paint `<head>` script + `useSyncExternalStore`.
+- [x] Extend `styles/tokens.css` with complete semantic Light and Dark Black & White Luxury tokens (backgrounds, surfaces, text, borders/dividers, buttons, inputs, cards/dialogs, focus/hover, semantic statuses, shadows/overlays, and contrasting `.surface-light`/`.surface-dark`/`.surface-contrast` editorial bands) without auto-inverting product images, QR codes, artwork, or size charts.
+- [x] Build reusable accessible `ThemeSwitcher` component (`components/ThemeSwitcher.tsx`) with Lucide icons, keyboard navigation, and 320px+ mobile touch targets; integrate into `SiteHeader` and update existing foundation pages and styles to use semantic tokens.
+- [x] Update `AGENTS.md`, `PROJECT_SPEC.md`, `ARCHITECTURE.md`, and `ROADMAP.md` with permanent Light/Dark theme rules for all subsequent phases.
+
+Acceptance: Light/Dark/System switching, persistence across reload, OS theme reactivity, zero flash/hydration mismatch, storefront/admin key isolation, 320px+ responsiveness, accessible contrast/focus, and lint/typecheck/build/audit pass. (Static SSR output, CSS token hygiene, lint, typecheck, production build, and `npm audit` verified; interactive browser verification pending Chrome launch by owner.)
+
+Suggested commit: `feat: implement light and dark theme foundation`
 
 ## Phase 3 — Admin catalog and settings
 

@@ -45,6 +45,8 @@ README.md
 
 Use Server Components for catalog/admin initial loads and authorization; Client Components only for interactive controls. Keep route handlers thin, domain rules shared where safe, business authority on server. Avoid giant all-in-one StorefrontApp and duplicated pricing rules. Explicit DTOs for public catalog, checkout response, tracking, admin list/detail and export. Do not serialize server secrets or raw DB rows into client props. No unnecessary generic repositories or service layers.
 
+Theme architecture: `lib/theme.ts`, `components/ThemeProvider.tsx`, `components/ThemeSwitcher.tsx`, and semantic CSS variables in `styles/tokens.css` provide shared Light, Dark, and System theme support (default System) with independent `localStorage` keys for storefront (`kinggallery.theme.storefront.v1`) and admin (`kinggallery.theme.admin.v1`). A minimal synchronous pre-paint script in `app/layout.tsx` sets `data-theme`, `data-theme-preference`, `data-theme-scope`, and `color-scheme` on `<html>` before first paint, paired with `useSyncExternalStore` deterministic server snapshots to prevent both initial wrong-theme flashes and React hydration mismatches. All storefront and admin UI components must use semantic CSS variables rather than hardcoded theme colors and must never duplicate components per theme.
+
 ## 3. Relational model
 
 Fresh schema, not replay of old business-specific migrations. UUID internal PKs, stable human/business identifiers where useful, timestamps, unique scoped slugs, constraints, explicit indexes. Use integer THB with safe bounded arithmetic. Field names below are proposed logical contracts, not a requirement to use identical SQL spelling.
