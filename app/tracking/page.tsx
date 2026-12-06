@@ -1,11 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { PackageSearch } from "lucide-react";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 
 export const metadata: Metadata = {
-  title: "ติดตามคำสั่งซื้อ (Track Order)"
+  title: "ติดตามคำสั่งซื้อ"
 };
 
 export default function TrackingPlaceholderPage() {
@@ -14,23 +13,26 @@ export default function TrackingPlaceholderPage() {
       <SiteHeader />
 
       <main id="main-content" className="site-main">
-        <section className="editorial-section" aria-labelledby="tracking-heading">
-          <div className="container">
-            <div className="store-empty-box">
-              <PackageSearch size={28} strokeWidth={1.5} aria-hidden="true" />
-              <p className="eyebrow">Order Tracking</p>
-              <h1 id="tracking-heading" className="display-lg">
-                ติดตามสถานะคำสั่งซื้อ
-              </h1>
-              <p className="th-body flush-bottom" style={{ maxWidth: "48ch" }}>
-                ระบบค้นหาและติดตามสถานะพรีออเดอร์ด้วยชื่อ-นามสกุลหรือเบอร์โทรศัพท์จะเปิดใช้งานพร้อมระบบชำระเงินในลำดับถัดไป
+        <div className="content-container">
+          <section className="step-section" aria-labelledby="tracking-heading">
+            <Link className="detail-back" href="/">
+              ← Universities
+            </Link>
+
+            <div className="state">
+              <span className="state-mark" aria-hidden="true">
+                ◇
+              </span>
+              <h1 id="tracking-heading">ติดตามสถานะคำสั่งซื้อ</h1>
+              <p>
+                ระบบค้นหาและติดตามสถานะพรีออเดอร์ด้วยชื่อ-นามสกุลหรือเบอร์โทรศัพท์จะเปิดใช้งานในขั้นตอนถัดไป
               </p>
-              <Link href="/" className="btn-primary th-cta">
+              <Link href="/" className="btn btn-primary btn-sm is-thai">
                 กลับไปเลือกชมสินค้า
               </Link>
             </div>
-          </div>
-        </section>
+          </section>
+        </div>
       </main>
 
       <SiteFooter />

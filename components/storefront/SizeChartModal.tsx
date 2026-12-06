@@ -1,7 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Ruler, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { StoreImage } from "@/components/StoreImage";
 import type { SizeSurchargeMap } from "@/lib/domain/catalog";
 import { JERSEY_SIZES } from "@/lib/domain/sizes";
@@ -11,14 +10,17 @@ type SizeChartModalProps = {
   collectionName: string;
   sizeChartImageUrl: string | null;
   sizeSurcharges: SizeSurchargeMap;
+  className?: string;
 };
 
 export function SizeChartModal({
   collectionName,
   sizeChartImageUrl,
-  sizeSurcharges
+  sizeSurcharges,
+  className = ""
 }: SizeChartModalProps) {
   const [open, setOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
 
   const hasAnySurcharge = JERSEY_SIZES.some(
     (size) => (sizeSurcharges[size] ?? 0) > 0
@@ -34,6 +36,7 @@ export function SizeChartModal({
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         setOpen(false);
+        triggerRef.current?.focus();
       }
     };
     window.addEventListener("keydown", handleKeyDown);
@@ -47,88 +50,94 @@ export function SizeChartModal({
     return null;
   }
 
+  function closeModal() {
+    setOpen(false);
+    triggerRef.current?.focus();
+  }
+
   return (
     <>
       <button
+        ref={triggerRef}
         type="button"
-        className="btn-ghost-inline"
+        className={`size-chart-trigger${className ? ` ${className}` : ""}`}
         onClick={() => setOpen(true)}
       >
-        <Ruler size={15} strokeWidth={1.75} aria-hidden="true" />
-        <span>ตารางไซส์ &amp; ค่าไซส์พิเศษ</span>
+        Size chart
       </button>
 
       {open ? (
         <div
-          className="store-modal-backdrop"
+          className="store-dialog-backdrop"
           role="dialog"
           aria-modal="true"
-          aria-labelledby="size-chart-dialog-title"
+          aria-labelledby="size-chart-title"
           onClick={(event) => {
             if (event.target === event.currentTarget) {
-              setOpen(false);
+              closeModal();
             }
           }}
         >
-          <div className="store-modal store-modal-wide">
-            <div className="store-modal-head">
+          <div className="size-chart-dialog">
+            <header className="size-chart-header">
               <div>
-                <p className="eyebrow">Size Guide</p>
-                <h2 id="size-chart-dialog-title" className="display-md">
-                  ตารางไซส์ — {collectionName}
-                </h2>
+                <p className="eyebrow">{collectionName}</p>
+                <h2 id="size-chart-title">Size chart</h2>
               </div>
               <button
+                className="size-chart-close"
                 type="button"
-                className="btn-ghost-inline"
-                aria-label="ปิดตารางไซส์"
-                onClick={() => setOpen(false)}
+                aria-label="Close size chart"
+                onClick={closeModal}
               >
-                <X size={18} strokeWidth={1.75} aria-hidden="true" />
+                <span aria-hidden="true">&times;</span>
               </button>
+            </header>
+
+            <div className="size-chart-body">
+              {sizeChartImageUrl ? (
+                <figure className="size-chart-figure">
+                  <StoreImage
+                    src={sizeChartImageUrl}
+                    alt={`Size chart — ${collectionName}`}
+                    sizes="(min-width: 720px) 680px, 95vw"
+                    fit="contain"
+                  />
+                </figure>
+              ) : (
+                <p className="body-sm flush-bottom">
+                  ยังไม่มีรูปตารางขนาดสำหรับคอลเลกชันนี้
+                </p>
+              )}
+
+              <div>
+                <p className="eyebrow" style={{ marginBottom: "8px" }}>
+                  Size surcharges (THB)
+                </p>
+                <div className="surcharge-table">
+                  {JERSEY_SIZES.map((size) => {
+                    const fee = sizeSurcharges[size] ?? 0;
+                    return (
+                      <div key={size} className="surcharge-chip">
+                        <strong>{size}</strong>
+                        <span>{fee > 0 ? `+${formatThb(fee)}` : "฿0"}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
             </div>
 
-            {sizeChartImageUrl ? (
-              <div className="size-chart-frame">
-                <StoreImage
-                  src={sizeChartImageUrl}
-                  alt={`ตารางไซส์ ${collectionName}`}
-                  sizes="(min-width: 768px) 680px, 95vw"
-                  fit="contain"
-                />
-              </div>
-            ) : (
-              <p className="th-helper flush-bottom">
-                ยังไม่มีรูปตารางขนาดรอบอกสำหรับคอลเลกชันนี้
-              </p>
-            )}
-
-            <div className="store-field">
-              <span className="store-label">
-                อัตราบวกเพิ่มตามไซส์สำหรับคอลเลกชันนี้
-              </span>
-              <div className="surcharge-table">
-                {JERSEY_SIZES.map((size) => {
-                  const fee = sizeSurcharges[size] ?? 0;
-                  return (
-                    <div key={size} className="surcharge-chip">
-                      <strong>{size}</strong>
-                      <span>{fee > 0 ? `+${formatThb(fee)}` : "ปกติ"}</span>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="store-modal-actions">
+            <footer className="size-chart-footer">
+              <span>{collectionName}</span>
               <button
+                className="btn btn-primary btn-sm"
                 type="button"
-                className="btn-primary th-cta"
-                onClick={() => setOpen(false)}
+                onClick={closeModal}
               >
-                ปิดหน้าต่าง
+                Done
               </button>
-            </div>
+            </footer>
           </div>
         </div>
       ) : null}

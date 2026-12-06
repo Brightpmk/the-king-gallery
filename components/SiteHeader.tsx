@@ -4,29 +4,43 @@ import { HeaderCartLink } from "@/components/HeaderCartLink";
 import { ThemeSwitcher } from "@/components/ThemeSwitcher";
 import { BRAND } from "@/lib/domain/brand";
 
-export function SiteHeader() {
+type SiteHeaderProps = {
+  universityLabel?: string;
+  universityTitle?: string;
+};
+
+export function SiteHeader({
+  universityLabel,
+  universityTitle
+}: SiteHeaderProps = {}) {
   return (
     <header className="site-header">
-      <div className="container site-header-inner">
-        <Link href="/" className="brand-wordmark" aria-label={BRAND.name}>
+      <div className="header-left">
+        <Link href="/" className="wordmark" aria-label={BRAND.name}>
           {BRAND.wordmark}
         </Link>
-
-        <nav className="site-header-actions" aria-label="เมนูหลักร้านค้า">
-          <Link
-            href="/tracking"
-            className="header-nav-pill"
-            aria-label="ติดตามสถานะคำสั่งซื้อ (Track Order)"
-          >
-            <PackageSearch size={16} strokeWidth={1.75} aria-hidden="true" />
-            <span className="header-nav-label">ติดตามออเดอร์</span>
-          </Link>
-
-          <HeaderCartLink />
-
-          <ThemeSwitcher />
-        </nav>
+        {universityLabel ? (
+          <span className="uni-tag" title={universityTitle ?? universityLabel}>
+            <span className="uni-dot" aria-hidden="true" />
+            {universityLabel}
+          </span>
+        ) : null}
       </div>
+
+      <nav className="header-right" aria-label="Storefront navigation">
+        <Link
+          href="/tracking"
+          className="track-nav-btn"
+          aria-label="ติดตามคำสั่งซื้อ"
+        >
+          <PackageSearch size={15} strokeWidth={1.75} aria-hidden="true" />
+          <span className="track-nav-label">ติดตามคำสั่งซื้อ</span>
+        </Link>
+
+        <HeaderCartLink />
+
+        <ThemeSwitcher />
+      </nav>
     </header>
   );
 }

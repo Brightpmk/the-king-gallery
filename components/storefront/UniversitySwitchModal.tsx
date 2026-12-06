@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect } from "react";
-import { AlertTriangle, X } from "lucide-react";
 
 type UniversitySwitchModalProps = {
   currentUniversityName: string;
@@ -36,7 +35,7 @@ export function UniversitySwitchModal({
 
   return (
     <div
-      className="store-modal-backdrop"
+      className="store-dialog-backdrop"
       role="dialog"
       aria-modal="true"
       aria-labelledby="uni-switch-title"
@@ -46,56 +45,50 @@ export function UniversitySwitchModal({
         }
       }}
     >
-      <div className="store-modal">
-        <div className="store-modal-head">
+      <div className="size-chart-dialog confirm-dialog">
+        <header className="size-chart-header">
           <div>
-            <p className="eyebrow">Switch Campus Confirmation</p>
-            <h2 id="uni-switch-title" className="display-md">
-              ต้องการเปลี่ยนมหาวิทยาลัยหรือไม่?
-            </h2>
+            <p className="eyebrow">Switch university</p>
+            <h2 id="uni-switch-title">ต้องการเปลี่ยนมหาวิทยาลัยหรือไม่?</h2>
           </div>
           <button
+            className="size-chart-close"
             type="button"
-            className="btn-ghost-inline"
-            aria-label="ยกเลิก"
+            aria-label="Cancel"
             onClick={onCancel}
           >
-            <X size={18} strokeWidth={1.75} aria-hidden="true" />
+            <span aria-hidden="true">&times;</span>
           </button>
+        </header>
+
+        <div className="size-chart-body">
+          <div className="form-notice is-warn">
+            <p className="th-body flush-bottom">
+              ตะกร้าปัจจุบันมีสินค้าของ{" "}
+              <strong>{currentUniversityName}</strong> อยู่
+              แต่ละคำสั่งซื้อสามารถสั่งได้เฉพาะภายในมหาวิทยาลัยเดียวกัน
+              หากเปลี่ยนเป็น <strong>{targetUniversityName}</strong>{" "}
+              ระบบจะล้างรายการและข้อมูลสกรีนที่ร่างไว้ในตะกร้าเดิมทั้งหมด
+            </p>
+          </div>
         </div>
 
-        <div className="store-notice store-notice-warn">
-          <AlertTriangle
-            size={18}
-            strokeWidth={1.75}
-            aria-hidden="true"
-            style={{ flexShrink: 0, marginTop: "2px" }}
-          />
-          <p className="th-body flush-bottom">
-            ตะกร้าปัจจุบันมีสินค้าของ{" "}
-            <strong>{currentUniversityName}</strong> อยู่
-            เนื่องจากแต่ละคำสั่งซื้อสามารถสั่งได้เฉพาะภายในมหาวิทยาลัยเดียวกัน
-            หากเปลี่ยนเป็น <strong>{targetUniversityName}</strong>{" "}
-            ระบบจะล้างรายการและข้อมูลสกรีนที่ร่างไว้ในตะกร้าเดิมทั้งหมด
-          </p>
-        </div>
-
-        <div className="store-modal-actions">
+        <footer className="size-chart-footer" style={{ justifyContent: "flex-end", gap: "8px" }}>
           <button
             type="button"
-            className="btn-secondary th-cta"
+            className="btn btn-secondary btn-sm is-thai"
             onClick={onCancel}
           >
             เก็บตะกร้าเดิมไว้
           </button>
           <button
             type="button"
-            className="btn-primary th-cta"
+            className="btn btn-primary btn-sm is-thai"
             onClick={onConfirm}
           >
             {confirmLabel}
           </button>
-        </div>
+        </footer>
       </div>
     </div>
   );

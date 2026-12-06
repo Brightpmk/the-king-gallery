@@ -2,13 +2,6 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import {
-  AlertTriangle,
-  ArrowLeft,
-  CheckCircle2,
-  Info,
-  ShoppingBag
-} from "lucide-react";
 import { useCart } from "@/components/CartProvider";
 import {
   checkOrderQuantityBounds,
@@ -22,7 +15,7 @@ import {
   validatePrintedNumber
 } from "@/lib/domain/customization";
 import { calculateQuantityDiscountThb } from "@/lib/domain/pricing";
-import { formatIndex, formatThb } from "@/lib/format";
+import { formatThb } from "@/lib/format";
 import type {
   StoreCartProductStatus,
   StoreCartValidationResponse,
@@ -215,375 +208,335 @@ export function JerseyCustomizationView({
 
   if (!hydrated) {
     return (
-      <div className="cart-layout" aria-busy="true">
-        <div className="jersey-forms-stack">
-          {[0, 1].map((key) => (
-            <div
-              key={key}
-              className="skeleton-block"
-              style={{ height: "176px", width: "100%" }}
-            />
-          ))}
-        </div>
-        <div className="skeleton-block" style={{ height: "260px", width: "100%" }} />
+      <div className="checkout-main" aria-busy="true">
+        {[0, 1].map((key) => (
+          <div
+            key={key}
+            className="skeleton-block"
+            style={{ height: "160px", width: "100%" }}
+          />
+        ))}
       </div>
     );
   }
 
   if (instances.length === 0 || !cart.university) {
     return (
-      <div className="store-empty-box">
-        <ShoppingBag size={30} strokeWidth={1.5} aria-hidden="true" />
-        <p className="eyebrow">No Jerseys in Bag</p>
-        <h2 className="display-md">ยังไม่มีรายการเสื้อสำหรับระบุข้อมูลสกรีน</h2>
-        <p className="th-body flush-bottom" style={{ maxWidth: "46ch" }}>
-          กรุณาเลือกเสื้อและไซส์ลงในตะกร้าก่อนเข้าสู่ขั้นตอนกรอกชื่อและหมายเลขสกรีน
-        </p>
-        <div style={{ display: "flex", flexWrap: "wrap", gap: "12px", justifyContent: "center" }}>
-          <Link href="/" className="btn-primary th-cta">
-            ไปเลือกชมสินค้า
-          </Link>
-          <Link href="/cart" className="btn-secondary th-cta">
-            ดูตะกร้าสินค้า
-          </Link>
-        </div>
+      <div className="state">
+        <span className="state-mark" aria-hidden="true">
+          ◇
+        </span>
+        <h2>ยังไม่มีรายการเสื้อสำหรับระบุข้อมูลสกรีน</h2>
+        <p>กรุณาเลือกเสื้อและไซส์ลงในตะกร้าก่อนเข้าสู่ขั้นตอนกรอกชื่อและหมายเลขสกรีน</p>
+        <Link href="/" className="btn btn-primary btn-sm is-thai">
+          เลือกมหาวิทยาลัย
+        </Link>
       </div>
     );
   }
 
   return (
-    <form className="cart-layout" onSubmit={handleValidateAll} noValidate>
-      {/* Left column: One form card per physical jersey (no repeated images) */}
-      <div className="jersey-forms-stack">
-        <div
-          style={{
-            display: "flex",
-            flexWrap: "wrap",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: "12px"
-          }}
-        >
-          <div>
-            <p className="eyebrow">
-              {cart.university.nameEn} — {instances.length} ตัว
-            </p>
-            <h2 className="display-md">ระบุชื่อและหมายเลขสกรีนทีละตัว</h2>
-          </div>
-
-          <Link href="/cart" className="btn-secondary th-cta">
-            <ArrowLeft size={15} strokeWidth={1.75} aria-hidden="true" />
-            <span>กลับไปแก้ไขตะกร้า</span>
-          </Link>
-        </div>
-
-        <div className="store-notice" role="note">
-          <Info
-            size={17}
-            strokeWidth={1.75}
-            aria-hidden="true"
-            style={{ flexShrink: 0, marginTop: "2px" }}
-          />
-          <p className="th-helper flush-bottom">
-            <strong>กติกาการสกรีน:</strong> ชื่อสกรีนใช้ตัวอักษรภาษาอังกฤษ (A–Z)
-            และตัวเลข (0–9) เท่านั้น เว้นวรรคระหว่างคำได้ สูงสุด{" "}
-            {MAX_PRINTED_NAME_LENGTH} ตัวอักษร (คงตัวพิมพ์ใหญ่-เล็กตามที่พิมพ์)
-            ส่วนหมายเลขสกรีนกรอกได้ตามต้องการและคงเลข 0 ด้านหน้า (เช่น{" "}
-            <code>00</code>, <code>07</code>, <code>99+</code>)
-            ข้อมูลจะถูกบันทึกอัตโนมัติทุกตัวแม้ย้อนกลับไปแก้ไขตะกร้า
+    <form onSubmit={handleValidateAll} noValidate>
+      <div className="section-head">
+        <div className="section-head-text">
+          <p className="eyebrow">{cart.university.nameEn}</p>
+          <h1 className="display-lg">
+            Jersey <span className="serif-accent">personalization</span>
+          </h1>
+          <p className="body-sm flush-bottom">
+            กรอกชื่อและหมายเลขสกรีนสำหรับเสื้อทั้ง {instances.length} ตัว
+            (ข้อมูลจะถูกบันทึกอัตโนมัติ)
           </p>
         </div>
 
-        {hasCatalogBlocker || !capCheck.ok || activeValidationError ? (
-          <div className="store-notice store-notice-bad" role="alert">
-            <AlertTriangle
-              size={18}
-              strokeWidth={1.75}
-              aria-hidden="true"
-              style={{ flexShrink: 0, marginTop: "2px" }}
-            />
-            <div style={{ display: "grid", gap: "8px" }}>
-              <p className="th-label flush-bottom">
-                พบรายการในตะกร้าที่ต้องแก้ไขก่อนดำเนินการต่อ
-              </p>
-              <p className="th-helper flush-bottom">
-                {activeValidationError ||
-                  (!capCheck.ok
-                    ? capCheck.message
-                    : "มีสินค้าในตะกร้าที่ปิดรับพรีออเดอร์ เปลี่ยนสถานะ หรือไซส์ไม่พร้อมจำหน่าย กรุณากลับไปปรับรายการที่หน้าตะกร้า")}
-              </p>
-              <Link
-                href="/cart"
-                className="btn-secondary"
-                style={{ width: "fit-content", minHeight: "36px", padding: "0 12px", fontSize: "0.8125rem" }}
-              >
-                <ArrowLeft size={14} strokeWidth={1.75} aria-hidden="true" />
-                <span>กลับไปแก้ไขที่หน้าตะกร้า</span>
-              </Link>
-            </div>
-          </div>
-        ) : null}
-
-        {instances.map((item: ExpandedJerseyInstance) => {
-          const check = validations.get(item.instanceId);
-          const showNameError =
-            (submittedAttempt || touched[item.instanceId]?.name) &&
-            check &&
-            !check.name.ok;
-          const showNumberError =
-            (submittedAttempt || touched[item.instanceId]?.number) &&
-            check &&
-            !check.number.ok;
-
-          const trimmedNameLen = item.printedName.trim().length;
-          const nameInputId = `jersey-name-${item.instanceId}`;
-          const numberInputId = `jersey-number-${item.instanceId}`;
-
-          return (
-            <article
-              key={item.instanceId}
-              className="jersey-form-card"
-              aria-label={`ข้อมูลสกรีนเสื้อตัวที่ ${item.sequenceNumber}`}
-            >
-              <header className="jersey-form-head">
-                <div style={{ display: "grid", gap: "4px" }}>
-                  <span className="jersey-seq-badge">
-                    JERSEY {formatIndex(item.sequenceNumber)} /{" "}
-                    {formatIndex(instances.length)}
-                    {item.lineQuantity > 1
-                      ? ` · ตัวที่ ${item.lineSequenceNumber} จาก ${item.lineQuantity} ของรายการนี้`
-                      : ""}
-                  </span>
-                  <h3 className="th-label flush-bottom" style={{ fontSize: "1rem" }}>
-                    {item.productName}
-                  </h3>
-                  <p className="caption flush-bottom">
-                    คอลเลกชัน {item.collectionName} · สี {item.color} · ไซส์{" "}
-                    <strong>{item.size}</strong>
-                  </p>
-                </div>
-
-                <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-                  {check?.valid ? (
-                    <span className="status-pill status-pill-open">
-                      ครบถ้วน
-                    </span>
-                  ) : (
-                    <span className="status-pill">ยังไม่ครบ</span>
-                  )}
-                  <strong style={{ fontVariantNumeric: "tabular-nums" }}>
-                    {formatThb(item.unitPriceThb)}
-                  </strong>
-                </div>
-              </header>
-
-              <div className="jersey-inputs-grid">
-                <div className="store-field">
-                  <div className="store-label-row">
-                    <label htmlFor={nameInputId} className="store-label">
-                      ชื่อสกรีนบนเสื้อ (บังคับ)
-                    </label>
-                    <span className="caption">
-                      {trimmedNameLen} / {MAX_PRINTED_NAME_LENGTH}
-                    </span>
-                  </div>
-
-                  <input
-                    ref={(el) => {
-                      inputRefs.current[`${item.instanceId}:name`] = el;
-                    }}
-                    id={nameInputId}
-                    type="text"
-                    required
-                    maxLength={MAX_PRINTED_NAME_LENGTH + 4}
-                    autoComplete="off"
-                    spellCheck={false}
-                    className="store-input"
-                    placeholder="เช่น SOMCHAI หรือ KING 09"
-                    aria-invalid={showNameError ? "true" : "false"}
-                    aria-describedby={
-                      showNameError ? `${nameInputId}-err` : undefined
-                    }
-                    value={item.printedName}
-                    onChange={(event) => {
-                      setVerifiedReady(false);
-                      updateDraft(item.instanceId, {
-                        printedName: event.target.value
-                      });
-                    }}
-                    onBlur={() => markTouched(item.instanceId, "name")}
-                  />
-
-                  {showNameError && check && !check.name.ok ? (
-                    <p
-                      id={`${nameInputId}-err`}
-                      className="store-field-error"
-                      role="alert"
-                    >
-                      {check.name.message}
-                    </p>
-                  ) : (
-                    <span className="caption">
-                      A–Z, 0–9 และเว้นวรรคระหว่างคำ ไม่เกิน{" "}
-                      {MAX_PRINTED_NAME_LENGTH} ตัวอักษร
-                    </span>
-                  )}
-                </div>
-
-                <div className="store-field">
-                  <div className="store-label-row">
-                    <label htmlFor={numberInputId} className="store-label">
-                      หมายเลขสกรีน (บังคับ)
-                    </label>
-                    <span className="caption">คงเลข 0 ด้านหน้าได้</span>
-                  </div>
-
-                  <input
-                    ref={(el) => {
-                      inputRefs.current[`${item.instanceId}:number`] = el;
-                    }}
-                    id={numberInputId}
-                    type="text"
-                    inputMode="text"
-                    required
-                    maxLength={MAX_PRINTED_NUMBER_LENGTH}
-                    autoComplete="off"
-                    spellCheck={false}
-                    className="store-input"
-                    placeholder="เช่น 07, 00, 99+"
-                    aria-invalid={showNumberError ? "true" : "false"}
-                    aria-describedby={
-                      showNumberError ? `${numberInputId}-err` : undefined
-                    }
-                    value={item.printedNumber}
-                    onChange={(event) => {
-                      setVerifiedReady(false);
-                      updateDraft(item.instanceId, {
-                        printedNumber: event.target.value
-                      });
-                    }}
-                    onBlur={() => markTouched(item.instanceId, "number")}
-                  />
-
-                  {showNumberError && check && !check.number.ok ? (
-                    <p
-                      id={`${numberInputId}-err`}
-                      className="store-field-error"
-                      role="alert"
-                    >
-                      {check.number.message}
-                    </p>
-                  ) : (
-                    <span className="caption">
-                      ระบุหมายเลขหรือข้อความสั้นที่ต้องการสกรีน (เก็บเป็นข้อความตรงตามที่พิมพ์)
-                    </span>
-                  )}
-                </div>
-              </div>
-            </article>
-          );
-        })}
-
-        {verifiedReady && allDraftsValid && !hasCatalogBlocker && capCheck.ok ? (
-          <section
-            className="store-notice store-notice-ok"
-            role="status"
-            aria-label="สรุปข้อมูลสกรีนที่พร้อมดำเนินการต่อ"
-          >
-            <CheckCircle2
-              size={20}
-              strokeWidth={1.75}
-              aria-hidden="true"
-              style={{ flexShrink: 0, marginTop: "2px" }}
-            />
-            <div style={{ display: "grid", gap: "10px", flex: 1 }}>
-              <div>
-                <p className="th-label flush-bottom">
-                  ข้อมูลสกรีนครบถ้วนทั้ง {instances.length} ตัวและบันทึกเรียบร้อยแล้ว
-                </p>
-                <p className="th-helper flush-bottom">
-                  ขั้นตอนถัดไป (ข้อมูลลูกค้า, เลือกจัดส่งหรือรับที่มหาวิทยาลัย,
-                  และชำระเงินผ่าน QR) จะเปิดให้บริการใน Phase 5
-                  โดยรายการตะกร้าและข้อความสกรีนทั้งหมดจะยังคงถูกเก็บรักษาไว้ในอุปกรณ์นี้
-                </p>
-              </div>
-
-              <div className="summary-rows" style={{ borderColor: "var(--ok-line)" }}>
-                {instances.map((item) => {
-                  const nameRes = validatePrintedName(item.printedName);
-                  const numRes = validatePrintedNumber(item.printedNumber);
-                  return (
-                    <div key={`rev-${item.instanceId}`} className="summary-row">
-                      <span>
-                        #{item.sequenceNumber} {item.collectionName} ·{" "}
-                        {item.productName} ({item.color}) · ไซส์ {item.size}
-                      </span>
-                      <strong>
-                        {nameRes.ok ? nameRes.value : item.printedName} /{" "}
-                        {numRes.ok ? numRes.value : item.printedNumber}
-                      </strong>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          </section>
-        ) : null}
+        <div className="section-head-actions">
+          <Link href="/cart" className="btn btn-secondary btn-sm is-thai">
+            ← แก้ไขตะกร้า
+          </Link>
+        </div>
       </div>
 
-      {/* Right column: Customization progress & pricing summary */}
-      <aside
-        className="summary-card summary-card-sticky"
-        aria-label="สรุปความคืบหน้าการสกรีน"
-      >
-        <div>
-          <p className="eyebrow">Personalization Progress</p>
-          <h2 className="display-md">
-            กรอกแล้ว {completedCount} / {instances.length} ตัว
-          </h2>
-        </div>
+      <div className="checkout-layout">
+        <div className="checkout-main">
+          <p className="form-notice" role="note">
+            ชื่อสกรีนใช้ตัวอักษรภาษาอังกฤษ (A–Z) และตัวเลข (0–9) เท่านั้น
+            เว้นวรรคระหว่างคำได้ สูงสุด {MAX_PRINTED_NAME_LENGTH} ตัวอักษร ·
+            หมายเลขสกรีนเก็บเป็นข้อความตรงตามที่พิมพ์ (คงเลข 0 ด้านหน้าได้ เช่น{" "}
+            00, 07, 99+)
+          </p>
 
-        <div className="summary-rows">
-          <div className="summary-row">
-            <span>มหาวิทยาลัย</span>
-            <strong>{cart.university.nameEn}</strong>
-          </div>
-          <div className="summary-row">
-            <span>ค่าสินค้า ({totalQuantity} ตัว)</span>
-            <span>{formatThb(merchandiseSubtotalThb)}</span>
-          </div>
-          {discountThb > 0 ? (
-            <div className="summary-row">
-              <span>ส่วนลดตามจำนวน</span>
-              <strong>-{formatThb(discountThb)}</strong>
+          {hasCatalogBlocker || !capCheck.ok || activeValidationError ? (
+            <div className="form-alert" role="alert">
+              <div style={{ display: "grid", gap: "8px" }}>
+                <span>
+                  {activeValidationError ||
+                    (!capCheck.ok
+                      ? capCheck.message
+                      : "มีสินค้าในตะกร้าที่ปิดรับพรีออเดอร์หรือไม่พร้อมจำหน่าย กรุณากลับไปแก้ไขที่หน้าตะกร้า")}
+                </span>
+                <Link
+                  href="/cart"
+                  className="btn btn-secondary btn-sm is-thai"
+                  style={{ width: "fit-content" }}
+                >
+                  กลับไปหน้าตะกร้า
+                </Link>
+              </div>
             </div>
+          ) : null}
+
+          {instances.map((item: ExpandedJerseyInstance) => {
+            const check = validations.get(item.instanceId);
+            const showNameError =
+              (submittedAttempt || touched[item.instanceId]?.name) &&
+              check &&
+              !check.name.ok;
+            const showNumberError =
+              (submittedAttempt || touched[item.instanceId]?.number) &&
+              check &&
+              !check.number.ok;
+
+            const trimmedNameLen = item.printedName.trim().length;
+            const nameInputId = `jersey-name-${item.instanceId}`;
+            const numberInputId = `jersey-number-${item.instanceId}`;
+
+            return (
+              <section
+                key={item.instanceId}
+                className="form-block"
+                aria-label={`ข้อมูลสกรีนเสื้อตัวที่ ${item.sequenceNumber}`}
+              >
+                <div className="form-block-head">
+                  <div>
+                    <p className="form-block-title">
+                      Jersey {item.sequenceNumber} of {instances.length}
+                      {item.lineQuantity > 1
+                        ? ` · #${item.lineSequenceNumber}/${item.lineQuantity}`
+                        : ""}
+                    </p>
+                    <p
+                      className="cart-row-name"
+                      style={{ margin: "4px 0 2px" }}
+                    >
+                      {item.productName}
+                    </p>
+                    <p className="cart-row-meta flush-bottom">
+                      {item.collectionName} · {item.color} · Size{" "}
+                      <strong>{item.size}</strong>
+                    </p>
+                  </div>
+
+                  <span className="cart-row-total">
+                    {formatThb(item.unitPriceThb)}
+                  </span>
+                </div>
+
+                <div className="field-grid">
+                  <div className="field">
+                    <div className="field-label-row">
+                      <label htmlFor={nameInputId} className="field-label">
+                        ชื่อสกรีน (บังคับ)
+                      </label>
+                      <span className="field-hint">
+                        {trimmedNameLen}/{MAX_PRINTED_NAME_LENGTH}
+                      </span>
+                    </div>
+
+                    <input
+                      ref={(el) => {
+                        inputRefs.current[`${item.instanceId}:name`] = el;
+                      }}
+                      id={nameInputId}
+                      type="text"
+                      required
+                      maxLength={MAX_PRINTED_NAME_LENGTH + 4}
+                      autoComplete="off"
+                      spellCheck={false}
+                      className="field-input"
+                      placeholder="เช่น SOMCHAI หรือ KING 09"
+                      aria-invalid={showNameError ? "true" : "false"}
+                      aria-describedby={
+                        showNameError ? `${nameInputId}-err` : undefined
+                      }
+                      value={item.printedName}
+                      onChange={(event) => {
+                        setVerifiedReady(false);
+                        updateDraft(item.instanceId, {
+                          printedName: event.target.value
+                        });
+                      }}
+                      onBlur={() => markTouched(item.instanceId, "name")}
+                    />
+
+                    {showNameError && check && !check.name.ok ? (
+                      <p
+                        id={`${nameInputId}-err`}
+                        className="field-error"
+                        role="alert"
+                      >
+                        {check.name.message}
+                      </p>
+                    ) : (
+                      <span className="field-hint">
+                        A–Z, 0–9 และเว้นวรรค สูงสุด {MAX_PRINTED_NAME_LENGTH}{" "}
+                        ตัวอักษร
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="field">
+                    <div className="field-label-row">
+                      <label htmlFor={numberInputId} className="field-label">
+                        หมายเลขสกรีน (บังคับ)
+                      </label>
+                      <span className="field-hint">คงเลข 0 ด้านหน้าได้</span>
+                    </div>
+
+                    <input
+                      ref={(el) => {
+                        inputRefs.current[`${item.instanceId}:number`] = el;
+                      }}
+                      id={numberInputId}
+                      type="text"
+                      inputMode="text"
+                      required
+                      maxLength={MAX_PRINTED_NUMBER_LENGTH}
+                      autoComplete="off"
+                      spellCheck={false}
+                      className="field-input"
+                      placeholder="เช่น 07, 00, 99+"
+                      aria-invalid={showNumberError ? "true" : "false"}
+                      aria-describedby={
+                        showNumberError ? `${numberInputId}-err` : undefined
+                      }
+                      value={item.printedNumber}
+                      onChange={(event) => {
+                        setVerifiedReady(false);
+                        updateDraft(item.instanceId, {
+                          printedNumber: event.target.value
+                        });
+                      }}
+                      onBlur={() => markTouched(item.instanceId, "number")}
+                    />
+
+                    {showNumberError && check && !check.number.ok ? (
+                      <p
+                        id={`${numberInputId}-err`}
+                        className="field-error"
+                        role="alert"
+                      >
+                        {check.number.message}
+                      </p>
+                    ) : (
+                      <span className="field-hint">
+                        เก็บเป็นข้อความตรงตามที่พิมพ์
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </section>
+            );
+          })}
+
+          {verifiedReady && allDraftsValid && !hasCatalogBlocker && capCheck.ok ? (
+            <section
+              className="form-notice is-ok"
+              role="status"
+              aria-label="สรุปข้อมูลสกรีนที่พร้อมดำเนินการต่อ"
+            >
+              <div style={{ display: "grid", gap: "10px", flex: 1 }}>
+                <p className="th-label flush-bottom">
+                  บันทึกข้อมูลสกรีนครบทั้ง {instances.length} ตัวเรียบร้อยแล้ว
+                </p>
+                <p className="th-helper flush-bottom">
+                  ขั้นตอนข้อมูลลูกค้า การจัดส่ง และชำระเงินจะเปิดใช้งานใน Phase 5
+                  โดยรายการตะกร้าและข้อความสกรีนทั้งหมดจะถูกบันทึกไว้บนอุปกรณ์นี้
+                </p>
+
+                <dl className="summary-list">
+                  {instances.map((item) => {
+                    const nameRes = validatePrintedName(item.printedName);
+                    const numRes = validatePrintedNumber(item.printedNumber);
+                    return (
+                      <div key={`rev-${item.instanceId}`} className="summary-row">
+                        <dt>
+                          #{item.sequenceNumber} {item.collectionName} ·{" "}
+                          {item.productName} ({item.color}) · {item.size}
+                        </dt>
+                        <dd>
+                          {nameRes.ok ? nameRes.value : item.printedName} /{" "}
+                          {numRes.ok ? numRes.value : item.printedNumber}
+                        </dd>
+                      </div>
+                    );
+                  })}
+                </dl>
+              </div>
+            </section>
           ) : null}
         </div>
 
-        <div className="summary-total-row">
-          <span>ยอดสินค้าสุทธิ</span>
-          <span>{formatThb(netMerchandiseThb)}</span>
+        <aside className="checkout-aside" aria-label="Order summary">
+          <div className="summary">
+            <h2 className="summary-title">Progress &amp; Summary</h2>
+            <dl className="summary-list">
+              <div className="summary-row">
+                <dt>Completed</dt>
+                <dd>
+                  {completedCount} / {instances.length}
+                </dd>
+              </div>
+              <div className="summary-row">
+                <dt>Items ({totalQuantity})</dt>
+                <dd>{formatThb(merchandiseSubtotalThb)}</dd>
+              </div>
+              {discountThb > 0 ? (
+                <div className="summary-row">
+                  <dt>Discount</dt>
+                  <dd>-{formatThb(discountThb)}</dd>
+                </div>
+              ) : null}
+              <div className="summary-row is-total">
+                <dt>Merchandise total</dt>
+                <dd>{formatThb(netMerchandiseThb)}</dd>
+              </div>
+            </dl>
+            <p className="summary-note">
+              การแก้ไขตะกร้าจะไม่สลับชื่อหรือหมายเลขที่กรอกไว้ไปยังเสื้อตัวอื่น
+            </p>
+          </div>
+        </aside>
+      </div>
+
+      <div className="action-bar">
+        <div className="action-bar-inner">
+          <dl className="action-bar-total">
+            <dt>
+              {completedCount} / {instances.length} completed
+            </dt>
+            <dd>{formatThb(netMerchandiseThb)}</dd>
+          </dl>
+
+          <div className="action-bar-row">
+            <Link href="/cart" className="btn btn-secondary is-thai">
+              ย้อนกลับ
+            </Link>
+            <button
+              type="submit"
+              className="btn btn-primary is-thai"
+              disabled={
+                hasCatalogBlocker ||
+                !capCheck.ok ||
+                Boolean(activeValidationError)
+              }
+            >
+              {allDraftsValid
+                ? "ยืนยันข้อมูลสกรีน"
+                : `ตรวจสอบข้อมูล (${completedCount}/${instances.length})`}
+            </button>
+          </div>
         </div>
-
-        <button
-          type="submit"
-          className="btn-primary btn-full th-cta"
-          disabled={hasCatalogBlocker || !capCheck.ok || Boolean(activeValidationError)}
-        >
-          {allDraftsValid
-            ? "ยืนยันข้อมูลสกรีนทั้งหมด"
-            : `ตรวจสอบข้อมูลสกรีน (${completedCount}/${instances.length})`}
-        </button>
-
-        <Link href="/cart" className="btn-secondary btn-full th-cta">
-          <ArrowLeft size={15} strokeWidth={1.75} aria-hidden="true" />
-          <span>ย้อนกลับไปหน้าตะกร้า</span>
-        </Link>
-
-        <p className="caption flush-bottom">
-          การแก้ไขจำนวนหรือไซส์ในหน้าตะกร้าจะไม่ทำให้ข้อมูลสกรีนที่กรอกไว้สลับไปอยู่กับเสื้อตัวอื่น
-        </p>
-      </aside>
+      </div>
     </form>
   );
 }

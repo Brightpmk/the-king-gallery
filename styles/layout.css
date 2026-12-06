@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Mobile-First Layout Shell, Theme Switcher & Branded Foundation Styles
+   Core App Shell & Shared Theme Switcher (Storefront + Admin)
    ========================================================================== */
 
 .app-shell {
@@ -10,99 +10,42 @@
   color: var(--ink);
 }
 
-.container {
-  width: 100%;
-  max-width: var(--maxw);
-  margin-inline: auto;
-  padding-left: max(var(--gutter), env(safe-area-inset-left));
-  padding-right: max(var(--gutter), env(safe-area-inset-right));
-}
-
 .site-main {
   flex: 1;
-}
-
-/* ── Minimal Header ──────────────────────────────────────────────────────── */
-
-.site-header {
-  position: sticky;
-  top: 0;
-  z-index: 20;
-  border-bottom: 1px solid var(--line);
-  background: var(--header-bg);
-  backdrop-filter: blur(12px);
-}
-
-.site-header-inner {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--s-3);
-  min-height: var(--header-h);
+  flex-direction: column;
 }
 
-.site-header-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--s-3);
-  flex-shrink: 0;
+.flush-bottom {
+  margin-bottom: 0;
 }
 
-.brand-wordmark {
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--tap);
-  font-family: var(--font-serif);
-  font-size: clamp(0.9375rem, 3.6vw, 1.25rem);
-  font-weight: 600;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--ink);
-  white-space: nowrap;
-}
-
-.header-badge {
-  display: none;
-  align-items: center;
-  gap: var(--s-2);
-  padding: var(--s-1) var(--s-3);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--r-pill);
-  background: var(--surface);
-  font-size: 0.75rem;
-  font-weight: 500;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--ink-2);
-}
-
-/* ── Reusable Theme Switcher ─────────────────────────────────────────────── */
+/* ── Reusable Theme Switcher (Shared across Storefront & Admin) ──────────── */
 
 .theme-switcher {
   display: inline-flex;
   align-items: center;
   padding: 2px;
   border: 1px solid var(--line-strong);
-  border-radius: var(--r-2);
-  background: var(--surface);
-  box-shadow: var(--shadow-1);
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
 }
 
 .theme-switcher-option {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  min-width: 40px;
-  min-height: 40px;
+  gap: 5px;
+  min-width: 36px;
+  min-height: 36px;
   padding: 0 8px;
   border: 0;
-  border-radius: var(--r-1);
+  border-radius: var(--r-pill);
   background: transparent;
   color: var(--ink-2);
   font-size: 0.75rem;
   font-weight: 600;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.03em;
   transition: background-color var(--t-1) var(--ease),
     color var(--t-1) var(--ease);
 }
@@ -126,200 +69,20 @@
   display: none;
 }
 
-/* ── Hero & Foundation Band ──────────────────────────────────────────────── */
-
-.hero-section {
-  background: var(--bg);
-  color: var(--ink);
-  padding-block: clamp(48px, 10vw, 112px) clamp(44px, 8vw, 88px);
-  border-bottom: 1px solid var(--line);
-}
-
-.hero-stack {
-  display: grid;
-  gap: var(--s-5);
-  max-width: 740px;
-}
-
-.hero-divider {
-  width: 56px;
-  height: 1px;
-  background: var(--divider);
-  border: 0;
-  margin: 0;
-}
-
-.hero-subcopy {
-  display: grid;
-  gap: var(--s-2);
-  max-width: 58ch;
-}
-
-.pillars-section {
-  background: var(--bg-sunken);
-  color: var(--ink);
-  padding-block: clamp(40px, 8vw, 80px);
-  border-bottom: 1px solid var(--line);
-}
-
-.section-head {
-  display: grid;
-  gap: var(--s-2);
-  margin-bottom: var(--s-6);
-}
-
-.university-grid {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: var(--s-4);
-}
-
-.university-card {
-  display: grid;
-  gap: var(--s-3);
-  padding: var(--s-6);
-  border: 1px solid var(--card-border);
-  border-radius: var(--r-2);
-  background: var(--card-bg);
-  box-shadow: var(--shadow-1);
-  transition: border-color var(--t-1) var(--ease),
-    box-shadow var(--t-1) var(--ease);
-}
-
-.university-card:hover {
-  border-color: var(--card-border-hover);
-  box-shadow: var(--shadow-2);
-}
-
-.university-card-meta {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--s-3);
-}
-
-.university-code {
-  font-family: var(--font-mono);
-  font-size: 0.75rem;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--ink-3);
-}
-
-.university-status {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px var(--s-2);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--r-1);
-  background: var(--surface-2);
-  font-size: 0.75rem;
-  color: var(--ink-2);
-}
-
-.university-name-th {
-  margin: 0;
-  font-size: 1.0625rem;
-  font-weight: 600;
-  line-height: 1.5;
-  color: var(--ink);
-}
-
-.university-name-en {
-  margin: 0;
-  font-family: var(--font-serif);
-  font-size: 1.375rem;
-  font-weight: 500;
-  line-height: 1.15;
-  color: var(--ink);
-}
-
-/* ── Minimal Footer ──────────────────────────────────────────────────────── */
-
-.site-footer {
-  padding-block: var(--s-7) calc(var(--s-7) + env(safe-area-inset-bottom));
-  border-top: 1px solid var(--line);
-  background: var(--surface);
-}
-
-.site-footer-inner {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s-3);
-}
-
-.footer-meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--s-3);
-}
-
-.flush-bottom {
-  margin-bottom: 0;
-}
-
-.btn-primary {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: var(--tap);
-  padding: 0 var(--s-5);
-  border: 1px solid var(--btn-primary-border);
-  border-radius: var(--r-2);
-  background: var(--btn-primary-bg);
-  color: var(--btn-primary-fg);
-  transition: background-color var(--t-1) var(--ease),
-    border-color var(--t-1) var(--ease);
-}
-
-.btn-primary:hover {
-  background: var(--btn-primary-bg-hover);
-  border-color: var(--btn-primary-bg-hover);
-}
-
-/* ── Smallest Phones (320px–359px) ───────────────────────────────────────── */
-
 @media (max-width: 359px) {
   :root {
-    --gutter: 12px;
-  }
-
-  .brand-wordmark {
-    letter-spacing: 0.08em;
-    font-size: 0.875rem;
+    --gutter: 14px;
   }
 
   .theme-switcher-option {
-    min-width: 36px;
-    min-height: 40px;
+    min-width: 32px;
+    min-height: 34px;
     padding: 0 6px;
   }
 }
 
-/* ── Larger Phones & Small Tablets (>= 560px) ────────────────────────────── */
-
-@media (min-width: 560px) {
-  .theme-switcher-option {
-    min-height: 36px;
-    padding: 0 10px;
-  }
-
+@media (min-width: 720px) {
   .theme-switcher-label {
     display: inline;
-  }
-}
-
-/* ── Tablet and Desktop (>= 768px) ───────────────────────────────────────── */
-
-@media (min-width: 768px) {
-  .header-badge {
-    display: inline-flex;
-  }
-
-  .university-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: var(--s-5);
   }
 }

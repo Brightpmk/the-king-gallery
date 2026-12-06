@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, Expand, X } from "lucide-react";
 import { StoreImage } from "@/components/StoreImage";
 
 type ProductGalleryProps = {
@@ -16,17 +15,18 @@ export function ProductGallery({
   color
 }: ProductGalleryProps) {
   const slides = images.length > 0 ? images : [null];
-  const [activeIndex, setActiveIndex] = useState(0);
+  const [index, setIndex] = useState(0);
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const trackRef = useRef<HTMLDivElement | null>(null);
   const triggerRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
-  const altBase = `${productName} (${color})`;
+  const altBase = `${productName} — ${color}`;
+  const canZoom = images.length > 0;
 
-  const scrollToSlide = useCallback(
-    (target: number) => {
-      const clamped = Math.max(0, Math.min(slides.length - 1, target));
-      setActiveIndex(clamped);
+  const scrollTo = useCallback(
+    (next: number) => {
+      const clamped = Math.max(0, Math.min(slides.length - 1, next));
+      setIndex(clamped);
       const track = trackRef.current;
       if (track && track.clientWidth > 0) {
         track.scrollTo({
@@ -38,51 +38,47 @@ export function ProductGallery({
     [slides.length]
   );
 
-  function handleTrackScroll() {
+  const onScroll = useCallback(() => {
     const track = trackRef.current;
     if (!track || track.clientWidth <= 0) {
       return;
     }
-    const idx = Math.round(track.scrollLeft / track.clientWidth);
-    if (idx !== activeIndex && idx >= 0 && idx < slides.length) {
-      setActiveIndex(idx);
-    }
-  }
-
-  const canZoom = images.length > 0;
+    const next = Math.round(track.scrollLeft / track.clientWidth);
+    setIndex((current) => (current === next ? current : next));
+  }, []);
 
   return (
-    <section
-      className="pdp-gallery-wrap"
-      aria-roledescription="carousel"
-      aria-label={`รูปภาพสินค้า ${altBase}`}
-    >
-      <div className="pdp-gallery-stage">
+    <>
+      <section
+        className="gallery"
+        aria-roledescription="carousel"
+        aria-label={`Product images for ${altBase}`}
+      >
         <div
+          className="gallery-track"
           ref={trackRef}
-          className="pdp-gallery-track"
+          onScroll={onScroll}
           tabIndex={0}
           role="group"
-          aria-label={`ภาพที่ ${activeIndex + 1} จาก ${slides.length}`}
-          onScroll={handleTrackScroll}
+          aria-label={`Image ${index + 1} of ${slides.length}`}
           onKeyDown={(event) => {
             if (event.key === "ArrowRight") {
               event.preventDefault();
-              scrollToSlide(activeIndex + 1);
+              scrollTo(index + 1);
             } else if (event.key === "ArrowLeft") {
               event.preventDefault();
-              scrollToSlide(activeIndex - 1);
+              scrollTo(index - 1);
             }
           }}
         >
-          {slides.map((src, idx) => (
+          {slides.map((src, position) => (
             <button
-              key={`${src ?? "placeholder"}-${idx}`}
+              key={`${src ?? "placeholder"}-${position}`}
               ref={(el) => {
-                triggerRefs.current[idx] = el;
+                triggerRefs.current[position] = el;
               }}
+              className="gallery-slide"
               type="button"
-              className="pdp-gallery-slide"
               disabled={!canZoom}
               onClick={() => {
                 if (canZoom) {
@@ -91,15 +87,15 @@ export function ProductGallery({
               }}
               aria-label={
                 canZoom
-                  ? `ขยายดูภาพที่ ${idx + 1} จาก ${slides.length} แบบเต็มหน้าจอ`
+                  ? `View image ${position + 1} of ${slides.length} full screen`
                   : altBase
               }
             >
               <StoreImage
                 src={src}
-                alt={`${altBase} — ภาพที่ ${idx + 1}`}
-                sizes="(min-width: 960px) 580px, 100vw"
-                priority={idx === 0}
+                alt={`${altBase} — image ${position + 1} of ${slides.length}`}
+                sizes="(min-width: 720px) 720px, 100vw"
+                priority={position === 0}
                 fit="contain"
                 placeholderLabel={productName}
               />
@@ -109,124 +105,95 @@ export function ProductGallery({
 
         {slides.length > 1 ? (
           <>
-            <button
-              type="button"
-              className="pdp-gallery-arrow pdp-gallery-arrow-prev"
-              aria-label="ภาพก่อนหน้า"
-              disabled={activeIndex === 0}
-              onClick={() => scrollToSlide(activeIndex - 1)}
-            >
-              <ChevronLeft size={18} strokeWidth={1.75} aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              className="pdp-gallery-arrow pdp-gallery-arrow-next"
-              aria-label="ภาพถัดไป"
-              disabled={activeIndex === slides.length - 1}
-              onClick={() => scrollToSlide(activeIndex + 1)}
-            >
-              <ChevronRight size={18} strokeWidth={1.75} aria-hidden="true" />
-            </button>
+            <p className="gallery-counter" aria-hidden="true">
+              {index + 1} / {slides.length}
+            </p>
+
+            <div className="gallery-dots" role="tablist" aria-label="Choose image">
+              {slides.map((src, position) => (
+                <button
+                  key={`dot-${src ?? "placeholder"}-${position}`}
+                  type="button"
+                  role="tab"
+                  aria-selected={position === index}
+                  aria-label={`Show image ${position + 1}`}
+                  className={`gallery-dot${position === index ? " is-active" : ""}`}
+                  onClick={() => scrollTo(position)}
+                />
+              ))}
+            </div>
+
+            <div className="gallery-thumbs">
+              {images.map((src, position) => (
+                <button
+                  key={`thumb-${src}-${position}`}
+                  type="button"
+                  className={`gallery-thumb${position === index ? " is-active" : ""}`}
+                  onClick={() => scrollTo(position)}
+                  aria-label={`Show image ${position + 1}`}
+                >
+                  <StoreImage src={src} alt="" sizes="64px" fit="cover" />
+                </button>
+              ))}
+            </div>
           </>
         ) : null}
-
-        <div className="pdp-gallery-overlay-bar">
-          <span className="pdp-gallery-pill" aria-hidden="true">
-            {activeIndex + 1} / {slides.length}
-          </span>
-
-          {canZoom ? (
-            <button
-              type="button"
-              className="pdp-gallery-pill"
-              onClick={() => setLightboxOpen(true)}
-              aria-label="เปิดดูภาพขยายเต็มหน้าจอ"
-            >
-              <Expand size={13} strokeWidth={1.75} aria-hidden="true" />
-              <span>ขยายภาพ</span>
-            </button>
-          ) : null}
-        </div>
-      </div>
-
-      {images.length > 1 ? (
-        <div className="pdp-thumbs" role="tablist" aria-label="เลือกรูปภาพสินค้า">
-          {images.map((src, idx) => (
-            <button
-              key={`thumb-${src}-${idx}`}
-              type="button"
-              role="tab"
-              aria-selected={idx === activeIndex}
-              aria-label={`แสดงภาพที่ ${idx + 1}`}
-              data-active={idx === activeIndex ? "true" : "false"}
-              className="pdp-thumb"
-              onClick={() => scrollToSlide(idx)}
-            >
-              <StoreImage
-                src={src}
-                alt=""
-                sizes="96px"
-                fit="cover"
-              />
-            </button>
-          ))}
-        </div>
-      ) : null}
+      </section>
 
       {lightboxOpen && canZoom ? (
-        <ProductLightbox
+        <GalleryLightbox
           images={images}
-          altBase={altBase}
-          initialIndex={activeIndex}
+          alt={altBase}
+          startIndex={index}
           onClose={(finalIndex) => {
             setLightboxOpen(false);
-            scrollToSlide(finalIndex);
+            scrollTo(finalIndex);
             triggerRefs.current[finalIndex]?.focus();
           }}
         />
       ) : null}
-    </section>
+    </>
   );
 }
 
-function ProductLightbox({
+function GalleryLightbox({
   images,
-  altBase,
-  initialIndex,
+  alt,
+  startIndex,
   onClose
 }: {
   images: string[];
-  altBase: string;
-  initialIndex: number;
+  alt: string;
+  startIndex: number;
   onClose: (finalIndex: number) => void;
 }) {
-  const [index, setIndex] = useState(initialIndex);
-  const stageRef = useRef<HTMLDivElement | null>(null);
-  const closeButtonRef = useRef<HTMLButtonElement | null>(null);
+  const [index, setIndex] = useState(startIndex);
+  const trackRef = useRef<HTMLDivElement | null>(null);
+  const closeRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    closeButtonRef.current?.focus();
+    closeRef.current?.focus();
 
-    const stage = stageRef.current;
-    if (stage && stage.clientWidth > 0) {
-      stage.scrollLeft = initialIndex * stage.clientWidth;
+    const track = trackRef.current;
+    if (track && track.clientWidth > 0) {
+      track.scrollLeft = startIndex * track.clientWidth;
     }
 
     return () => {
       document.body.style.overflow = previousOverflow;
     };
-  }, [initialIndex]);
+  }, [startIndex]);
 
-  const stepBy = useCallback(
+  const move = useCallback(
     (delta: number) => {
-      setIndex((curr) => {
-        const next = Math.max(0, Math.min(images.length - 1, curr + delta));
-        const stage = stageRef.current;
-        if (stage && stage.clientWidth > 0) {
-          stage.scrollTo({
-            left: next * stage.clientWidth,
+      setIndex((current) => {
+        const next = Math.max(0, Math.min(images.length - 1, current + delta));
+        const track = trackRef.current;
+        if (track && track.clientWidth > 0) {
+          track.scrollTo({
+            left: next * track.clientWidth,
             behavior: "smooth"
           });
         }
@@ -237,86 +204,57 @@ function ProductLightbox({
   );
 
   useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
+    function onKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
-        event.preventDefault();
         onClose(index);
       } else if (event.key === "ArrowRight") {
-        event.preventDefault();
-        stepBy(1);
+        move(1);
       } else if (event.key === "ArrowLeft") {
-        event.preventDefault();
-        stepBy(-1);
+        move(-1);
       }
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [index, onClose, stepBy]);
+    }
+
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [index, move, onClose]);
 
   return (
     <div
-      className="store-lightbox"
+      className="lightbox"
       role="dialog"
       aria-modal="true"
-      aria-label={`ภาพขยาย ${altBase}`}
+      aria-label="Product image viewer"
     >
-      <div className="store-lightbox-bar">
-        <span className="caption">
-          {altBase} — {index + 1} / {images.length}
+      <div className="lightbox-bar">
+        <span className="lightbox-counter">
+          {index + 1} / {images.length}
         </span>
-
-        <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-          {images.length > 1 ? (
-            <>
-              <button
-                type="button"
-                className="btn-ghost-inline"
-                disabled={index === 0}
-                onClick={() => stepBy(-1)}
-                aria-label="ภาพก่อนหน้า"
-              >
-                <ChevronLeft size={16} strokeWidth={1.75} aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                className="btn-ghost-inline"
-                disabled={index === images.length - 1}
-                onClick={() => stepBy(1)}
-                aria-label="ภาพถัดไป"
-              >
-                <ChevronRight size={16} strokeWidth={1.75} aria-hidden="true" />
-              </button>
-            </>
-          ) : null}
-
-          <button
-            ref={closeButtonRef}
-            type="button"
-            className="btn-secondary"
-            onClick={() => onClose(index)}
-            aria-label="ปิดหน้าต่างภาพขยาย"
-          >
-            <X size={16} strokeWidth={1.75} aria-hidden="true" />
-            <span>ปิด</span>
-          </button>
-        </div>
+        <button
+          className="lightbox-close"
+          ref={closeRef}
+          type="button"
+          onClick={() => onClose(index)}
+          aria-label="Close image viewer"
+        >
+          ×
+        </button>
       </div>
 
       <div
-        ref={stageRef}
-        className="store-lightbox-stage"
+        className="lightbox-track"
+        ref={trackRef}
         onScroll={(event) => {
-          const el = event.currentTarget;
-          if (el.clientWidth > 0) {
-            setIndex(Math.round(el.scrollLeft / el.clientWidth));
+          const track = event.currentTarget;
+          if (track.clientWidth > 0) {
+            setIndex(Math.round(track.scrollLeft / track.clientWidth));
           }
         }}
       >
-        {images.map((src, idx) => (
-          <div key={`lb-${src}-${idx}`} className="store-lightbox-slide">
+        {images.map((src, position) => (
+          <div className="lightbox-slide" key={`light-${src}-${position}`}>
             <StoreImage
               src={src}
-              alt={`${altBase} — ภาพขยายที่ ${idx + 1}`}
+              alt={`${alt} — image ${position + 1} of ${images.length}`}
               sizes="100vw"
               fit="contain"
             />

@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { AlertCircle, RotateCcw } from "lucide-react";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 
@@ -16,34 +15,32 @@ export default function StorefrontErrorBoundary({
       <SiteHeader />
 
       <main id="main-content" className="site-main">
-        <section className="editorial-section" aria-labelledby="error-heading">
-          <div className="container">
-            <div className="store-empty-box" role="alert">
-              <AlertCircle size={28} strokeWidth={1.5} aria-hidden="true" />
-              <p className="eyebrow">Temporary Error</p>
-              <h1 id="error-heading" className="display-lg">
-                ไม่สามารถโหลดข้อมูลได้ในขณะนี้
-              </h1>
-              <p className="th-body flush-bottom" style={{ maxWidth: "46ch" }}>
+        <div className="content-container">
+          <section className="step-section" aria-labelledby="error-heading">
+            <div className="state is-error" role="alert">
+              <span className="state-mark" aria-hidden="true">
+                !
+              </span>
+              <h1 id="error-heading">ไม่สามารถโหลดข้อมูลได้ในขณะนี้</h1>
+              <p>
                 เกิดข้อผิดพลาดชั่วคราวในการเชื่อมต่อข้อมูลแคตตาล็อก
-                กรุณาลองใหม่อีกครั้งหรือกลับไปที่หน้าหลัก
+                กรุณาลองใหม่อีกครั้ง
               </p>
-              <div style={{ display: "flex", flexWrap: "wrap", gap: "12px", justifyContent: "center" }}>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", justifyContent: "center" }}>
                 <button
                   type="button"
-                  className="btn-primary th-cta"
+                  className="btn btn-primary btn-sm is-thai"
                   onClick={() => reset()}
                 >
-                  <RotateCcw size={15} strokeWidth={1.75} aria-hidden="true" />
-                  <span>ลองใหม่อีกครั้ง</span>
+                  ลองใหม่อีกครั้ง
                 </button>
-                <Link href="/" className="btn-secondary th-cta">
+                <Link href="/" className="btn btn-secondary btn-sm is-thai">
                   กลับหน้าหลัก
                 </Link>
               </div>
             </div>
-          </div>
-        </section>
+          </section>
+        </div>
       </main>
 
       <SiteFooter />

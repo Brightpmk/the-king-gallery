@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ChevronRight } from "lucide-react";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { ProductGallery } from "@/components/storefront/ProductGallery";
@@ -48,37 +47,24 @@ export default async function ProductDetailPage({ params }: PageProps) {
 
   return (
     <>
-      <SiteHeader />
+      <SiteHeader
+        universityLabel={university.nameEn}
+        universityTitle={`${university.nameEn} (${university.nameTh})`}
+      />
 
       <main id="main-content" className="site-main">
-        <div className="container">
-          <nav className="store-breadcrumb" aria-label="เส้นทางนำทาง">
-            <Link href="/" className="store-breadcrumb-link">
-              หน้าหลัก
-            </Link>
-            <ChevronRight size={14} strokeWidth={1.75} aria-hidden="true" />
+        <div className="content-container">
+          <section
+            className="step-section detail-section"
+            aria-label="รายละเอียดสินค้า"
+          >
             <Link
-              href={`/shop/${university.slug}`}
-              className="store-breadcrumb-link"
-            >
-              {university.nameEn}
-            </Link>
-            <ChevronRight size={14} strokeWidth={1.75} aria-hidden="true" />
-            <Link
+              className="detail-back"
               href={`/shop/${university.slug}/${collection.slug}`}
-              className="store-breadcrumb-link"
             >
-              {collection.name}
+              ← Back to {collection.name}
             </Link>
-            <ChevronRight size={14} strokeWidth={1.75} aria-hidden="true" />
-            <span className="store-breadcrumb-current">
-              {product.name} ({product.color})
-            </span>
-          </nav>
-        </div>
 
-        <section className="pdp-section" aria-label="รายละเอียดสินค้า">
-          <div className="container pdp-layout">
             <ProductGallery
               images={product.images}
               productName={product.name}
@@ -86,8 +72,8 @@ export default async function ProductDetailPage({ params }: PageProps) {
             />
 
             <ProductPurchasePanel view={view} rules={rules} />
-          </div>
-        </section>
+          </section>
+        </div>
       </main>
 
       <SiteFooter />

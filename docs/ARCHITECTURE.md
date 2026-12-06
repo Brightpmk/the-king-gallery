@@ -132,13 +132,13 @@ Use versioned migrations, review SQL before applying to explicitly verified new 
 | --- | --- |
 | lib/server/supabase/client.ts, auth/request security, session patterns | Reuse and adapt configuration, durable throttling, new namespace |
 | lib/server/payment-slip-storage.ts, payment-slip-validation.ts, product-image-pipeline.ts, product-image-client.ts | Reuse private/public OIDC patterns and validation; remove historical Drive branches, fix request limits, verify image decode |
-| components/ProductGallery.tsx, SizeChartModal.tsx | Reuse accessible interactions; replace static charts and style |
+| components/ProductGallery.tsx, SizeChartModal.tsx | Replicate Tripleo presentation and accessible interactions; back with dynamic collection size charts and Light/Dark semantic tokens |
 | components/CartProvider.tsx, lib/cart.ts | Adapt stable individual jersey identities and new namespace |
 | lib/catalog.ts, lib/pricing.ts, lib/size-pricing.ts | Rewrite business rules and dynamic hierarchy |
 | lib/server/order-service.ts, order-validation.ts, committed RPC patterns | Adapt transaction/compensation; durable idempotency and snapshots |
 | app/admin/orders/, app/admin/data/, lib/server/admin-data-workbook.ts, sales summary | Reuse patterns; new filters/schema/production export, paging |
-| app/tracking/, tracking-service and rate-limit modules | Adapt projection and durable limiter; retain lookup behavior |
-| StorefrontApp, styles, legacy migrations/scripts/tests | Redesign/decompose UI; do not copy legacy schema, Google tooling or automated tests |
+| app/tracking/, tracking-service and rate-limit modules | Reuse Tripleo storefront presentation; adapt projection and durable limiter; retain lookup behavior |
+| Storefront UI & styles (`UniversityLanding`, `ProductDetailView`, `StorefrontApp` presentation, `styles/components/*.css`) | Primary storefront design template for all storefront/checkout/tracking phases; decompose into clean App Router pages/components with semantic Light/Dark tokens (`styles/tokens.css`) and never copy legacy schema, Google tooling, or automated tests |
 
 Reference known weaknesses to address: process-local deduplication/throttles, row caps, inconsistent integer price validation, slip size above function budget, partial storage/DB writes, redundant cover paths. Do not assume source revision equals deployed revision.
 

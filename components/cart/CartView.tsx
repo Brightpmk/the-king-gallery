@@ -2,16 +2,6 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import {
-  AlertTriangle,
-  ArrowRight,
-  Info,
-  Minus,
-  Plus,
-  RefreshCw,
-  ShoppingBag,
-  Trash2
-} from "lucide-react";
 import { useCart } from "@/components/CartProvider";
 import { StoreImage } from "@/components/StoreImage";
 import {
@@ -103,7 +93,6 @@ export function CartView({ initialRules }: CartViewProps) {
           return;
         }
 
-        // Detect whether any unit price changed before syncing snapshots
         const anyPriceChanged = cart.lines.some((line) => {
           const live = payload.products?.[line.productId];
           if (!live || live.status === "unavailable") return false;
@@ -204,15 +193,9 @@ export function CartView({ initialRules }: CartViewProps) {
   const hasBlockingIssues =
     lineIssues.size > 0 || !quantityCapCheck.ok || Boolean(activeValidationError);
 
-  const collectionsInCart = useMemo(() => {
-    const names = new Set(cart.lines.map((l) => l.collectionName));
-    return Array.from(names);
-  }, [cart.lines]);
-
   function handleStepQuantity(line: CartLine, delta: number) {
     setLimitFeedback("");
-    const currentLineQty = line.instanceIds.length;
-    const nextLineQty = currentLineQty + delta;
+    const nextLineQty = line.instanceIds.length + delta;
 
     if (delta > 0) {
       const check = checkOrderQuantityBounds({
@@ -237,34 +220,28 @@ export function CartView({ initialRules }: CartViewProps) {
 
   if (!hydrated) {
     return (
-      <div className="cart-layout" aria-busy="true">
-        <div className="cart-lines-stack">
-          {[0, 1].map((key) => (
-            <div
-              key={key}
-              className="skeleton-block"
-              style={{ height: "136px", width: "100%" }}
-            />
-          ))}
-        </div>
-        <div className="skeleton-block" style={{ height: "280px", width: "100%" }} />
+      <div className="cart-list" aria-busy="true">
+        {[0, 1].map((key) => (
+          <div
+            key={key}
+            className="skeleton-block"
+            style={{ height: "136px", width: "100%" }}
+          />
+        ))}
       </div>
     );
   }
 
   if (cart.lines.length === 0 || !cart.university) {
     return (
-      <div className="store-empty-box">
-        <ShoppingBag size={30} strokeWidth={1.5} aria-hidden="true" />
-        <p className="eyebrow">Empty Bag</p>
-        <h2 className="display-md">ตะกร้าสินค้าของคุณยังว่างอยู่</h2>
-        <p className="th-body flush-bottom" style={{ maxWidth: "46ch" }}>
-          เลือกมหาวิทยาลัยและคอลเลกชันเพื่อเพิ่มเสื้อเจอร์ซีย์ลงตะกร้า
-          สามารถคละหลายคอลเลกชันภายในมหาวิทยาลัยเดียวกันได้
-        </p>
-        <Link href="/" className="btn-primary th-cta">
-          <span>เลือกชมมหาวิทยาลัยและคอลเลกชัน</span>
-          <ArrowRight size={16} strokeWidth={1.75} aria-hidden="true" />
+      <div className="state">
+        <span className="state-mark" aria-hidden="true">
+          ◇
+        </span>
+        <h2>ตะกร้าสินค้ายังว่างอยู่</h2>
+        <p>เลือกมหาวิทยาลัยและคอลเลกชันเพื่อเพิ่มเสื้อเจอร์ซีย์ลงตะกร้า</p>
+        <Link href="/" className="btn btn-primary btn-sm is-thai">
+          เลือกมหาวิทยาลัย
         </Link>
       </div>
     );
@@ -278,137 +255,85 @@ export function CartView({ initialRules }: CartViewProps) {
       : 0;
 
   return (
-    <div className="cart-layout">
-      {/* Left column: Cart items */}
-      <div className="cart-lines-stack">
-        <div
-          style={{
-            display: "flex",
-            flexWrap: "wrap",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: "12px"
-          }}
-        >
-          <div>
-            <p className="eyebrow">Active Campus</p>
-            <h2 className="display-md">
-              {cart.university.nameEn} — {cart.university.nameTh}
-            </h2>
-            {collectionsInCart.length > 1 ? (
-              <p className="caption flush-bottom">
-                รวม {collectionsInCart.length} คอลเลกชันในคำสั่งซื้อเดียวกัน:{" "}
-                {collectionsInCart.join(", ")}
-              </p>
-            ) : null}
-          </div>
-
-          <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
-            <Link
-              href={`/shop/${cart.university.slug}`}
-              className="btn-secondary"
-              style={{ minHeight: "38px", padding: "0 14px", fontSize: "0.8125rem" }}
-            >
-              เลือกสินค้าเพิ่ม
-            </Link>
-
-            {!confirmClear ? (
-              <button
-                type="button"
-                className="btn-ghost-inline"
-                onClick={() => setConfirmClear(true)}
-              >
-                <Trash2 size={14} strokeWidth={1.75} aria-hidden="true" />
-                <span>ล้างตะกร้า</span>
-              </button>
-            ) : (
-              <>
-                <button
-                  type="button"
-                  className="btn-primary"
-                  style={{ minHeight: "38px", padding: "0 14px", fontSize: "0.8125rem" }}
-                  onClick={() => {
-                    clearCart();
-                    setConfirmClear(false);
-                  }}
-                >
-                  ยืนยันล้างตะกร้า
-                </button>
-                <button
-                  type="button"
-                  className="btn-ghost-inline"
-                  onClick={() => setConfirmClear(false)}
-                >
-                  ยกเลิก
-                </button>
-              </>
-            )}
-          </div>
+    <>
+      <div className="section-head">
+        <div className="section-head-text">
+          <p className="eyebrow">{cart.university.nameEn}</p>
+          <h1 className="display-lg">
+            Your <span className="serif-accent">cart</span>
+          </h1>
+          <p className="body-sm flush-bottom">
+            {cart.university.nameTh} · {totalQuantity} ตัว
+          </p>
         </div>
 
+        <div className="section-head-actions">
+          <Link
+            href={`/shop/${cart.university.slug}`}
+            className="btn btn-secondary btn-sm is-thai"
+          >
+            เลือกสินค้าเพิ่ม
+          </Link>
+
+          {!confirmClear ? (
+            <button
+              type="button"
+              className="btn btn-quiet btn-sm is-thai"
+              onClick={() => setConfirmClear(true)}
+            >
+              ล้างตะกร้า
+            </button>
+          ) : (
+            <>
+              <button
+                type="button"
+                className="btn btn-primary btn-sm is-thai"
+                onClick={() => {
+                  clearCart();
+                  setConfirmClear(false);
+                }}
+              >
+                ยืนยันล้างตะกร้า
+              </button>
+              <button
+                type="button"
+                className="btn btn-quiet btn-sm is-thai"
+                onClick={() => setConfirmClear(false)}
+              >
+                ยกเลิก
+              </button>
+            </>
+          )}
+        </div>
+      </div>
+
+      <div style={{ display: "grid", gap: "12px", marginBottom: "16px" }}>
         {priceNotice ? (
-          <div className="store-notice" role="status">
-            <Info
-              size={17}
-              strokeWidth={1.75}
-              aria-hidden="true"
-              style={{ flexShrink: 0, marginTop: "2px" }}
-            />
-            <span className="th-helper flush-bottom">
-              อัปเดตราคาสินค้าและค่าไซส์พิเศษในตะกร้าให้ตรงกับข้อมูลล่าสุดของร้านเรียบร้อยแล้ว
-            </span>
-          </div>
+          <p className="form-notice" role="status">
+            อัปเดตราคาสินค้าและค่าไซส์พิเศษในตะกร้าให้ตรงกับข้อมูลล่าสุดเรียบร้อยแล้ว
+          </p>
         ) : null}
 
         {activeValidationError ? (
-          <div className="store-notice store-notice-bad" role="alert">
-            <AlertTriangle
-              size={17}
-              strokeWidth={1.75}
-              aria-hidden="true"
-              style={{ flexShrink: 0, marginTop: "2px" }}
-            />
-            <div style={{ display: "grid", gap: "8px", flex: 1 }}>
-              <span className="th-helper flush-bottom">{activeValidationError}</span>
-              <button
-                type="button"
-                className="btn-secondary"
-                style={{ width: "fit-content", minHeight: "36px", padding: "0 12px", fontSize: "0.8125rem" }}
-                onClick={() => window.location.reload()}
-              >
-                <RefreshCw size={14} strokeWidth={1.75} aria-hidden="true" />
-                <span>ตรวจสอบอีกครั้ง</span>
-              </button>
-            </div>
+          <div className="form-alert" role="alert">
+            <span>{activeValidationError}</span>
           </div>
         ) : null}
 
         {!quantityCapCheck.ok ? (
-          <div className="store-notice store-notice-bad" role="alert">
-            <AlertTriangle
-              size={17}
-              strokeWidth={1.75}
-              aria-hidden="true"
-              style={{ flexShrink: 0, marginTop: "2px" }}
-            />
-            <span className="th-helper flush-bottom">
-              {quantityCapCheck.message}
-            </span>
-          </div>
+          <p className="form-alert" role="alert">
+            {quantityCapCheck.message}
+          </p>
         ) : null}
 
         {limitFeedback ? (
-          <div className="store-notice store-notice-warn" role="status">
-            <Info
-              size={17}
-              strokeWidth={1.75}
-              aria-hidden="true"
-              style={{ flexShrink: 0, marginTop: "2px" }}
-            />
-            <span className="th-helper flush-bottom">{limitFeedback}</span>
-          </div>
+          <p className="form-notice is-warn" role="status">
+            {limitFeedback}
+          </p>
         ) : null}
+      </div>
 
+      <div className="cart-list">
         {cart.lines.map((line) => {
           const qty = line.instanceIds.length;
           const lineTotal = qty * line.unitPriceThb;
@@ -418,8 +343,7 @@ export function CartView({ initialRules }: CartViewProps) {
             live && live.status !== "unavailable"
               ? live.availableSizes
               : line.availableSizes;
-          const canEditLine =
-            !issue || issue.kind === "invalid_size";
+          const canEditLine = !issue || issue.kind === "invalid_size";
           const draftCount = line.instanceIds.filter((id) => {
             const d = cart.drafts[id];
             return Boolean(d && (d.printedName.trim() || d.printedNumber.trim()));
@@ -428,231 +352,199 @@ export function CartView({ initialRules }: CartViewProps) {
           return (
             <article
               key={line.lineId}
-              className="cart-line-card"
+              className="cart-row"
               data-issue={issue ? "true" : "false"}
             >
               <Link
                 href={`/products/${encodeURIComponent(line.productId)}`}
-                className="cart-line-thumb"
-                aria-label={`ดูรายละเอียด ${line.productName}`}
+                className="cart-row-media"
+                aria-label={`View ${line.productName}`}
               >
                 <StoreImage
                   src={line.coverImageUrl}
-                  alt={`${line.productName} (${line.color})`}
-                  sizes="84px"
+                  alt={`${line.productName} — ${line.color}`}
+                  sizes="96px"
                   fit="cover"
                 />
               </Link>
 
-              <div className="cart-line-body">
-                <div className="cart-line-head">
-                  <div style={{ display: "grid", gap: "4px" }}>
-                    <span className="eyebrow">{line.collectionName}</span>
-                    <Link
-                      href={`/products/${encodeURIComponent(line.productId)}`}
-                      className="th-label"
-                    >
-                      {line.productName}
-                    </Link>
-                    <span className="caption">
-                      สี {line.color} · {formatThb(line.unitPriceThb)} / ตัว
-                      {line.sizeSurchargeThb > 0
-                        ? ` (รวมค่าไซส์ +${formatThb(line.sizeSurchargeThb)})`
-                        : ""}
+              <div className="cart-row-main">
+                <Link
+                  href={`/products/${encodeURIComponent(line.productId)}`}
+                  className="cart-row-name"
+                >
+                  {line.productName}
+                </Link>
+                <span className="cart-row-meta">
+                  {line.collectionName} · {line.color} · Size {line.size}
+                </span>
+                <span className="cart-row-unit">
+                  {formatThb(line.unitPriceThb)} each
+                  {line.sizeSurchargeThb > 0 ? (
+                    <span className="cart-row-fee">
+                      {`(${formatThb(line.basePriceThb)} + ${formatThb(line.sizeSurchargeThb)} for ${line.size})`}
                     </span>
-                    {draftCount > 0 ? (
-                      <span className="caption">
-                        บันทึกข้อมูลสกรีนแล้ว {draftCount} / {qty} ตัว
-                      </span>
-                    ) : null}
-                  </div>
-
-                  <strong
-                    style={{
-                      fontSize: "1rem",
-                      fontVariantNumeric: "tabular-nums",
-                      whiteSpace: "nowrap"
-                    }}
-                  >
-                    {formatThb(lineTotal)}
-                  </strong>
-                </div>
+                  ) : null}
+                  {draftCount > 0 ? (
+                    <span className="cart-row-fee">
+                      บันทึกข้อมูลสกรีนแล้ว {draftCount}/{qty} ตัว
+                    </span>
+                  ) : null}
+                </span>
 
                 {issue ? (
-                  <div className="store-notice store-notice-bad" role="alert">
-                    <AlertTriangle
-                      size={16}
-                      strokeWidth={1.75}
-                      aria-hidden="true"
-                      style={{ flexShrink: 0, marginTop: "2px" }}
-                    />
-                    <span className="th-helper flush-bottom">
-                      {issue.message}
-                    </span>
-                  </div>
+                  <p className="field-error" role="alert" style={{ marginTop: "6px" }}>
+                    {issue.message}
+                  </p>
                 ) : null}
-
-                <div className="cart-line-controls">
-                  <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "10px" }}>
-                    <label>
-                      <span className="sr-only">
-                        เปลี่ยนไซส์สำหรับ {line.productName}
-                      </span>
-                      <select
-                        className="store-select"
-                        value={line.size}
-                        disabled={!canEditLine}
-                        onChange={(event) =>
-                          handleSizeChange(line, event.target.value)
-                        }
-                      >
-                        {!sizeChoices.includes(line.size) ? (
-                          <option value={line.size} disabled>
-                            ไซส์ {line.size} (ไม่เปิดจำหน่าย)
-                          </option>
-                        ) : null}
-                        {sizeChoices.map((sz) => {
-                          const fee = line.sizeSurcharges[sz] ?? 0;
-                          return (
-                            <option key={sz} value={sz}>
-                              {fee > 0
-                                ? `ไซส์ ${sz} (+${formatThb(fee)})`
-                                : `ไซส์ ${sz}`}
-                            </option>
-                          );
-                        })}
-                      </select>
-                    </label>
-
-                    <div
-                      className="qty-stepper"
-                      role="group"
-                      aria-label={`จำนวน ${line.productName} ไซส์ ${line.size}`}
-                    >
-                      <button
-                        type="button"
-                        className="qty-stepper-btn"
-                        aria-label="ลดจำนวน"
-                        disabled={!canEditLine || qty <= 1}
-                        onClick={() => handleStepQuantity(line, -1)}
-                      >
-                        <Minus size={15} strokeWidth={1.75} aria-hidden="true" />
-                      </button>
-                      <span className="qty-stepper-value">{qty}</span>
-                      <button
-                        type="button"
-                        className="qty-stepper-btn"
-                        aria-label="เพิ่มจำนวน"
-                        disabled={
-                          !canEditLine ||
-                          (rules.maxOrderQuantity !== null &&
-                            totalQuantity >= rules.maxOrderQuantity)
-                        }
-                        onClick={() => handleStepQuantity(line, 1)}
-                      >
-                        <Plus size={15} strokeWidth={1.75} aria-hidden="true" />
-                      </button>
-                    </div>
-                  </div>
-
-                  <button
-                    type="button"
-                    className="btn-ghost-inline"
-                    aria-label={`ลบ ${line.productName} ไซส์ ${line.size} ออกจากตะกร้า`}
-                    onClick={() => {
-                      setLimitFeedback("");
-                      removeLine(line.lineId);
-                    }}
-                  >
-                    <Trash2 size={14} strokeWidth={1.75} aria-hidden="true" />
-                    <span>ลบออก</span>
-                  </button>
-                </div>
               </div>
+
+              <div className="cart-row-foot">
+                <div className="cart-row-controls">
+                  <label>
+                    <span className="sr-only">
+                      Change size for {line.productName}
+                    </span>
+                    <select
+                      className="cart-size-select"
+                      value={line.size}
+                      disabled={!canEditLine}
+                      onChange={(event) =>
+                        handleSizeChange(line, event.target.value)
+                      }
+                    >
+                      {!sizeChoices.includes(line.size) ? (
+                        <option value={line.size} disabled>
+                          {line.size} (Unavailable)
+                        </option>
+                      ) : null}
+                      {sizeChoices.map((sz) => {
+                        const fee = line.sizeSurcharges[sz] ?? 0;
+                        return (
+                          <option key={sz} value={sz}>
+                            {fee > 0 ? `${sz} (+${formatThb(fee)})` : sz}
+                          </option>
+                        );
+                      })}
+                    </select>
+                  </label>
+
+                  <div
+                    className="qty"
+                    role="group"
+                    aria-label={`Quantity of ${line.productName} size ${line.size}`}
+                  >
+                    <button
+                      type="button"
+                      className="qty-btn"
+                      aria-label="Decrease quantity"
+                      disabled={!canEditLine || qty <= 1}
+                      onClick={() => handleStepQuantity(line, -1)}
+                    >
+                      −
+                    </button>
+                    <span className="qty-value">{qty}</span>
+                    <button
+                      type="button"
+                      className="qty-btn"
+                      aria-label="Increase quantity"
+                      disabled={
+                        !canEditLine ||
+                        (rules.maxOrderQuantity !== null &&
+                          totalQuantity >= rules.maxOrderQuantity)
+                      }
+                      onClick={() => handleStepQuantity(line, 1)}
+                    >
+                      +
+                    </button>
+                  </div>
+                </div>
+
+                <span className="cart-row-total">{formatThb(lineTotal)}</span>
+              </div>
+
+              <button
+                type="button"
+                className="icon-btn cart-row-remove"
+                aria-label={`Remove ${line.productName} size ${line.size}`}
+                onClick={() => {
+                  setLimitFeedback("");
+                  removeLine(line.lineId);
+                }}
+              >
+                ×
+              </button>
             </article>
           );
         })}
       </div>
 
-      {/* Right column: Order Summary */}
-      <aside className="summary-card summary-card-sticky" aria-label="สรุปราคาเบื้องต้น">
-        <div>
-          <p className="eyebrow">Order Summary</p>
-          <h2 className="display-md">สรุปรายการในตะกร้า</h2>
-        </div>
-
-        <div className="summary-rows">
+      <section className="summary" aria-label="Order summary">
+        <h2 className="summary-title">Summary</h2>
+        <dl className="summary-list">
           <div className="summary-row">
-            <span>จำนวนเสื้อทั้งหมด</span>
-            <strong>{totalQuantity} ตัว</strong>
+            <dt>Items ({totalQuantity})</dt>
+            <dd>{formatThb(merchandiseSubtotalThb)}</dd>
           </div>
-          <div className="summary-row">
-            <span>ค่าสินค้า (รวมค่าไซส์และสกรีน)</span>
-            <span>{formatThb(merchandiseSubtotalThb)}</span>
-          </div>
-
           {discountThb > 0 ? (
             <div className="summary-row">
-              <span>
-                ส่วนลดตามจำนวน (ครบ {rules.quantityDiscount.minQuantity} ตัว)
-              </span>
-              <strong>-{formatThb(discountThb)}</strong>
+              <dt>
+                Quantity discount ({rules.quantityDiscount.minQuantity}+ items)
+              </dt>
+              <dd>-{formatThb(discountThb)}</dd>
             </div>
           ) : null}
-
           <div className="summary-row">
-            <span className="caption">ค่าจัดส่งโดยประมาณ</span>
-            <span className="caption">
-              {formatThb(estimatedShippingThb)} (รับเองฟรี)
-            </span>
+            <dt>Estimated shipping</dt>
+            <dd>{formatThb(estimatedShippingThb)} (Pickup ฿0)</dd>
           </div>
-        </div>
-
-        <div className="summary-total-row">
-          <span>ยอดสินค้าสุทธิ</span>
-          <span>{formatThb(netMerchandiseThb)}</span>
-        </div>
+          <div className="summary-row is-total">
+            <dt>Merchandise total</dt>
+            <dd>{formatThb(netMerchandiseThb)}</dd>
+          </div>
+        </dl>
 
         {remainingForDiscount > 0 ? (
-          <p className="caption flush-bottom">
+          <p className="summary-note">
             เพิ่มอีก {remainingForDiscount} ตัว เพื่อรับส่วนลด{" "}
-            {formatThb(rules.quantityDiscount.fixedDiscountThb)} ต่อคำสั่งซื้อ
+            {formatThb(rules.quantityDiscount.fixedDiscountThb)}
           </p>
         ) : null}
-
-        {hasBlockingIssues ? (
-          <>
-            <button
-              type="button"
-              className="btn-primary btn-full th-cta"
-              disabled
-            >
-              กรุณาแก้ไขรายการที่มีปัญหาก่อนดำเนินการต่อ
-            </button>
-            <p className="caption flush-bottom">
-              โปรดลบสินค้าที่ปิดรับพรีออเดอร์/ไม่เปิดจำหน่าย หรือปรับไซส์และจำนวนให้อยู่ในเงื่อนไข
-            </p>
-          </>
-        ) : (
-          <Link
-            href="/checkout/customize"
-            className="btn-primary btn-full th-cta"
-            aria-disabled={validating ? "true" : undefined}
-          >
-            <span>
-              {validating
-                ? "กำลังตรวจสอบสถานะล่าสุด..."
-                : `ถัดไป: สกรีนชื่อ & หมายเลข (${totalQuantity} ตัว)`}
-            </span>
-            <ArrowRight size={16} strokeWidth={1.75} aria-hidden="true" />
-          </Link>
-        )}
-
-        <p className="caption flush-bottom">
-          ระบบจะสร้างแบบฟอร์มระบุชื่อและหมายเลขสกรีนแยกตามจำนวนเสื้อทุกตัวในขั้นตอนถัดไป
-          ข้อมูลที่ร่างไว้จะถูกบันทึกอัตโนมัติบนอุปกรณ์นี้
+        <p className="summary-note">
+          ขั้นตอนถัดไป: กรอกชื่อและหมายเลขสกรีนแยกตามจำนวนเสื้อทุกตัว
         </p>
-      </aside>
-    </div>
+      </section>
+
+      <div className="action-bar">
+        <div className="action-bar-inner">
+          <dl className="action-bar-total">
+            <dt>{totalQuantity} jerseys</dt>
+            <dd>{formatThb(netMerchandiseThb)}</dd>
+          </dl>
+
+          <div className="action-bar-row">
+            {hasBlockingIssues ? (
+              <button
+                type="button"
+                className="btn btn-primary is-thai"
+                disabled
+              >
+                กรุณาแก้ไขรายการที่มีปัญหาก่อน
+              </button>
+            ) : (
+              <Link
+                href="/checkout/customize"
+                className="btn btn-primary is-thai"
+                aria-disabled={validating ? "true" : undefined}
+              >
+                {validating
+                  ? "กำลังตรวจสอบ..."
+                  : "ถัดไป: สกรีนชื่อ & หมายเลข"}
+              </Link>
+            )}
+          </div>
+        </div>
+      </div>
+    </>
   );
 }

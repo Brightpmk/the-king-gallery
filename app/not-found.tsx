@@ -8,24 +8,20 @@ export default function NotFoundPage() {
       <SiteHeader />
 
       <main id="main-content" className="site-main">
-        <section className="hero-section" aria-labelledby="not-found-heading">
-          <div className="container">
-            <div className="hero-stack">
-              <p className="eyebrow">404 — Not Found</p>
-              <h1 id="not-found-heading" className="display-lg">
-                ไม่พบหน้าที่คุณต้องการ
-              </h1>
-              <p className="th-body flush-bottom">
-                ลิงก์นี้อาจถูกย้ายหรือยังไม่เปิดให้บริการ กรุณากลับไปที่หน้าหลัก
-              </p>
-              <div>
-                <Link href="/" className="btn-primary th-cta">
-                  กลับหน้าหลัก
-                </Link>
-              </div>
+        <div className="content-container">
+          <section className="step-section" aria-labelledby="not-found-heading">
+            <div className="state">
+              <span className="state-mark" aria-hidden="true">
+                404
+              </span>
+              <h1 id="not-found-heading">ไม่พบหน้าที่คุณต้องการ</h1>
+              <p>ลิงก์นี้อาจถูกย้ายหรือยังไม่เปิดให้บริการ กรุณากลับไปที่หน้าหลัก</p>
+              <Link href="/" className="btn btn-primary btn-sm is-thai">
+                กลับหน้าหลัก
+              </Link>
             </div>
-          </div>
-        </section>
+          </section>
+        </div>
       </main>
 
       <SiteFooter />

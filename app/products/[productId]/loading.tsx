@@ -8,21 +8,20 @@ export default function ProductDetailLoading() {
 
       <main id="main-content" className="site-main" aria-busy="true">
         <span className="sr-only">กำลังโหลดรายละเอียดสินค้า...</span>
-        <section className="pdp-section">
-          <div className="container pdp-layout">
+        <div className="content-container">
+          <section className="step-section detail-section">
             <div
               className="skeleton-block"
-              style={{ aspectRatio: "4 / 5", width: "100%" }}
+              style={{ aspectRatio: "4 / 3", width: "100%", marginBottom: "20px" }}
             />
-            <div style={{ display: "grid", gap: "18px" }}>
-              <div className="skeleton-block" style={{ width: "140px", height: "16px" }} />
-              <div className="skeleton-block" style={{ width: "75%", height: "42px" }} />
-              <div className="skeleton-block" style={{ width: "120px", height: "32px" }} />
-              <div className="skeleton-block" style={{ width: "100%", height: "120px" }} />
-              <div className="skeleton-block" style={{ width: "100%", height: "48px" }} />
+            <div style={{ display: "grid", gap: "12px" }}>
+              <div className="skeleton-block" style={{ width: "140px", height: "12px" }} />
+              <div className="skeleton-block" style={{ width: "65%", height: "34px" }} />
+              <div className="skeleton-block" style={{ width: "100px", height: "28px" }} />
+              <div className="skeleton-block" style={{ width: "100%", height: "88px" }} />
             </div>
-          </div>
-        </section>
+          </section>
+        </div>
       </main>
 
       <SiteFooter />
