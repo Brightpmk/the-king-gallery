@@ -66,15 +66,13 @@ const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
     href: "/admin/sales",
     label: "Sales Summary",
     Icon: BarChart3,
-    enabled: false,
-    phaseLabel: "P6"
+    enabled: true
   },
   {
     href: "/admin/data",
     label: "Data",
     Icon: Database,
-    enabled: false,
-    phaseLabel: "P6"
+    enabled: true
   },
   {
     href: "/admin/settings",

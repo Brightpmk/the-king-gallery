@@ -1,0 +1,471 @@
+import "server-only";
+
+import ExcelJS from "exceljs";
+import {
+  ADMIN_DATA_TABLES,
+  ADMIN_DATA_TABLE_IDS,
+  type AdminDataPageResponse,
+  type AdminDataRow,
+  type AdminDataTableId
+} from "@/lib/admin/data";
+import { DatabaseError, extractSafeDatabaseDiagnostics } from "@/lib/server/errors";
+import {
+  formatSpreadsheetBangkokDateTime,
+  getTodayBangkokFilenameDate,
+  sanitizeSpreadsheetText,
+  styleAdminWorksheet
+} from "@/lib/server/excel/spreadsheet-safety";
+import { getSupabaseServiceClient } from "@/lib/server/supabase/client";
+import { bangkokDateRangeToUtcBounds } from "@/lib/server/supabase/order-admin-repository";
+
+const CHUNK_SIZE = 1000;
+const MAX_EXPORT_ROWS_PER_TABLE = 50_000;
+
+export type AdminDataQueryParams = {
+  table: AdminDataTableId;
+  search?: string;
+  dateFrom?: string;
+  dateTo?: string;
+  page?: number;
+  pageSize?: number;
+};
+
+async function fetchAllRowsForTable(
+  table: AdminDataTableId,
+  dateRange: { dateFrom?: string; dateTo?: string } = {}
+): Promise<AdminDataRow[]> {
+  const client = getSupabaseServiceClient();
+  const { fromIso, toExclusiveIso } = bangkokDateRangeToUtcBounds(
+    dateRange.dateFrom,
+    dateRange.dateTo
+  );
+
+  if (table === "orders") {
+    const out: AdminDataRow[] = [];
+    let offset = 0;
+    while (offset < MAX_EXPORT_ROWS_PER_TABLE) {
+      // Explicitly omit slip_file_id, submission_key, and request_fingerprint!
+      let query = client
+        .from("orders")
+        .select(
+          [
+            "order_id",
+            "created_at",
+            "transfer_at",
+            "university_name_en_snapshot",
+            "full_name",
+            "phone",
+            "instagram",
+            "delivery_method",
+            "shipping_address",
+            "pickup_point_label_snapshot",
+            "item_count",
+            "merchandise_subtotal_thb",
+            "discount_thb",
+            "net_merchandise_thb",
+            "shipping_fee_thb",
+            "total_thb",
+            "payment_status",
+            "fulfillment_status",
+            "shipping_provider",
+            "tracking_number",
+            "staff_notes"
+          ].join(", ")
+        )
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: false });
+
+      if (fromIso) query = query.gte("created_at", fromIso);
+      if (toExclusiveIso) query = query.lt("created_at", toExclusiveIso);
+
+      const { data, error } = await query.range(offset, offset + CHUNK_SIZE - 1);
+      if (error) {
+        console.error(
+          "Admin data orders query failed",
+          extractSafeDatabaseDiagnostics(error, "admin-data-orders")
+        );
+        throw new DatabaseError("Unable to load orders table.", error);
+      }
+
+      const batch = (data ?? []) as unknown as Array<Record<string, unknown>>;
+      for (const r of batch) {
+        out.push({
+          order_id: String(r.order_id ?? ""),
+          created_at: String(r.created_at ?? ""),
+          transfer_at: String(r.transfer_at ?? ""),
+          university_name_en: String(r.university_name_en_snapshot ?? ""),
+          full_name: String(r.full_name ?? ""),
+          phone: String(r.phone ?? ""),
+          instagram: r.instagram ? String(r.instagram) : null,
+          delivery_method: String(r.delivery_method ?? ""),
+          shipping_address: r.shipping_address ? String(r.shipping_address) : null,
+          pickup_point_label: r.pickup_point_label_snapshot
+            ? String(r.pickup_point_label_snapshot)
+            : null,
+          item_count: Number(r.item_count ?? 0),
+          merchandise_subtotal_thb: Number(r.merchandise_subtotal_thb ?? 0),
+          discount_thb: Number(r.discount_thb ?? 0),
+          net_merchandise_thb: Number(r.net_merchandise_thb ?? 0),
+          shipping_fee_thb: Number(r.shipping_fee_thb ?? 0),
+          total_thb: Number(r.total_thb ?? 0),
+          payment_status: String(r.payment_status ?? ""),
+          fulfillment_status: String(r.fulfillment_status ?? ""),
+          shipping_provider: r.shipping_provider
+            ? String(r.shipping_provider)
+            : null,
+          tracking_number: r.tracking_number ? String(r.tracking_number) : null,
+          staff_notes: r.staff_notes ? String(r.staff_notes) : null
+        });
+      }
+      if (batch.length < CHUNK_SIZE) break;
+      offset += CHUNK_SIZE;
+    }
+    return out;
+  }
+
+  if (table === "order_items") {
+    const out: AdminDataRow[] = [];
+    let offset = 0;
+    while (offset < MAX_EXPORT_ROWS_PER_TABLE) {
+      let query = client
+        .from("order_items")
+        .select(
+          [
+            "item_id",
+            "order_id",
+            "sequence_number",
+            "created_at",
+            "university_name_en_snapshot",
+            "collection_name_snapshot",
+            "product_id_snapshot",
+            "product_name_snapshot",
+            "color_snapshot",
+            "size",
+            "printed_name",
+            "printed_number",
+            "base_price_thb",
+            "size_surcharge_thb",
+            "unit_price_thb",
+            "line_total_thb"
+          ].join(", ")
+        )
+        .order("created_at", { ascending: false })
+        .order("sequence_number", { ascending: true });
+
+      if (fromIso) query = query.gte("created_at", fromIso);
+      if (toExclusiveIso) query = query.lt("created_at", toExclusiveIso);
+
+      const { data, error } = await query.range(offset, offset + CHUNK_SIZE - 1);
+      if (error) {
+        console.error(
+          "Admin data order_items query failed",
+          extractSafeDatabaseDiagnostics(error, "admin-data-order-items")
+        );
+        throw new DatabaseError("Unable to load order items table.", error);
+      }
+
+      const batch = (data ?? []) as unknown as Array<Record<string, unknown>>;
+      for (const r of batch) {
+        out.push({
+          item_id: String(r.item_id ?? ""),
+          order_id: String(r.order_id ?? ""),
+          sequence_number: Number(r.sequence_number ?? 0),
+          created_at: String(r.created_at ?? ""),
+          university_name_en: String(r.university_name_en_snapshot ?? ""),
+          collection_name: String(r.collection_name_snapshot ?? ""),
+          product_id: String(r.product_id_snapshot ?? ""),
+          product_name: String(r.product_name_snapshot ?? ""),
+          color: String(r.color_snapshot ?? ""),
+          size: String(r.size ?? ""),
+          printed_name: String(r.printed_name ?? ""),
+          printed_number: String(r.printed_number ?? ""),
+          base_price_thb: Number(r.base_price_thb ?? 0),
+          size_surcharge_thb: Number(r.size_surcharge_thb ?? 0),
+          unit_price_thb: Number(r.unit_price_thb ?? 0),
+          line_total_thb: Number(r.line_total_thb ?? 0)
+        });
+      }
+      if (batch.length < CHUNK_SIZE) break;
+      offset += CHUNK_SIZE;
+    }
+    return out;
+  }
+
+  // Catalog tables (universities, collections, products, pickup_points)
+  const [{ data: unis }, { data: cols }] = await Promise.all([
+    client
+      .from("universities")
+      .select("id, slug, name_en, name_th, active, sort_order")
+      .order("sort_order", { ascending: true }),
+    client
+      .from("collections")
+      .select(
+        "id, university_id, slug, name, active, show_when_closed, default_price_thb, sort_order"
+      )
+      .order("sort_order", { ascending: true })
+  ]);
+
+  const uniNameById = new Map<string, string>();
+  for (const u of (unis ?? []) as Array<{ id: string; name_en: string }>) {
+    uniNameById.set(u.id, u.name_en);
+  }
+  const colNameById = new Map<string, string>();
+  for (const c of (cols ?? []) as Array<{ id: string; name: string }>) {
+    colNameById.set(c.id, c.name);
+  }
+
+  if (table === "universities") {
+    return ((unis ?? []) as Array<Record<string, unknown>>).map((u) => ({
+      slug: String(u.slug ?? ""),
+      name_en: String(u.name_en ?? ""),
+      name_th: String(u.name_th ?? ""),
+      active: Boolean(u.active),
+      sort_order: Number(u.sort_order ?? 0)
+    }));
+  }
+
+  if (table === "collections") {
+    return ((cols ?? []) as Array<Record<string, unknown>>).map((c) => ({
+      university_name_en: uniNameById.get(String(c.university_id)) ?? "",
+      slug: String(c.slug ?? ""),
+      name: String(c.name ?? ""),
+      active: Boolean(c.active),
+      show_when_closed: Boolean(c.show_when_closed),
+      default_price_thb:
+        c.default_price_thb === null ? null : Number(c.default_price_thb),
+      sort_order: Number(c.sort_order ?? 0)
+    }));
+  }
+
+  if (table === "products") {
+    const { data: prods, error } = await client
+      .from("products")
+      .select(
+        "product_id, collection_id, name, color, base_price_thb, available_sizes, active, sort_order"
+      )
+      .order("sort_order", { ascending: true });
+    if (error) {
+      throw new DatabaseError("Unable to load products table.", error);
+    }
+    return ((prods ?? []) as Array<Record<string, unknown>>).map((p) => ({
+      product_id: String(p.product_id ?? ""),
+      collection_name: colNameById.get(String(p.collection_id)) ?? "",
+      name: String(p.name ?? ""),
+      color: String(p.color ?? ""),
+      base_price_thb: Number(p.base_price_thb ?? 0),
+      available_sizes: Array.isArray(p.available_sizes)
+        ? p.available_sizes.join(", ")
+        : "",
+      active: Boolean(p.active),
+      sort_order: Number(p.sort_order ?? 0)
+    }));
+  }
+
+  const { data: pickups, error } = await client
+    .from("pickup_points")
+    .select("university_id, label, location_instructions, active, sort_order")
+    .order("sort_order", { ascending: true });
+  if (error) {
+    throw new DatabaseError("Unable to load pickup points table.", error);
+  }
+  return ((pickups ?? []) as Array<Record<string, unknown>>).map((pt) => ({
+    university_name_en: uniNameById.get(String(pt.university_id)) ?? "",
+    label: String(pt.label ?? ""),
+    location_instructions: String(pt.location_instructions ?? ""),
+    active: Boolean(pt.active),
+    sort_order: Number(pt.sort_order ?? 0)
+  }));
+}
+
+async function fetchTableCounts(dateRange: {
+  dateFrom?: string;
+  dateTo?: string;
+}): Promise<Record<AdminDataTableId, number>> {
+  const client = getSupabaseServiceClient();
+  const { fromIso, toExclusiveIso } = bangkokDateRangeToUtcBounds(
+    dateRange.dateFrom,
+    dateRange.dateTo
+  );
+
+  let ordersQ = client.from("orders").select("id", { count: "exact", head: true });
+  let itemsQ = client
+    .from("order_items")
+    .select("id", { count: "exact", head: true });
+  if (fromIso) {
+    ordersQ = ordersQ.gte("created_at", fromIso);
+    itemsQ = itemsQ.gte("created_at", fromIso);
+  }
+  if (toExclusiveIso) {
+    ordersQ = ordersQ.lt("created_at", toExclusiveIso);
+    itemsQ = itemsQ.lt("created_at", toExclusiveIso);
+  }
+
+  const [ordersC, itemsC, unisC, colsC, prodsC, pickupsC] = await Promise.all([
+    ordersQ,
+    itemsQ,
+    client.from("universities").select("id", { count: "exact", head: true }),
+    client.from("collections").select("id", { count: "exact", head: true }),
+    client.from("products").select("id", { count: "exact", head: true }),
+    client.from("pickup_points").select("id", { count: "exact", head: true })
+  ]);
+
+  return {
+    orders: ordersC.count ?? 0,
+    order_items: itemsC.count ?? 0,
+    universities: unisC.count ?? 0,
+    collections: colsC.count ?? 0,
+    products: prodsC.count ?? 0,
+    pickup_points: pickupsC.count ?? 0
+  };
+}
+
+export async function getAdminDataPage(
+  params: AdminDataQueryParams
+): Promise<AdminDataPageResponse> {
+  const page = Math.max(1, Math.floor(params.page ?? 1));
+  const pageSize = Math.min(100, Math.max(10, Math.floor(params.pageSize ?? 50)));
+
+  const [allRows, counts] = await Promise.all([
+    fetchAllRowsForTable(params.table, {
+      dateFrom: params.dateFrom,
+      dateTo: params.dateTo
+    }),
+    fetchTableCounts({ dateFrom: params.dateFrom, dateTo: params.dateTo })
+  ]);
+
+  const searchLower = params.search?.trim().toLowerCase() ?? "";
+  const filtered = searchLower
+    ? allRows.filter((row) =>
+        Object.values(row).some(
+          (val) =>
+            val !== null &&
+            val !== undefined &&
+            String(val).toLowerCase().includes(searchLower)
+        )
+      )
+    : allRows;
+
+  const totalCount = filtered.length;
+  const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
+  const safePage = Math.min(page, totalPages);
+  const start = (safePage - 1) * pageSize;
+
+  return {
+    ok: true,
+    loadedAt: new Date().toISOString(),
+    table: params.table,
+    rows: filtered.slice(start, start + pageSize),
+    page: safePage,
+    pageSize,
+    totalCount,
+    totalPages,
+    counts
+  };
+}
+
+/**
+ * Generates a staff-only multi-sheet operational Excel workbook (.xlsx)
+ * explicitly documenting export scope/filters, preserving literal text &
+ * leading zeros, defending against formula injection, and omitting raw private
+ * slip storage references and credentials.
+ */
+export async function generateAdminDataWorkbookBuffer(dateRange: {
+  dateFrom?: string;
+  dateTo?: string;
+}): Promise<{ buffer: Buffer; filename: string }> {
+  const loadedAt = new Date().toISOString();
+  const workbook = new ExcelJS.Workbook();
+  workbook.creator = "The King-Gallery";
+  workbook.created = new Date(loadedAt);
+
+  const tablesData = await Promise.all(
+    ADMIN_DATA_TABLE_IDS.map(async (id) => ({
+      id,
+      rows: await fetchAllRowsForTable(id, dateRange)
+    }))
+  );
+
+  // Explicit Export Scope sheet per PROJECT_SPEC.md Section 6
+  const scopeSheet = workbook.addWorksheet("Export Scope", {
+    views: [{ state: "frozen", ySplit: 1 }]
+  });
+  scopeSheet.columns = [
+    { header: "Field", key: "field", width: 28, style: { numFmt: "@" } },
+    { header: "Value", key: "value", width: 48, style: { numFmt: "@" } }
+  ];
+  scopeSheet.addRow({
+    field: "Generated At (Bangkok)",
+    value: formatSpreadsheetBangkokDateTime(loadedAt)
+  });
+  scopeSheet.addRow({
+    field: "Order/Item Date Filter",
+    value:
+      dateRange.dateFrom || dateRange.dateTo
+        ? `${dateRange.dateFrom || "Beginning"} to ${dateRange.dateTo || "Today"} (Asia/Bangkok)`
+        : "All historical records"
+  });
+  scopeSheet.addRow({
+    field: "Excluded Sensitive Fields",
+    value:
+      "Private payment slip refs (slip_file_id), submission keys, request fingerprints, and credentials are never exported."
+  });
+  for (const entry of tablesData) {
+    scopeSheet.addRow({
+      field: `${ADMIN_DATA_TABLES[entry.id].label} Rows`,
+      value: String(entry.rows.length)
+    });
+  }
+  styleAdminWorksheet(scopeSheet, 2);
+
+  for (const entry of tablesData) {
+    const def = ADMIN_DATA_TABLES[entry.id];
+    const sheet = workbook.addWorksheet(def.label, {
+      views: [{ state: "frozen", xSplit: 1, ySplit: 1 }]
+    });
+
+    sheet.columns = def.columns.map((col) => ({
+      header: col.label,
+      key: col.key,
+      width: col.width ?? 18,
+      style: {
+        numFmt: col.kind === "number" ? "#,##0" : "@",
+        font: { name: "Calibri", size: 11 },
+        alignment: { vertical: "top", wrapText: true }
+      }
+    }));
+
+    for (const row of entry.rows) {
+      const mapped: Record<string, string | number> = {};
+      for (const col of def.columns) {
+        const val = row[col.key];
+        if (col.kind === "number") {
+          mapped[col.key] = typeof val === "number" ? val : "";
+        } else if (col.kind === "datetime") {
+          mapped[col.key] =
+            typeof val === "string" ? formatSpreadsheetBangkokDateTime(val) : "";
+        } else if (col.kind === "boolean") {
+          mapped[col.key] = val ? "Yes" : "No";
+        } else {
+          mapped[col.key] = sanitizeSpreadsheetText(
+            val === null || val === undefined ? "" : String(val)
+          );
+        }
+      }
+      const added = sheet.addRow(mapped);
+      added.eachCell((cell, colNumber) => {
+        const colDef = def.columns[colNumber - 1];
+        if (colDef && colDef.kind !== "number") {
+          cell.numFmt = "@";
+        }
+      });
+    }
+
+    styleAdminWorksheet(sheet, def.columns.length);
+  }
+
+  const arrayBuffer = await workbook.xlsx.writeBuffer();
+  return {
+    buffer: Buffer.from(arrayBuffer),
+    filename: `king-gallery-data-${getTodayBangkokFilenameDate()}.xlsx`
+  };
+}
