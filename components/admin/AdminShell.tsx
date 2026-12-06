@@ -54,8 +54,7 @@ const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
     href: "/admin/orders",
     label: "Orders",
     Icon: ClipboardList,
-    enabled: false,
-    phaseLabel: "P6"
+    enabled: true
   },
   {
     href: "/admin/production",
