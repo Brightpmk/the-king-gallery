@@ -2,7 +2,7 @@ import "server-only";
 
 import type ExcelJS from "exceljs";
 
-const FORMULA_LEADING_PATTERN = /^[=+\-@\t\r]/;
+const FORMULA_LEADING_PATTERN = /^(?:[\t\r\n]|[ \t\r\n]*[=+\-@])/;
 
 /**
  * Neutralizes spreadsheet formula injection (CSV/Excel DDE & formula execution)

@@ -28,6 +28,7 @@ export type AppErrorOptions = {
   status?: number;
   fieldErrors?: Record<string, string>;
   latestQuote?: LatestQuoteSnapshot;
+  retryAfterSeconds?: number;
   expose?: boolean;
   cause?: unknown;
 };
@@ -41,6 +42,7 @@ export class AppError extends Error {
   readonly status: number;
   readonly fieldErrors: Record<string, string>;
   readonly latestQuote?: LatestQuoteSnapshot;
+  readonly retryAfterSeconds?: number;
   readonly expose: boolean;
 
   constructor(message: string, options: AppErrorOptions = {}) {
@@ -50,6 +52,7 @@ export class AppError extends Error {
     this.status = options.status ?? 500;
     this.fieldErrors = options.fieldErrors ?? {};
     this.latestQuote = options.latestQuote;
+    this.retryAfterSeconds = options.retryAfterSeconds;
     this.expose = options.expose ?? this.status < 500;
   }
 }
@@ -130,10 +133,14 @@ export class QuoteChangedError extends AppError {
 }
 
 export class RateLimitError extends AppError {
-  constructor(message = "Too many requests. Please try again later.") {
+  constructor(
+    message = "Too many requests. Please try again later.",
+    retryAfterSeconds?: number
+  ) {
     super(message, {
       code: "RATE_LIMITED",
       status: 429,
+      retryAfterSeconds,
       expose: true
     });
     this.name = "RateLimitError";
@@ -243,9 +250,20 @@ export function toSafeErrorResponse(
       body.latestQuote = error.latestQuote;
     }
 
+    const headers: Record<string, string> = {
+      "Cache-Control": "private, no-store, max-age=0"
+    };
+    if (
+      typeof error.retryAfterSeconds === "number" &&
+      Number.isFinite(error.retryAfterSeconds) &&
+      error.retryAfterSeconds > 0
+    ) {
+      headers["Retry-After"] = String(Math.ceil(error.retryAfterSeconds));
+    }
+
     return Response.json(body, {
       status: error.status,
-      headers: { "Cache-Control": "no-store" }
+      headers
     });
   }
 
@@ -257,7 +275,7 @@ export function toSafeErrorResponse(
     },
     {
       status: 500,
-      headers: { "Cache-Control": "no-store" }
+      headers: { "Cache-Control": "private, no-store, max-age=0" }
     }
   );
 }

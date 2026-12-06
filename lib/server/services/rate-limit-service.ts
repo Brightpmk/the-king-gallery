@@ -78,7 +78,7 @@ export async function enforceRequestRateLimit(
 ): Promise<RateLimitConsumeResult> {
   const result = await consumeRequestRateLimit(request, policy);
   if (!result.allowed) {
-    throw new RateLimitError(message);
+    throw new RateLimitError(message, Math.max(1, result.retryAfterSeconds));
   }
   return result;
 }

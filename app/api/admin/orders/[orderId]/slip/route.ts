@@ -6,7 +6,9 @@ import {
 } from "@/lib/server/errors";
 import { PRIVATE_MEDIA_HEADERS } from "@/lib/server/security/request";
 import {
+  PAYMENT_SLIP_BLOB_PREFIX,
   VercelBlobPaymentSlipStorage,
+  decodeBlobSlipReference,
   isBlobSlipReference
 } from "@/lib/server/storage/private-slip-blob";
 import { findOrderSlipRefByOrderId } from "@/lib/server/supabase/order-repository";
@@ -30,13 +32,25 @@ export async function GET(_request: Request, context: RouteContext) {
     await requireAdminSession();
 
     const { orderId: rawOrderId } = await context.params;
-    const orderId = decodeURIComponent(rawOrderId).trim();
+    let decodedOrderId: string;
+    try {
+      decodedOrderId = decodeURIComponent(rawOrderId).trim();
+    } catch {
+      throw new ValidationError("Invalid order identifier.");
+    }
+    const orderId = decodedOrderId;
     if (!ORDER_ID_PATTERN.test(orderId)) {
       throw new ValidationError("Invalid order identifier.");
     }
 
     const record = await findOrderSlipRefByOrderId(orderId);
     if (!record || !record.slipFileId || !isBlobSlipReference(record.slipFileId)) {
+      throw new NotFoundError("Payment slip not found.");
+    }
+
+    // Bind the resolved private Blob path strictly to the requested orderId.
+    const pathname = decodeBlobSlipReference(record.slipFileId);
+    if (!pathname.startsWith(`${PAYMENT_SLIP_BLOB_PREFIX}${orderId}/`)) {
       throw new NotFoundError("Payment slip not found.");
     }
 

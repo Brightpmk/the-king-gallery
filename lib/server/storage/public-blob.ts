@@ -131,15 +131,20 @@ export function isManagedPublicBlobUrl(value: string): boolean {
     return false;
   }
 
-  const isVercelBlobHost =
-    parsed.hostname === "blob.vercel-storage.com" ||
-    parsed.hostname.endsWith(".blob.vercel-storage.com");
+  const isPublicVercelBlobHost =
+    parsed.hostname.endsWith(".public.blob.vercel-storage.com");
 
-  if (!isVercelBlobHost) {
+  if (!isPublicVercelBlobHost) {
     return false;
   }
 
   const normalizedPath = parsed.pathname.replace(/^\/+/, "");
+  if (
+    normalizedPath.includes("..") ||
+    normalizedPath.includes("\\")
+  ) {
+    return false;
+  }
   return PUBLIC_MEDIA_NAMESPACES.some((namespace) =>
     normalizedPath.startsWith(`${namespace}/`)
   );

@@ -299,25 +299,6 @@ export async function prepareAuthoritativeOrderSnapshot(
     quantityDiscount: settings.quantityDiscount
   });
 
-  // Detect stale customer quote before upload/commit so staff & customer
-  // never silently disagree on transferred payment amounts.
-  if (
-    draft.reviewedTotalThb !== undefined &&
-    draft.reviewedTotalThb !== pricing.totalThb
-  ) {
-    throw new QuoteChangedError(
-      "ราคาหรือเงื่อนไขการจัดส่งมีการเปลี่ยนแปลง กรุณาตรวจสอบยอดชำระล่าสุดก่อนยืนยันคำสั่งซื้อ",
-      {
-        itemCount: pricing.itemCount,
-        merchandiseSubtotalThb: pricing.merchandiseSubtotalThb,
-        discountThb: pricing.discountThb,
-        netMerchandiseThb: pricing.netMerchandiseThb,
-        shippingFeeThb: pricing.shippingFeeThb,
-        totalThb: pricing.totalThb
-      }
-    );
-  }
-
   const items: OrderItemSnapshot[] = itemDraftSnapshots.map((item, idx) => {
     const priced = pricing.items[idx];
     if (!priced) {
@@ -363,6 +344,36 @@ export async function prepareAuthoritativeOrderSnapshot(
       printedNumber: item.printedNumber
     }))
   });
+
+  // Detect stale customer quote before upload/commit so staff & customer
+  // never silently disagree on transferred payment amounts. If an identical
+  // submission already committed before the price changed, allow clean replay.
+  if (
+    draft.reviewedTotalThb !== undefined &&
+    draft.reviewedTotalThb !== pricing.totalThb
+  ) {
+    const existingSubmission = await findOrderBySubmissionKey(submissionKey);
+    if (existingSubmission) {
+      if (existingSubmission.requestFingerprint !== requestFingerprint) {
+        throw new ConflictError(
+          "รหัสการส่งคำสั่งซื้อนี้ถูกใช้งานแล้ว กรุณาตรวจสอบรายการและส่งใหม่อีกครั้ง"
+        );
+      }
+      // Identical retry of an already-committed order — let persistOrderWithPaymentSlip replay it.
+    } else {
+      throw new QuoteChangedError(
+        "ราคาหรือเงื่อนไขการจัดส่งมีการเปลี่ยนแปลง กรุณาตรวจสอบยอดชำระล่าสุดก่อนยืนยันคำสั่งซื้อ",
+        {
+          itemCount: pricing.itemCount,
+          merchandiseSubtotalThb: pricing.merchandiseSubtotalThb,
+          discountThb: pricing.discountThb,
+          netMerchandiseThb: pricing.netMerchandiseThb,
+          shippingFeeThb: pricing.shippingFeeThb,
+          totalThb: pricing.totalThb
+        }
+      );
+    }
+  }
 
   return {
     orderId,
