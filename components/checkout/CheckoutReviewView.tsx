@@ -1,0 +1,809 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
+import { useCart } from "@/components/CartProvider";
+import { useCheckout } from "@/components/checkout/CheckoutProvider";
+import {
+  checkOrderQuantityBounds,
+  expandCartToJerseyInstances
+} from "@/lib/domain/cart";
+import {
+  validatePrintedName,
+  validatePrintedNumber
+} from "@/lib/domain/customization";
+import {
+  formatBangkokDateTime,
+  parseBangkokTransferDateTime
+} from "@/lib/domain/orders";
+import {
+  calculateQuantityDiscountThb,
+  calculateShippingFeeThb
+} from "@/lib/domain/pricing";
+import { formatThb } from "@/lib/format";
+import type {
+  StoreCartProductStatus,
+  StoreCartValidationResponse,
+  StoreCheckoutContextResponse,
+  StoreConfirmedOrder,
+  StoreOrderQuoteBreakdown,
+  StoreOrderRules,
+  StorePickupPoint
+} from "@/lib/storefront/types";
+
+type CheckoutReviewViewProps = {
+  initialRules: StoreOrderRules;
+};
+
+type SubmitStage = "idle" | "uploading" | "confirming";
+
+type OrderApiResponse =
+  | { ok: true; order: StoreConfirmedOrder }
+  | {
+      ok: false;
+      code?: string;
+      message?: string;
+      fieldErrors?: Record<string, string>;
+      latestQuote?: StoreOrderQuoteBreakdown;
+    };
+
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+function submitOrderMultipart(
+  formData: FormData,
+  onUploadProgress: (percent: number) => void,
+  onUploadComplete: () => void
+): Promise<{ status: number; body: OrderApiResponse }> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", "/api/orders");
+    xhr.responseType = "text";
+
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable && event.total > 0) {
+        const pct = Math.min(100, Math.round((event.loaded / event.total) * 100));
+        onUploadProgress(pct);
+      }
+    };
+
+    xhr.upload.onload = () => {
+      onUploadProgress(100);
+      onUploadComplete();
+    };
+
+    xhr.onload = () => {
+      let parsed: OrderApiResponse;
+      try {
+        parsed = JSON.parse(xhr.responseText) as OrderApiResponse;
+      } catch {
+        parsed = {
+          ok: false,
+          code: xhr.status === 413 ? "PAYLOAD_TOO_LARGE" : "INTERNAL_ERROR",
+          message:
+            xhr.status === 413
+              ? "ขนาดข้อมูลคำสั่งซื้อหรือรูปสลิปเกินขีดจำกัดของระบบ กรุณาลดขนาดรูปสลิปแล้วลองใหม่"
+              : "ไม่สามารถอ่านผลลัพธ์จากเซิร์ฟเวอร์ได้ กรุณาลองใหม่อีกครั้ง"
+        };
+      }
+      resolve({ status: xhr.status, body: parsed });
+    };
+
+    xhr.onerror = () => {
+      reject(new Error("NETWORK_ERROR"));
+    };
+
+    xhr.ontimeout = () => {
+      reject(new Error("TIMEOUT_ERROR"));
+    };
+
+    xhr.timeout = 60_000;
+    xhr.send(formData);
+  });
+}
+
+export function CheckoutReviewView({ initialRules }: CheckoutReviewViewProps) {
+  const router = useRouter();
+  const {
+    hydrated,
+    cart,
+    totalQuantity,
+    merchandiseSubtotalThb,
+    syncCatalogSnapshots,
+    clearCart
+  } = useCart();
+  const {
+    details,
+    payment,
+    submissionKey,
+    rotateSubmissionKey,
+    setConfirmedOrder,
+    clearEphemeralCheckout
+  } = useCheckout();
+
+  const [rules, setRules] = useState<StoreOrderRules>(initialRules);
+  const [pickupPoints, setPickupPoints] = useState<StorePickupPoint[]>([]);
+  const [liveProducts, setLiveProducts] = useState<Record<
+    string,
+    StoreCartProductStatus
+  > | null>(null);
+  const [reconcileError, setReconcileError] = useState("");
+  const [submitStage, setSubmitStage] = useState<SubmitStage>("idle");
+  const [uploadPercent, setUploadPercent] = useState(0);
+  const [submissionError, setSubmissionError] = useState("");
+  const [submissionFieldErrors, setSubmissionFieldErrors] = useState<string[]>(
+    []
+  );
+  const [quoteChangeAlert, setQuoteChangeAlert] = useState<{
+    previousTotalThb: number;
+    latestQuote: StoreOrderQuoteBreakdown;
+  } | null>(null);
+  const [acknowledgedQuoteTotal, setAcknowledgedQuoteTotal] = useState<
+    number | null
+  >(null);
+
+  const universitySlug = cart.university?.slug ?? "";
+  const instances = useMemo(() => expandCartToJerseyInstances(cart), [cart]);
+
+  const productIdsKey = useMemo(() => {
+    const unique = Array.from(new Set(cart.lines.map((line) => line.productId)));
+    unique.sort();
+    return unique.join(",");
+  }, [cart.lines]);
+
+  // Reconcile live catalog, rules, and pickup points on Review load.
+  useEffect(() => {
+    if (!hydrated || !universitySlug || !productIdsKey) {
+      return;
+    }
+
+    let cancelled = false;
+
+    async function reconcileLiveState() {
+      try {
+        const [cartRes, ctxRes] = await Promise.all([
+          fetch("/api/cart/validate", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ productIds: productIdsKey.split(",") }),
+            cache: "no-store"
+          }),
+          fetch(
+            `/api/checkout/context?university=${encodeURIComponent(universitySlug)}`,
+            { cache: "no-store" }
+          )
+        ]);
+
+        const cartPayload = (await cartRes.json().catch(() => ({}))) as Partial<
+          StoreCartValidationResponse & { message?: string }
+        >;
+        const ctxPayload = (await ctxRes.json().catch(() => ({}))) as Partial<
+          StoreCheckoutContextResponse
+        >;
+
+        if (cancelled) return;
+
+        if (
+          !cartRes.ok ||
+          !cartPayload.ok ||
+          !cartPayload.products ||
+          !cartPayload.rules
+        ) {
+          setReconcileError(
+            cartPayload.message ||
+              "ไม่สามารถตรวจสอบสถานะสินค้าและราคาล่าสุดได้ กรุณาลองรีเฟรชอีกครั้ง"
+          );
+          return;
+        }
+
+        setReconcileError("");
+        setLiveProducts(cartPayload.products);
+        setRules(ctxPayload.ok && ctxPayload.rules ? ctxPayload.rules : cartPayload.rules);
+        if (ctxPayload.ok && Array.isArray(ctxPayload.pickupPoints)) {
+          setPickupPoints(ctxPayload.pickupPoints);
+        }
+        syncCatalogSnapshots(cartPayload.products);
+      } catch {
+        if (!cancelled) {
+          setReconcileError(
+            "ไม่สามารถเชื่อมต่อเพื่อตรวจสอบราคาล่าสุดได้ กรุณาลองใหม่อีกครั้ง"
+          );
+        }
+      }
+    }
+
+    void reconcileLiveState();
+    return () => {
+      cancelled = true;
+    };
+  }, [hydrated, universitySlug, productIdsKey, syncCatalogSnapshots]);
+
+  const activeLiveProducts = productIdsKey ? liveProducts : null;
+
+  const hasCatalogBlocker = useMemo(() => {
+    if (!activeLiveProducts) return false;
+    return cart.lines.some((line) => {
+      const live = activeLiveProducts[line.productId];
+      if (!live || live.status !== "available") return true;
+      if (cart.university && live.university.id !== cart.university.id) {
+        return true;
+      }
+      return !live.availableSizes.includes(line.size);
+    });
+  }, [cart.lines, cart.university, activeLiveProducts]);
+
+  const capCheck = checkOrderQuantityBounds({
+    nextTotalQuantity: totalQuantity,
+    maxOrderQuantity: rules.maxOrderQuantity,
+    serverMaxJerseys: rules.serverMaxJerseys
+  });
+
+  const allCustomized = useMemo(() => {
+    if (instances.length === 0) return false;
+    return instances.every(
+      (item) =>
+        validatePrintedName(item.printedName).ok &&
+        validatePrintedNumber(item.printedNumber).ok
+    );
+  }, [instances]);
+
+  const detailsComplete = useMemo(() => {
+    const hasContact =
+      details.fullName.trim().length > 0 &&
+      details.phone.replace(/[^0-9]+/g, "").length >= 9;
+    if (!hasContact) return false;
+    if (details.deliveryMethod === "shipping") {
+      return details.shippingAddress.trim().length > 0;
+    }
+    return details.pickupPointId.trim().length > 0;
+  }, [details]);
+
+  const parsedTransfer = useMemo(
+    () => parseBangkokTransferDateTime(payment.transferDate, payment.transferTime),
+    [payment.transferDate, payment.transferTime]
+  );
+
+  const paymentComplete = Boolean(payment.slipFile) && parsedTransfer.ok;
+
+  const selectedPickupPoint = useMemo(
+    () => pickupPoints.find((p) => p.id === details.pickupPointId) ?? null,
+    [pickupPoints, details.pickupPointId]
+  );
+
+  const pickupMissingAfterSync =
+    details.deliveryMethod === "pickup" &&
+    pickupPoints.length > 0 &&
+    !selectedPickupPoint;
+
+  const discountThb = calculateQuantityDiscountThb(
+    totalQuantity,
+    merchandiseSubtotalThb,
+    rules.quantityDiscount
+  );
+  const netMerchandiseThb = merchandiseSubtotalThb - discountThb;
+  const shippingFeeThb = calculateShippingFeeThb(
+    totalQuantity,
+    details.deliveryMethod,
+    rules.shippingRates
+  );
+  const computedTotalThb = netMerchandiseThb + shippingFeeThb;
+
+  const displaySubtotalThb =
+    quoteChangeAlert?.latestQuote.merchandiseSubtotalThb ??
+    merchandiseSubtotalThb;
+  const displayDiscountThb =
+    quoteChangeAlert?.latestQuote.discountThb ?? discountThb;
+  const displayShippingThb =
+    quoteChangeAlert?.latestQuote.shippingFeeThb ?? shippingFeeThb;
+  const displayTotalThb =
+    quoteChangeAlert?.latestQuote.totalThb ?? computedTotalThb;
+
+  const effectiveReviewedTotalThb = acknowledgedQuoteTotal ?? displayTotalThb;
+
+  const isSubmitting = submitStage !== "idle";
+
+  async function handleConfirmOrder() {
+    if (
+      isSubmitting ||
+      !cart.university ||
+      !payment.slipFile ||
+      hasCatalogBlocker ||
+      !capCheck.ok ||
+      pickupMissingAfterSync
+    ) {
+      return;
+    }
+
+    setSubmissionError("");
+    setSubmissionFieldErrors([]);
+    setSubmitStage("uploading");
+    setUploadPercent(0);
+
+    const payload = {
+      submissionKey,
+      universitySlug: cart.university.slug,
+      fullName: details.fullName.trim(),
+      phone: details.phone.trim(),
+      instagram: details.instagram.trim() || null,
+      deliveryMethod: details.deliveryMethod,
+      shippingAddress:
+        details.deliveryMethod === "shipping"
+          ? details.shippingAddress.trim()
+          : null,
+      pickupPointId:
+        details.deliveryMethod === "pickup" ? details.pickupPointId : null,
+      transferDate: payment.transferDate.trim(),
+      transferTime: payment.transferTime.trim(),
+      reviewedTotalThb: effectiveReviewedTotalThb,
+      items: instances.map((item) => ({
+        productId: item.productId,
+        size: item.size,
+        printedName: item.printedName,
+        printedNumber: item.printedNumber
+      }))
+    };
+
+    const formData = new FormData();
+    formData.append("payload", JSON.stringify(payload));
+    formData.append("slip", payment.slipFile);
+
+    try {
+      const { status, body } = await submitOrderMultipart(
+        formData,
+        (pct) => setUploadPercent(pct),
+        () => setSubmitStage("confirming")
+      );
+
+      if (body.ok && body.order) {
+        setConfirmedOrder(body.order);
+        clearCart();
+        clearEphemeralCheckout();
+        router.replace("/checkout/success");
+        return;
+      }
+
+      if (!body.ok && (body.code === "QUOTE_CHANGED" || status === 409)) {
+        if (body.latestQuote) {
+          setQuoteChangeAlert({
+            previousTotalThb: effectiveReviewedTotalThb,
+            latestQuote: body.latestQuote
+          });
+          setAcknowledgedQuoteTotal(body.latestQuote.totalThb);
+        }
+        rotateSubmissionKey();
+        setSubmissionError(
+          body.message ||
+            "ราคาหรือเงื่อนไขการจัดส่งมีการเปลี่ยนแปลง กรุณาตรวจสอบยอดล่าสุดก่อนยืนยันอีกครั้ง"
+        );
+        setSubmitStage("idle");
+        return;
+      }
+
+      const fieldMessages =
+        !body.ok && body.fieldErrors
+          ? Array.from(new Set(Object.values(body.fieldErrors).filter(Boolean)))
+          : [];
+      setSubmissionFieldErrors(fieldMessages);
+      setSubmissionError(
+        (!body.ok && body.message) ||
+          "ไม่สามารถบันทึกคำสั่งซื้อได้ กรุณาตรวจสอบข้อมูลแล้วลองใหม่อีกครั้ง"
+      );
+      setSubmitStage("idle");
+    } catch {
+      // Preserve identical submissionKey on network/timeout errors so retry is safely idempotent!
+      setSubmissionError(
+        "การเชื่อมต่อขัดข้องหรือหมดเวลา ตะกร้าและข้อมูลของคุณยังอยู่ครบ สามารถกดยืนยันอีกครั้งได้อย่างปลอดภัย (ระบบป้องกันการสั่งซ้ำอัตโนมัติ)"
+      );
+      setSubmitStage("idle");
+    }
+  }
+
+  if (!hydrated) {
+    return (
+      <div className="checkout-main" aria-busy="true">
+        <div
+          className="skeleton-block"
+          style={{ height: "280px", width: "100%" }}
+        />
+      </div>
+    );
+  }
+
+  if (cart.lines.length === 0 || !cart.university) {
+    return (
+      <div className="state">
+        <span className="state-mark" aria-hidden="true">
+          ◇
+        </span>
+        <h2>ตะกร้าสินค้ายังว่างอยู่</h2>
+        <p>กรุณาเลือกสินค้าลงในตะกร้าก่อนตรวจสอบคำสั่งซื้อ</p>
+        <Link href="/" className="btn btn-primary btn-sm is-thai">
+          เลือกมหาวิทยาลัย
+        </Link>
+      </div>
+    );
+  }
+
+  if (!allCustomized) {
+    return (
+      <div className="state">
+        <span className="state-mark" aria-hidden="true">
+          ◇
+        </span>
+        <h2>กรุณากรอกข้อมูลสกรีนให้ครบก่อน</h2>
+        <Link
+          href="/checkout/customize"
+          className="btn btn-primary btn-sm is-thai"
+        >
+          กลับไปกรอกข้อมูลสกรีน
+        </Link>
+      </div>
+    );
+  }
+
+  if (!detailsComplete) {
+    return (
+      <div className="state">
+        <span className="state-mark" aria-hidden="true">
+          ◇
+        </span>
+        <h2>กรุณากรอกข้อมูลผู้สั่งซื้อและจัดส่งก่อน</h2>
+        <Link
+          href="/checkout/details"
+          className="btn btn-primary btn-sm is-thai"
+        >
+          กลับไปกรอกข้อมูลผู้สั่งซื้อ
+        </Link>
+      </div>
+    );
+  }
+
+  if (!paymentComplete) {
+    return (
+      <div className="state">
+        <span className="state-mark" aria-hidden="true">
+          ◇
+        </span>
+        <h2>กรุณาแนบสลิปและระบุเวลาโอนเงินก่อน</h2>
+        <p>กรุณากลับไปอัปโหลดสลิปและกรอกวันเวลาโอนเงินให้ครบถ้วน</p>
+        <Link
+          href="/checkout/payment"
+          className="btn btn-primary btn-sm is-thai"
+        >
+          กลับไปหน้าชำระเงิน
+        </Link>
+      </div>
+    );
+  }
+
+  return (
+    <>
+      <div className="section-head">
+        <div className="section-head-text">
+          <p className="eyebrow">{cart.university.nameEn}</p>
+          <h1 className="display-lg">
+            Review <span className="serif-accent">order</span>
+          </h1>
+          <p className="body-sm flush-bottom">
+            ตรวจสอบรายการเสื้อ ชื่อ-หมายเลขสกรีน ข้อมูลจัดส่ง และยอดรวมก่อนยืนยัน
+          </p>
+        </div>
+      </div>
+
+      {hasCatalogBlocker ||
+      !capCheck.ok ||
+      reconcileError ||
+      pickupMissingAfterSync ? (
+        <div
+          className="form-alert"
+          role="alert"
+          style={{ marginBottom: "16px", flexDirection: "column" }}
+        >
+          <span>
+            {reconcileError ||
+              (!capCheck.ok
+                ? capCheck.message
+                : pickupMissingAfterSync
+                  ? "จุดรับสินค้าที่เลือกไม่เปิดให้บริการแล้ว กรุณาเลือกวิธีรับสินค้าใหม่"
+                  : "มีสินค้าในตะกร้าที่ปิดรับพรีออเดอร์หรือไม่พร้อมจำหน่าย กรุณากลับไปตรวจสอบตะกร้า")}
+          </span>
+          <Link
+            href={pickupMissingAfterSync ? "/checkout/details" : "/cart"}
+            className="btn btn-secondary btn-sm is-thai"
+            style={{ width: "fit-content" }}
+          >
+            {pickupMissingAfterSync
+              ? "กลับไปเลือกวิธีรับสินค้า"
+              : "กลับไปแก้ไขตะกร้า"}
+          </Link>
+        </div>
+      ) : null}
+
+      {quoteChangeAlert ? (
+        <div
+          className="form-notice is-warn"
+          role="alert"
+          style={{ marginBottom: "16px", flexDirection: "column" }}
+        >
+          <p className="th-label flush-bottom">
+            {`ยอดชำระล่าสุดเปลี่ยนแปลงจาก ${formatThb(quoteChangeAlert.previousTotalThb)} เป็น ${formatThb(quoteChangeAlert.latestQuote.totalThb)}`}
+          </p>
+          <p className="th-helper flush-bottom">
+            ราคาสินค้า ส่วนลด หรือค่าจัดส่งถูกอัปเดตระหว่างทำรายการ
+            หากคุณโอนเงินตามยอดเดิมไปแล้ว กรุณาติดต่อทีมงานเพื่อตรวจสอบส่วนต่าง
+            หรือตรวจสอบยอดใหม่ด้านล่างแล้วกดยืนยันอีกครั้ง
+          </p>
+        </div>
+      ) : null}
+
+      {/* Panel 1: Every individual jersey & customization */}
+      <div className="panel">
+        <div className="panel-head">
+          <span className="panel-title">
+            {`รายการเสื้อและข้อมูลสกรีน (${instances.length} ตัว)`}
+          </span>
+          <Link href="/checkout/customize" className="panel-edit-link">
+            แก้ไขสกรีน
+          </Link>
+        </div>
+
+        {instances.map((item) => {
+          const nameCheck = validatePrintedName(item.printedName);
+          const numberCheck = validatePrintedNumber(item.printedNumber);
+          return (
+            <div className="line-item" key={item.instanceId}>
+              <div className="line-item-text">
+                <div className="line-item-name">
+                  {`#${item.sequenceNumber} ${item.productName} (${item.color})`}
+                </div>
+                <div className="line-item-meta">
+                  {`${item.collectionName} · ไซส์ ${item.size}`}
+                  {item.sizeSurchargeThb > 0
+                    ? ` (รวมค่าไซส์ +${formatThb(item.sizeSurchargeThb)})`
+                    : ""}
+                </div>
+                <div className="line-item-custom">
+                  <span className="line-item-chip">
+                    {`ชื่อ: ${nameCheck.ok ? nameCheck.value : item.printedName}`}
+                  </span>
+                  <span className="line-item-chip">
+                    {`เบอร์: ${numberCheck.ok ? numberCheck.value : item.printedNumber}`}
+                  </span>
+                </div>
+              </div>
+              <div className="line-item-total">
+                {formatThb(item.unitPriceThb)}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Panel 2: Customer & Delivery */}
+      <div className="panel">
+        <div className="panel-head">
+          <span className="panel-title">ข้อมูลผู้สั่งซื้อและวิธีรับสินค้า</span>
+          <Link href="/checkout/details" className="panel-edit-link">
+            แก้ไข
+          </Link>
+        </div>
+        <dl className="panel-body">
+          <div className="kv">
+            <dt>ชื่อ-นามสกุล</dt>
+            <dd>{details.fullName.trim()}</dd>
+          </div>
+          <div className="kv">
+            <dt>เบอร์โทรศัพท์</dt>
+            <dd>{details.phone.trim()}</dd>
+          </div>
+          {details.instagram.trim() ? (
+            <div className="kv">
+              <dt>Instagram</dt>
+              <dd>{details.instagram.trim()}</dd>
+            </div>
+          ) : null}
+          <div className="kv">
+            <dt>มหาวิทยาลัย</dt>
+            <dd>{`${cart.university.nameEn} (${cart.university.nameTh})`}</dd>
+          </div>
+          <div className="kv">
+            <dt>วิธีรับสินค้า</dt>
+            <dd>
+              {details.deliveryMethod === "pickup"
+                ? "รับสินค้าด้วยตนเอง (ฟรี)"
+                : "จัดส่งพัสดุ"}
+            </dd>
+          </div>
+          {details.deliveryMethod === "shipping" ? (
+            <div className="kv">
+              <dt>ที่อยู่จัดส่ง</dt>
+              <dd>{details.shippingAddress.trim()}</dd>
+            </div>
+          ) : selectedPickupPoint ? (
+            <>
+              <div className="kv">
+                <dt>จุดรับสินค้า</dt>
+                <dd>{selectedPickupPoint.label}</dd>
+              </div>
+              {selectedPickupPoint.locationInstructions ? (
+                <div className="kv">
+                  <dt>รายละเอียดสถานที่</dt>
+                  <dd>{selectedPickupPoint.locationInstructions}</dd>
+                </div>
+              ) : null}
+            </>
+          ) : null}
+        </dl>
+      </div>
+
+      {/* Panel 3: Payment evidence */}
+      <div className="panel">
+        <div className="panel-head">
+          <span className="panel-title">หลักฐานการชำระเงิน</span>
+          <Link href="/checkout/payment" className="panel-edit-link">
+            แก้ไข
+          </Link>
+        </div>
+        <div className="slip-proof">
+          {payment.slipPreviewUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={payment.slipPreviewUrl}
+              alt="สลิปการชำระเงินที่คุณอัปโหลด"
+            />
+          ) : null}
+          <span className="upload-meta">
+            <span className="upload-filename">
+              {payment.slipFile?.name ?? "สลิปการชำระเงิน"}
+            </span>
+            <span className="upload-sub">
+              {payment.slipFile ? formatBytes(payment.slipFile.size) : ""}
+              {parsedTransfer.ok
+                ? ` · โอนเมื่อ ${formatBangkokDateTime(parsedTransfer.iso)} (เวลาไทย)`
+                : ""}
+            </span>
+          </span>
+        </div>
+      </div>
+
+      {/* Panel 4: Complete Price Breakdown */}
+      <div className="panel">
+        <div className="panel-head">
+          <span className="panel-title">สรุปยอดชำระ</span>
+        </div>
+        <dl className="panel-body">
+          <div className="kv">
+            <dt>{`ยอดรวมสินค้า (${totalQuantity} ตัว)`}</dt>
+            <dd>{formatThb(displaySubtotalThb)}</dd>
+          </div>
+          {displayDiscountThb > 0 ? (
+            <div className="kv">
+              <dt>
+                {`ส่วนลดจำนวน (${rules.quantityDiscount.minQuantity}+ ตัว)`}
+              </dt>
+              <dd className="is-ok">{`-${formatThb(displayDiscountThb)}`}</dd>
+            </div>
+          ) : null}
+          <div className="kv">
+            <dt>
+              {details.deliveryMethod === "pickup"
+                ? "ค่าจัดส่ง (รับเอง)"
+                : "ค่าจัดส่งพัสดุ"}
+            </dt>
+            <dd>{formatThb(displayShippingThb)}</dd>
+          </div>
+          <div className="kv">
+            <dt>
+              <strong>ยอดที่ต้องชำระทั้งหมด</strong>
+            </dt>
+            <dd>
+              <strong>{formatThb(displayTotalThb)}</strong>
+            </dd>
+          </div>
+        </dl>
+      </div>
+
+      <p className="review-note">
+        เมื่อกดยืนยัน ระบบจะอัปโหลดสลิปและบันทึกคำสั่งซื้อของคุณ
+        ทีมงานจะตรวจสอบการโอนเงินด้วยตนเองและคุณสามารถตรวจสอบสถานะได้ที่หน้าติดตามคำสั่งซื้อ
+      </p>
+
+      {submissionError ? (
+        <div
+          className="form-alert"
+          role="alert"
+          style={{ marginTop: "var(--s-4)", flexDirection: "column" }}
+        >
+          <span>{submissionError}</span>
+          {submissionFieldErrors.length > 0 ? (
+            <ul style={{ margin: 0, paddingLeft: "18px" }}>
+              {submissionFieldErrors.map((msg) => (
+                <li key={msg}>{msg}</li>
+              ))}
+            </ul>
+          ) : null}
+        </div>
+      ) : null}
+
+      {submitStage !== "idle" ? (
+        <div className="submit-status" role="status" aria-live="polite">
+          <div className="submit-status-head">
+            <span className="submit-status-label">
+              {submitStage === "uploading"
+                ? "กำลังอัปโหลดสลิป…"
+                : "กำลังบันทึกคำสั่งซื้อ…"}
+            </span>
+            {submitStage === "uploading" ? (
+              <span className="submit-status-percent">{`${uploadPercent}%`}</span>
+            ) : null}
+          </div>
+          <div
+            className="submit-progress"
+            role="progressbar"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={submitStage === "uploading" ? uploadPercent : undefined}
+          >
+            <span
+              className={`submit-progress-fill${submitStage === "confirming" ? " is-indeterminate" : ""}`}
+              style={
+                submitStage === "uploading"
+                  ? { width: `${uploadPercent}%` }
+                  : undefined
+              }
+            />
+          </div>
+          <p className="submit-status-note">
+            กรุณาเปิดหน้านี้ค้างไว้ อย่าปิดหรือรีเฟรชหน้าจอ
+          </p>
+        </div>
+      ) : null}
+
+      <div className="action-bar">
+        <div className="action-bar-inner">
+          <dl className="action-bar-total">
+            <dt>ยอดรวมทั้งหมด</dt>
+            <dd>{formatThb(displayTotalThb)}</dd>
+          </dl>
+
+          <div className="action-bar-row">
+            <Link
+              href="/checkout/payment"
+              className="btn btn-secondary is-thai"
+              aria-disabled={isSubmitting ? "true" : undefined}
+            >
+              ย้อนกลับ
+            </Link>
+            <button
+              className="btn btn-primary is-thai"
+              type="button"
+              disabled={
+                isSubmitting ||
+                hasCatalogBlocker ||
+                !capCheck.ok ||
+                pickupMissingAfterSync
+              }
+              aria-busy={isSubmitting}
+              onClick={handleConfirmOrder}
+            >
+              {isSubmitting ? (
+                <>
+                  <span className="spinner" aria-hidden="true" />
+                  {submitStage === "confirming" ? "กำลังยืนยัน" : "กำลังส่ง"}
+                </>
+              ) : quoteChangeAlert ? (
+                "ยืนยันคำสั่งซื้อตามยอดล่าสุด"
+              ) : (
+                "ยืนยันคำสั่งซื้อ"
+              )}
+            </button>
+          </div>
+        </div>
+      </div>
+    </>
+  );
+}

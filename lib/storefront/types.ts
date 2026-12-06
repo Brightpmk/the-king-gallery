@@ -3,6 +3,8 @@ import type {
   ShippingRateConfig,
   SizeSurchargeMap
 } from "@/lib/domain/catalog";
+import type { FulfillmentStatus, PaymentStatus } from "@/lib/domain/orders";
+import type { DeliveryMethod } from "@/lib/domain/pricing";
 import type { JerseySize } from "@/lib/domain/sizes";
 
 /**
@@ -114,4 +116,66 @@ export type StoreCartValidationResponse = {
   ok: true;
   rules: StoreOrderRules;
   products: Record<string, StoreCartProductStatus>;
+};
+
+export type StorePaymentInfo = {
+  qrImageUrl: string | null;
+  payeeName: string | null;
+  accountLabel: string | null;
+  instructions: string | null;
+};
+
+export type StorePickupPoint = {
+  id: string;
+  label: string;
+  locationInstructions: string;
+};
+
+export type StoreCheckoutContextResponse = {
+  ok: true;
+  rules: StoreOrderRules;
+  payment: StorePaymentInfo;
+  pickupPoints: StorePickupPoint[];
+};
+
+export type StoreOrderQuoteBreakdown = {
+  itemCount: number;
+  merchandiseSubtotalThb: number;
+  discountThb: number;
+  netMerchandiseThb: number;
+  shippingFeeThb: number;
+  totalThb: number;
+};
+
+export type StoreConfirmedOrderItem = {
+  itemId: string;
+  sequenceNumber: number;
+  collectionName: string;
+  productId: string;
+  productName: string;
+  color: string;
+  size: JerseySize;
+  printedName: string;
+  printedNumber: string;
+  unitPriceThb: number;
+  sizeSurchargeThb: number;
+};
+
+export type StoreConfirmedOrder = {
+  outcome: "created" | "replayed";
+  orderId: string;
+  createdAt: string;
+  universityNameEn: string;
+  universityNameTh: string;
+  deliveryMethod: DeliveryMethod;
+  pickupPointLabel: string | null;
+  itemCount: number;
+  merchandiseSubtotalThb: number;
+  discountThb: number;
+  netMerchandiseThb: number;
+  shippingFeeThb: number;
+  totalThb: number;
+  paymentStatus: PaymentStatus;
+  fulfillmentStatus: FulfillmentStatus;
+  items: StoreConfirmedOrderItem[];
 };

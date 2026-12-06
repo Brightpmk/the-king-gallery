@@ -25,6 +25,7 @@ import {
   getUniversityById,
   getUniversityBySlug,
   listCollectionsByUniversity,
+  listPickupPointsByUniversity,
   listProductsByCollection,
   listUniversities
 } from "@/lib/server/supabase/catalog-repository";
@@ -35,6 +36,8 @@ import type {
   StoreCollectionView,
   StoreHomeView,
   StoreOrderRules,
+  StorePaymentInfo,
+  StorePickupPoint,
   StoreProductSummary,
   StoreProductView,
   StoreUniversity,
@@ -303,6 +306,51 @@ const loadStoreOrderRules = unstable_cache(
 );
 
 export const getStoreOrderRules = cache(() => loadStoreOrderRules());
+
+/**
+ * Uncached live checkout context (rules, merchant payment QR/payee, and active
+ * university-scoped pickup points) used during checkout so customers always see
+ * authoritative settings before transfer and review.
+ */
+export async function getLiveStoreCheckoutContext(
+  universitySlug?: string | null
+): Promise<{
+  rules: StoreOrderRules;
+  payment: StorePaymentInfo;
+  pickupPoints: StorePickupPoint[];
+}> {
+  const settings = await getStoreSettings();
+  const rules: StoreOrderRules = {
+    maxOrderQuantity: settings.maxOrderQuantity,
+    serverMaxJerseys: SERVER_MAX_JERSEYS_PER_ORDER_CEILING,
+    shippingRates: settings.shippingRates,
+    quantityDiscount: settings.quantityDiscount
+  };
+  const payment: StorePaymentInfo = {
+    qrImageUrl: settings.paymentQrImageUrl,
+    payeeName: settings.paymentPayeeName,
+    accountLabel: settings.paymentAccountLabel,
+    instructions: settings.paymentInstructions
+  };
+
+  let pickupPoints: StorePickupPoint[] = [];
+  const trimmedSlug = universitySlug?.trim() ?? "";
+  if (trimmedSlug && isValidSlug(trimmedSlug)) {
+    const university = await getUniversityBySlug(trimmedSlug);
+    if (university && university.active) {
+      const rows = await listPickupPointsByUniversity(university.id, {
+        activeOnly: true
+      });
+      pickupPoints = rows.map((point) => ({
+        id: point.id,
+        label: point.label,
+        locationInstructions: point.locationInstructions
+      }));
+    }
+  }
+
+  return { rules, payment, pickupPoints };
+}
 
 // ── Stale cart reconciliation (uncached, authoritative live reads) ──────────
 

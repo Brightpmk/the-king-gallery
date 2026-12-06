@@ -15,6 +15,7 @@ import { isJerseySize } from "@/lib/domain/sizes";
 import {
   ConflictError,
   DatabaseError,
+  QuoteChangedError,
   ValidationError,
   extractSafeDatabaseDiagnostics
 } from "@/lib/server/errors";
@@ -220,7 +221,7 @@ export async function createOrderWithItemsAtomic(
     }
 
     if (error.message?.includes("stale_catalog_quote")) {
-      throw new ConflictError(
+      throw new QuoteChangedError(
         "ราคา สินค้า หรือเงื่อนไขการจัดส่งมีการเปลี่ยนแปลง กรุณาตรวจสอบยอดชำระล่าสุดอีกครั้งก่อนยืนยัน"
       );
     }

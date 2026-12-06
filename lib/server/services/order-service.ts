@@ -23,6 +23,7 @@ import {
 } from "@/lib/domain/pricing";
 import {
   ConflictError,
+  QuoteChangedError,
   ValidationError
 } from "@/lib/server/errors";
 import {
@@ -304,8 +305,16 @@ export async function prepareAuthoritativeOrderSnapshot(
     draft.reviewedTotalThb !== undefined &&
     draft.reviewedTotalThb !== pricing.totalThb
   ) {
-    throw new ConflictError(
-      "ราคาหรือเงื่อนไขการจัดส่งมีการเปลี่ยนแปลง กรุณาตรวจสอบยอดชำระล่าสุดก่อนยืนยันคำสั่งซื้อ"
+    throw new QuoteChangedError(
+      "ราคาหรือเงื่อนไขการจัดส่งมีการเปลี่ยนแปลง กรุณาตรวจสอบยอดชำระล่าสุดก่อนยืนยันคำสั่งซื้อ",
+      {
+        itemCount: pricing.itemCount,
+        merchandiseSubtotalThb: pricing.merchandiseSubtotalThb,
+        discountThb: pricing.discountThb,
+        netMerchandiseThb: pricing.netMerchandiseThb,
+        shippingFeeThb: pricing.shippingFeeThb,
+        totalThb: pricing.totalThb
+      }
     );
   }
 

@@ -1,8 +1,10 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useCart } from "@/components/CartProvider";
+import { useCheckout } from "@/components/checkout/CheckoutProvider";
 import {
   checkOrderQuantityBounds,
   expandCartToJerseyInstances,
@@ -31,6 +33,8 @@ type FieldTouchState = Record<string, { name?: boolean; number?: boolean }>;
 export function JerseyCustomizationView({
   initialRules
 }: JerseyCustomizationViewProps) {
+  const router = useRouter();
+  const { rotateSubmissionKey } = useCheckout();
   const {
     hydrated,
     cart,
@@ -48,7 +52,6 @@ export function JerseyCustomizationView({
   const [validationError, setValidationError] = useState("");
   const [touched, setTouched] = useState<FieldTouchState>({});
   const [submittedAttempt, setSubmittedAttempt] = useState(false);
-  const [verifiedReady, setVerifiedReady] = useState(false);
 
   const inputRefs = useRef<Record<string, HTMLInputElement | null>>({});
 
@@ -184,7 +187,6 @@ export function JerseyCustomizationView({
     setSubmittedAttempt(true);
 
     if (hasCatalogBlocker || !capCheck.ok || Boolean(activeValidationError)) {
-      setVerifiedReady(false);
       return;
     }
 
@@ -192,18 +194,16 @@ export function JerseyCustomizationView({
       const check = validations.get(item.instanceId);
       if (!check) continue;
       if (!check.name.ok) {
-        setVerifiedReady(false);
         inputRefs.current[`${item.instanceId}:name`]?.focus();
         return;
       }
       if (!check.number.ok) {
-        setVerifiedReady(false);
         inputRefs.current[`${item.instanceId}:number`]?.focus();
         return;
       }
     }
 
-    setVerifiedReady(true);
+    router.push("/checkout/details");
   }
 
   if (!hydrated) {
@@ -360,7 +360,7 @@ export function JerseyCustomizationView({
                       }
                       value={item.printedName}
                       onChange={(event) => {
-                        setVerifiedReady(false);
+                        rotateSubmissionKey();
                         updateDraft(item.instanceId, {
                           printedName: event.target.value
                         });
@@ -411,7 +411,7 @@ export function JerseyCustomizationView({
                       }
                       value={item.printedNumber}
                       onChange={(event) => {
-                        setVerifiedReady(false);
+                        rotateSubmissionKey();
                         updateDraft(item.instanceId, {
                           printedNumber: event.target.value
                         });
@@ -437,43 +437,6 @@ export function JerseyCustomizationView({
               </section>
             );
           })}
-
-          {verifiedReady && allDraftsValid && !hasCatalogBlocker && capCheck.ok ? (
-            <section
-              className="form-notice is-ok"
-              role="status"
-              aria-label="สรุปข้อมูลสกรีนที่พร้อมดำเนินการต่อ"
-            >
-              <div style={{ display: "grid", gap: "10px", flex: 1 }}>
-                <p className="th-label flush-bottom">
-                  บันทึกข้อมูลสกรีนครบทั้ง {instances.length} ตัวเรียบร้อยแล้ว
-                </p>
-                <p className="th-helper flush-bottom">
-                  ขั้นตอนข้อมูลลูกค้า การจัดส่ง และชำระเงินจะเปิดใช้งานใน Phase 5
-                  โดยรายการตะกร้าและข้อความสกรีนทั้งหมดจะถูกบันทึกไว้บนอุปกรณ์นี้
-                </p>
-
-                <dl className="summary-list">
-                  {instances.map((item) => {
-                    const nameRes = validatePrintedName(item.printedName);
-                    const numRes = validatePrintedNumber(item.printedNumber);
-                    return (
-                      <div key={`rev-${item.instanceId}`} className="summary-row">
-                        <dt>
-                          #{item.sequenceNumber} {item.collectionName} ·{" "}
-                          {item.productName} ({item.color}) · {item.size}
-                        </dt>
-                        <dd>
-                          {nameRes.ok ? nameRes.value : item.printedName} /{" "}
-                          {numRes.ok ? numRes.value : item.printedNumber}
-                        </dd>
-                      </div>
-                    );
-                  })}
-                </dl>
-              </div>
-            </section>
-          ) : null}
         </div>
 
         <aside className="checkout-aside" aria-label="Order summary">
@@ -531,8 +494,8 @@ export function JerseyCustomizationView({
               }
             >
               {allDraftsValid
-                ? "ยืนยันข้อมูลสกรีน"
-                : `ตรวจสอบข้อมูล (${completedCount}/${instances.length})`}
+                ? "ถัดไป: ข้อมูลผู้สั่งซื้อ"
+                : `กรอกข้อมูลให้ครบ (${completedCount}/${instances.length})`}
             </button>
           </div>
         </div>

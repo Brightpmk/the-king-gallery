@@ -1,0 +1,483 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useCart } from "@/components/CartProvider";
+import { useCheckout } from "@/components/checkout/CheckoutProvider";
+import { expandCartToJerseyInstances } from "@/lib/domain/cart";
+import {
+  validatePrintedName,
+  validatePrintedNumber
+} from "@/lib/domain/customization";
+import { parseBangkokTransferDateTime } from "@/lib/domain/orders";
+import {
+  calculateQuantityDiscountThb,
+  calculateShippingFeeThb
+} from "@/lib/domain/pricing";
+import { formatThb } from "@/lib/format";
+import {
+  ACCEPTED_IMAGE_MIME_TYPES,
+  validatePaymentSlipClientFile
+} from "@/lib/media/limits";
+import type {
+  StoreCheckoutContextResponse,
+  StoreOrderRules,
+  StorePaymentInfo
+} from "@/lib/storefront/types";
+
+type CheckoutPaymentViewProps = {
+  initialRules: StoreOrderRules;
+  initialPayment: StorePaymentInfo;
+};
+
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+export function CheckoutPaymentView({
+  initialRules,
+  initialPayment
+}: CheckoutPaymentViewProps) {
+  const router = useRouter();
+  const { hydrated, cart, totalQuantity, merchandiseSubtotalThb } = useCart();
+  const { details, payment, updateTransferDateTime, setSlipFile } =
+    useCheckout();
+
+  const [rules, setRules] = useState<StoreOrderRules>(initialRules);
+  const [merchantPayment, setMerchantPayment] =
+    useState<StorePaymentInfo>(initialPayment);
+  const [slipError, setSlipError] = useState("");
+  const [transferError, setTransferError] = useState("");
+
+  const dateRef = useRef<HTMLInputElement | null>(null);
+  const timeRef = useRef<HTMLInputElement | null>(null);
+
+  const universitySlug = cart.university?.slug ?? "";
+  const instances = useMemo(() => expandCartToJerseyInstances(cart), [cart]);
+
+  const allCustomized = useMemo(() => {
+    if (instances.length === 0) return false;
+    return instances.every(
+      (item) =>
+        validatePrintedName(item.printedName).ok &&
+        validatePrintedNumber(item.printedNumber).ok
+    );
+  }, [instances]);
+
+  const detailsComplete = useMemo(() => {
+    const hasContact =
+      details.fullName.trim().length > 0 &&
+      details.phone.replace(/[^0-9]+/g, "").length >= 9;
+    if (!hasContact) return false;
+    if (details.deliveryMethod === "shipping") {
+      return details.shippingAddress.trim().length > 0;
+    }
+    return details.pickupPointId.trim().length > 0;
+  }, [details]);
+
+  useEffect(() => {
+    if (!hydrated || !universitySlug) return;
+    let cancelled = false;
+
+    async function refreshContext() {
+      try {
+        const res = await fetch(
+          `/api/checkout/context?university=${encodeURIComponent(universitySlug)}`,
+          { cache: "no-store" }
+        );
+        const payload = (await res.json().catch(() => ({}))) as Partial<
+          StoreCheckoutContextResponse
+        >;
+        if (cancelled || !res.ok || !payload.ok) return;
+        if (payload.rules) setRules(payload.rules);
+        if (payload.payment) setMerchantPayment(payload.payment);
+      } catch {
+        // Keep initial server-rendered rules/payment if refresh fails transiently.
+      }
+    }
+
+    void refreshContext();
+    return () => {
+      cancelled = true;
+    };
+  }, [hydrated, universitySlug]);
+
+  const discountThb = calculateQuantityDiscountThb(
+    totalQuantity,
+    merchandiseSubtotalThb,
+    rules.quantityDiscount
+  );
+  const netMerchandiseThb = merchandiseSubtotalThb - discountThb;
+  const shippingFeeThb = calculateShippingFeeThb(
+    totalQuantity,
+    details.deliveryMethod,
+    rules.shippingRates
+  );
+  const payableTotalThb = netMerchandiseThb + shippingFeeThb;
+
+  function handleSelectSlip(file: File | null) {
+    if (!file) {
+      setSlipFile(null);
+      setSlipError("");
+      return;
+    }
+
+    const check = validatePaymentSlipClientFile(file);
+    if (!check.ok) {
+      setSlipError(check.message);
+      return;
+    }
+
+    setSlipError("");
+    setSlipFile(file);
+  }
+
+  function handleContinue(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    const parsedTransfer = parseBangkokTransferDateTime(
+      payment.transferDate,
+      payment.transferTime
+    );
+    let hasError = false;
+
+    if (!parsedTransfer.ok) {
+      setTransferError(parsedTransfer.message);
+      hasError = true;
+      if (!payment.transferDate.trim()) {
+        dateRef.current?.focus();
+      } else {
+        timeRef.current?.focus();
+      }
+    } else {
+      setTransferError("");
+    }
+
+    if (!payment.slipFile) {
+      setSlipError("กรุณาอัปโหลดสลิปการชำระเงิน");
+      hasError = true;
+    } else {
+      const slipCheck = validatePaymentSlipClientFile(payment.slipFile);
+      if (!slipCheck.ok) {
+        setSlipError(slipCheck.message);
+        hasError = true;
+      } else {
+        setSlipError("");
+      }
+    }
+
+    if (hasError) return;
+    router.push("/checkout/review");
+  }
+
+  if (!hydrated) {
+    return (
+      <div className="checkout-main" aria-busy="true">
+        <div
+          className="skeleton-block"
+          style={{ height: "260px", width: "100%" }}
+        />
+      </div>
+    );
+  }
+
+  if (cart.lines.length === 0 || !cart.university) {
+    return (
+      <div className="state">
+        <span className="state-mark" aria-hidden="true">
+          ◇
+        </span>
+        <h2>ตะกร้าสินค้ายังว่างอยู่</h2>
+        <p>กรุณาเลือกสินค้าและไซส์ลงในตะกร้าก่อนชำระเงิน</p>
+        <Link href="/" className="btn btn-primary btn-sm is-thai">
+          เลือกมหาวิทยาลัย
+        </Link>
+      </div>
+    );
+  }
+
+  if (!allCustomized) {
+    return (
+      <div className="state">
+        <span className="state-mark" aria-hidden="true">
+          ◇
+        </span>
+        <h2>กรุณากรอกข้อมูลสกรีนให้ครบก่อน</h2>
+        <p>กรุณาระบุชื่อและหมายเลขสกรีนสำหรับเสื้อทุกตัวก่อนชำระเงิน</p>
+        <Link
+          href="/checkout/customize"
+          className="btn btn-primary btn-sm is-thai"
+        >
+          กลับไปกรอกข้อมูลสกรีน
+        </Link>
+      </div>
+    );
+  }
+
+  if (!detailsComplete) {
+    return (
+      <div className="state">
+        <span className="state-mark" aria-hidden="true">
+          ◇
+        </span>
+        <h2>กรุณากรอกข้อมูลผู้สั่งซื้อและจัดส่งก่อน</h2>
+        <p>กรุณากรอกชื่อ เบอร์โทรศัพท์ และวิธีรับสินค้าให้ครบถ้วนก่อนชำระเงิน</p>
+        <Link
+          href="/checkout/details"
+          className="btn btn-primary btn-sm is-thai"
+        >
+          กลับไปกรอกข้อมูลผู้สั่งซื้อ
+        </Link>
+      </div>
+    );
+  }
+
+  const payeeSummary = [
+    merchantPayment.payeeName,
+    merchantPayment.accountLabel
+  ]
+    .filter((part): part is string => Boolean(part && part.trim()))
+    .join(" · ");
+
+  return (
+    <form onSubmit={handleContinue} noValidate>
+      <div className="section-head">
+        <div className="section-head-text">
+          <p className="eyebrow">Payment</p>
+          <h1 className="display-lg">
+            Transfer &amp; <span className="serif-accent">upload</span>
+          </h1>
+          <p className="body-sm flush-bottom">
+            โอนเงินตามยอดด้านล่าง กรอกวันเวลาโอน และอัปโหลดสลิปเพื่อยืนยัน
+          </p>
+        </div>
+      </div>
+
+      <dl className="pay-amount">
+        <dt>ยอดที่ต้องชำระ</dt>
+        <dd>{formatThb(payableTotalThb)}</dd>
+      </dl>
+
+      <div className="pay-grid">
+        <div className="qr-block">
+          {merchantPayment.qrImageUrl ? (
+            <>
+              <div className="qr-card">
+                {/* Served unoptimized on neutral light frame to preserve QR scannability */}
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={merchantPayment.qrImageUrl}
+                  alt="QR Code สำหรับชำระเงิน The King-Gallery"
+                />
+              </div>
+
+              {payeeSummary ? (
+                <p className="qr-payee">
+                  <span className="sr-only">บัญชีรับชำระเงิน: </span>
+                  {payeeSummary}
+                </p>
+              ) : null}
+
+              <a
+                className="qr-save"
+                href={merchantPayment.qrImageUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                เปิดรูปขนาดเต็มเพื่อบันทึก
+              </a>
+
+              <p className="qr-note">
+                สแกน QR Code ด้วยแอปธนาคารใดก็ได้ หรือบันทึกรูปไว้เพื่อสแกนจากคลังภาพ
+              </p>
+            </>
+          ) : (
+            <div className="qr-empty" role="status">
+              <p className="th-label flush-bottom">
+                ยังไม่มีรูป QR ชำระเงินในระบบ
+              </p>
+              {payeeSummary ? (
+                <p className="qr-payee" style={{ marginTop: "8px" }}>
+                  {payeeSummary}
+                </p>
+              ) : (
+                <p className="body-sm flush-bottom" style={{ marginTop: "6px" }}>
+                  กรุณาติดต่อร้านค้าเพื่อรับข้อมูลบัญชีสำหรับการโอนเงิน
+                </p>
+              )}
+            </div>
+          )}
+        </div>
+
+        <div>
+          <h2 className="pay-steps-title">วิธีชำระเงิน</h2>
+          <ol className="pay-steps">
+            <li>{`สแกน QR Code แล้วโอนเงินยอด ${formatThb(payableTotalThb)}`}</li>
+            <li>บันทึกภาพสลิปยืนยันการโอนเงิน</li>
+            <li>กรอกวันที่และเวลาโอนเงิน พร้อมอัปโหลดสลิปด้านล่าง</li>
+            <li>ตรวจสอบรายละเอียดทั้งหมดและกดยืนยันคำสั่งซื้อ</li>
+          </ol>
+
+          {merchantPayment.instructions ? (
+            <p className="form-notice" style={{ marginTop: "16px" }}>
+              {merchantPayment.instructions}
+            </p>
+          ) : null}
+
+          <p className="pay-disclaimer">
+            การอัปโหลดสลิปยังไม่ถือว่าชำระเงินสำเร็จ
+            ทีมงานจะตรวจสอบสลิปทุกใบด้วยตนเองก่อนเริ่มผลิต
+            กรุณาเก็บภาพสลิปต้นฉบับไว้จนกว่าคำสั่งซื้อจะได้รับการยืนยัน
+          </p>
+        </div>
+      </div>
+
+      <div style={{ display: "grid", gap: "var(--s-5)" }}>
+        <section className="form-block" aria-label="วันและเวลาที่โอนเงิน">
+          <h2 className="form-block-title">วันและเวลาที่โอนเงิน (Asia/Bangkok)</h2>
+
+          <div className="field-grid">
+            <div className="field">
+              <label className="field-label" htmlFor="transfer-date">
+                วันที่โอนเงิน (บังคับ)
+              </label>
+              <input
+                ref={dateRef}
+                id="transfer-date"
+                type="date"
+                required
+                className="field-input"
+                value={payment.transferDate}
+                onChange={(event) => {
+                  updateTransferDateTime({ transferDate: event.target.value });
+                  setTransferError("");
+                }}
+                aria-invalid={Boolean(transferError)}
+              />
+            </div>
+
+            <div className="field">
+              <label className="field-label" htmlFor="transfer-time">
+                เวลาที่โอนเงิน (บังคับ)
+              </label>
+              <input
+                ref={timeRef}
+                id="transfer-time"
+                type="time"
+                required
+                className="field-input"
+                value={payment.transferTime}
+                onChange={(event) => {
+                  updateTransferDateTime({ transferTime: event.target.value });
+                  setTransferError("");
+                }}
+                aria-invalid={Boolean(transferError)}
+              />
+              <span className="field-hint">
+                อ้างอิงตามเวลาบนสลิป (เวลาประเทศไทย GMT+7)
+              </span>
+            </div>
+          </div>
+
+          {transferError ? (
+            <p className="field-error" role="alert">
+              {transferError}
+            </p>
+          ) : null}
+        </section>
+
+        <section className="upload-block" aria-label="อัปโหลดสลิปการชำระเงิน">
+          <h2 className="pay-steps-title">สลิปการชำระเงิน (บังคับ)</h2>
+
+          <label className={`upload${payment.slipFile ? " has-file" : ""}`}>
+            {payment.slipFile ? (
+              <>
+                <span className="upload-thumb">
+                  {payment.slipPreviewUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={payment.slipPreviewUrl}
+                      alt="ตัวอย่างสลิปการชำระเงิน"
+                    />
+                  ) : null}
+                </span>
+                <span className="upload-meta">
+                  <span className="upload-filename">
+                    {`เลือกสลิปเรียบร้อยแล้ว · ${payment.slipFile.name}`}
+                  </span>
+                  <span className="upload-sub">
+                    {`${formatBytes(payment.slipFile.size)} · แตะเพื่อเปลี่ยนสลิป`}
+                  </span>
+                </span>
+              </>
+            ) : (
+              <>
+                <span className="upload-mark" aria-hidden="true">
+                  ↑
+                </span>
+                <span className="upload-title">อัปโหลดสลิปการชำระเงิน</span>
+                <span className="upload-hint">
+                  แตะเพื่อเลือกรูปสลิป · JPG, PNG หรือ WEBP · ไม่เกิน 4 MB
+                </span>
+              </>
+            )}
+
+            <input
+              type="file"
+              accept={ACCEPTED_IMAGE_MIME_TYPES.join(",")}
+              onChange={(event) => {
+                handleSelectSlip(event.target.files?.item(0) ?? null);
+                event.target.value = "";
+              }}
+            />
+          </label>
+
+          {payment.slipFile ? (
+            <div className="upload-actions">
+              <button
+                className="btn btn-quiet is-thai"
+                type="button"
+                onClick={() => handleSelectSlip(null)}
+              >
+                ลบสลิป
+              </button>
+            </div>
+          ) : null}
+
+          {slipError ? (
+            <p className="form-alert" role="alert">
+              {slipError}
+            </p>
+          ) : null}
+        </section>
+      </div>
+
+      <div className="action-bar">
+        <div className="action-bar-inner">
+          <dl className="action-bar-total">
+            <dt>ยอดที่ต้องชำระ</dt>
+            <dd>{formatThb(payableTotalThb)}</dd>
+          </dl>
+
+          <div className="action-bar-row">
+            <Link
+              href="/checkout/details"
+              className="btn btn-secondary is-thai"
+            >
+              ย้อนกลับ
+            </Link>
+            <button
+              className="btn btn-primary is-thai"
+              type="submit"
+            >
+              ตรวจสอบคำสั่งซื้อ
+            </button>
+          </div>
+        </div>
+      </div>
+    </form>
+  );
+}

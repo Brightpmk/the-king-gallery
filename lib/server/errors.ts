@@ -6,6 +6,7 @@ export type AppErrorCode =
   | "FORBIDDEN"
   | "NOT_FOUND"
   | "CONFLICT"
+  | "QUOTE_CHANGED"
   | "PAYLOAD_TOO_LARGE"
   | "RATE_LIMITED"
   | "STORAGE_ERROR"
@@ -13,10 +14,20 @@ export type AppErrorCode =
   | "CONFIGURATION_ERROR"
   | "INTERNAL_ERROR";
 
+export type LatestQuoteSnapshot = {
+  itemCount: number;
+  merchandiseSubtotalThb: number;
+  discountThb: number;
+  netMerchandiseThb: number;
+  shippingFeeThb: number;
+  totalThb: number;
+};
+
 export type AppErrorOptions = {
   code?: AppErrorCode;
   status?: number;
   fieldErrors?: Record<string, string>;
+  latestQuote?: LatestQuoteSnapshot;
   expose?: boolean;
   cause?: unknown;
 };
@@ -29,6 +40,7 @@ export class AppError extends Error {
   readonly code: AppErrorCode;
   readonly status: number;
   readonly fieldErrors: Record<string, string>;
+  readonly latestQuote?: LatestQuoteSnapshot;
   readonly expose: boolean;
 
   constructor(message: string, options: AppErrorOptions = {}) {
@@ -37,6 +49,7 @@ export class AppError extends Error {
     this.code = options.code ?? "INTERNAL_ERROR";
     this.status = options.status ?? 500;
     this.fieldErrors = options.fieldErrors ?? {};
+    this.latestQuote = options.latestQuote;
     this.expose = options.expose ?? this.status < 500;
   }
 }
@@ -98,6 +111,21 @@ export class ConflictError extends AppError {
       expose: true
     });
     this.name = "ConflictError";
+  }
+}
+
+export class QuoteChangedError extends AppError {
+  constructor(
+    message = "ราคาหรือเงื่อนไขการจัดส่งมีการเปลี่ยนแปลง กรุณาตรวจสอบยอดชำระล่าสุดก่อนยืนยันคำสั่งซื้อ",
+    latestQuote?: LatestQuoteSnapshot
+  ) {
+    super(message, {
+      code: "QUOTE_CHANGED",
+      status: 409,
+      latestQuote,
+      expose: true
+    });
+    this.name = "QuoteChangedError";
   }
 }
 
@@ -200,6 +228,7 @@ export function toSafeErrorResponse(
       code: AppErrorCode;
       message: string;
       fieldErrors?: Record<string, string>;
+      latestQuote?: LatestQuoteSnapshot;
     } = {
       ok: false,
       code: error.code,
@@ -208,6 +237,10 @@ export function toSafeErrorResponse(
 
     if (Object.keys(error.fieldErrors).length > 0) {
       body.fieldErrors = error.fieldErrors;
+    }
+
+    if (error.latestQuote) {
+      body.latestQuote = error.latestQuote;
     }
 
     return Response.json(body, {

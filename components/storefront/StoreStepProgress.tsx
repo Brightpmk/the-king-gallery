@@ -4,7 +4,14 @@ import Link from "next/link";
 import { useEffect, useRef } from "react";
 import { useCart } from "@/components/CartProvider";
 
-export type StoreFlowStep = "collection" | "shop" | "cart" | "customize";
+export type StoreFlowStep =
+  | "collection"
+  | "shop"
+  | "cart"
+  | "customize"
+  | "details"
+  | "payment"
+  | "review";
 
 type RailStepId =
   | "university"
@@ -60,7 +67,7 @@ export function StoreStepProgress({
     active?.scrollIntoView({ block: "nearest", inline: "center" });
   }, [current]);
 
-  function resolveHref(id: RailStepId): string | null {
+  function resolveHref(id: RailStepId, index: number): string | null {
     if (id === current) return null;
     if (id === "university") return "/";
     if (id === "collection") {
@@ -73,10 +80,18 @@ export function StoreStepProgress({
       return effectiveUniSlug ? `/shop/${effectiveUniSlug}` : null;
     }
     if (id === "cart") {
-      return hasCartItems || current === "customize" ? "/cart" : null;
+      return hasCartItems || index < currentIndex ? "/cart" : null;
     }
     if (id === "customize") {
-      return hasCartItems ? "/checkout/customize" : null;
+      return hasCartItems || index < currentIndex
+        ? "/checkout/customize"
+        : null;
+    }
+    if (id === "details") {
+      return index < currentIndex ? "/checkout/details" : null;
+    }
+    if (id === "payment") {
+      return index < currentIndex ? "/checkout/payment" : null;
     }
     return null;
   }
@@ -84,9 +99,9 @@ export function StoreStepProgress({
   return (
     <nav className="progress" aria-label="Checkout progress">
       <div className="progress-rail" ref={railRef}>
-        {RAIL_STEPS.map((step) => {
+        {RAIL_STEPS.map((step, index) => {
           const isCurrent = step.id === current;
-          const href = resolveHref(step.id);
+          const href = resolveHref(step.id, index);
 
           if (href) {
             return (
