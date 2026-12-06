@@ -480,6 +480,8 @@
 }
 
 .admin-page-head-copy {
+  flex: 1 1 320px;
+  min-width: 0;
   display: grid;
   gap: var(--s-2);
 }
@@ -540,11 +542,10 @@
 }
 
 .uni-item-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--s-3);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: var(--s-4);
 }
 
 .uni-item-identity {
@@ -571,9 +572,14 @@
 }
 
 .uni-title-group {
+  flex: 1 1 auto;
   display: grid;
   gap: 4px;
   min-width: 0;
+}
+
+.uni-title-group > p {
+  overflow-wrap: anywhere;
 }
 
 .uni-title-row {
@@ -581,6 +587,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--s-2);
+  min-width: 0;
 }
 
 .uni-title-en {
@@ -589,6 +596,7 @@
   font-size: 1.375rem;
   font-weight: 600;
   line-height: 1.2;
+  overflow-wrap: anywhere;
 }
 
 .uni-title-th {
@@ -603,12 +611,14 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--s-2) var(--s-4);
+  gap: 6px var(--s-3);
+  min-width: 0;
   font-size: 0.8125rem;
   color: var(--ink-3);
 }
 
 .uni-slug-chip {
+  max-width: 100%;
   font-family: var(--font-mono);
   font-size: 0.75rem;
   padding: 2px 7px;
@@ -616,6 +626,7 @@
   border: 1px solid var(--line);
   background: var(--surface-2);
   color: var(--ink-2);
+  overflow-wrap: anywhere;
 }
 
 .uni-actions-row {
@@ -623,6 +634,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--s-2);
+  min-width: 0;
 }
 
 .uni-artwork-grid {
@@ -926,6 +938,15 @@
   background: var(--surface-3);
 }
 
+.product-jump-card > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.product-jump-card > .admin-nav-item-main {
+  flex-shrink: 0;
+}
+
 .gallery-section {
   padding-top: var(--s-4);
   border-top: 1px solid var(--line);
@@ -1142,6 +1163,11 @@
   font-size: 1rem;
   font-weight: 600;
   color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.pickup-item .uni-drag-handle {
+  height: 26px;
 }
 
 .bulk-toolbar {
@@ -1165,8 +1191,9 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
   min-width: 28px;
-  min-height: 28px;
+  height: 36px;
   cursor: pointer;
 }
 
@@ -1257,6 +1284,17 @@
 }
 
 @media (min-width: 900px) {
+  .uni-item-head {
+    grid-template-columns: minmax(240px, 1fr) auto;
+    gap: var(--s-4) var(--s-5);
+  }
+
+  .uni-item-head > .uni-actions-row {
+    justify-content: flex-end;
+    justify-self: end;
+    align-content: flex-start;
+  }
+
   .settings-payment-grid {
     grid-template-columns: minmax(0, 1fr) 300px;
   }
