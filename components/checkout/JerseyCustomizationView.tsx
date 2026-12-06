@@ -87,7 +87,7 @@ export function JerseyCustomizationView({
         if (!response.ok || !payload.ok || !payload.products || !payload.rules) {
           setValidationError(
             payload.message ||
-              "ไม่สามารถตรวจสอบความพร้อมของสินค้าล่าสุดได้ กรุณากลับไปตรวจสอบที่หน้าตะกร้า"
+            "ไม่สามารถตรวจสอบความพร้อมของสินค้าล่าสุดได้ กรุณากลับไปตรวจสอบที่หน้าตะกร้า"
           );
           return;
         }
@@ -260,9 +260,6 @@ export function JerseyCustomizationView({
         <div className="checkout-main">
           <p className="form-notice" role="note">
             ชื่อสกรีนใช้ตัวอักษรภาษาอังกฤษ (A–Z) และตัวเลข (0–9) เท่านั้น
-            เว้นวรรคระหว่างคำได้ สูงสุด {MAX_PRINTED_NAME_LENGTH} ตัวอักษร ·
-            หมายเลขสกรีนเก็บเป็นข้อความตรงตามที่พิมพ์ (คงเลข 0 ด้านหน้าได้ เช่น{" "}
-            00, 07, 99+)
           </p>
 
           {hasCatalogBlocker || !capCheck.ok || activeValidationError ? (
@@ -378,8 +375,7 @@ export function JerseyCustomizationView({
                       </p>
                     ) : (
                       <span className="field-hint">
-                        A–Z, 0–9 และเว้นวรรค สูงสุด {MAX_PRINTED_NAME_LENGTH}{" "}
-                        ตัวอักษร
+                        ตัวอักษรภาษาอังกฤษ (A–Z)
                       </span>
                     )}
                   </div>
@@ -389,7 +385,6 @@ export function JerseyCustomizationView({
                       <label htmlFor={numberInputId} className="field-label">
                         หมายเลขสกรีน (บังคับ)
                       </label>
-                      <span className="field-hint">คงเลข 0 ด้านหน้าได้</span>
                     </div>
 
                     <input
