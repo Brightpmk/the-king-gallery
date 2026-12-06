@@ -42,15 +42,13 @@ const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
     href: "/admin/collections",
     label: "Collections",
     Icon: FolderKanban,
-    enabled: false,
-    phaseLabel: "3B"
+    enabled: true
   },
   {
     href: "/admin/products",
     label: "Products",
     Icon: Shirt,
-    enabled: false,
-    phaseLabel: "3C"
+    enabled: true
   },
   {
     href: "/admin/orders",
@@ -85,7 +83,7 @@ const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
     label: "Settings",
     Icon: Settings,
     enabled: false,
-    phaseLabel: "3D"
+    phaseLabel: "3C"
   }
 ];
 
@@ -220,11 +218,31 @@ export function AdminShell({
                 );
               }
 
+              const isUniversityCollectionsRoute =
+                /^\/admin\/universities\/[^/]+\/collections(?:\/|$)/.test(
+                  pathname
+                );
+              const isCollectionProductsRoute =
+                /^\/admin\/collections\/[^/]+\/products(?:\/|$)/.test(pathname);
+
               const active =
                 item.href === "/admin"
                   ? pathname === "/admin"
-                  : pathname === item.href ||
-                    pathname.startsWith(`${item.href}/`);
+                  : item.href === "/admin/universities"
+                    ? (pathname === "/admin/universities" ||
+                        pathname.startsWith("/admin/universities/")) &&
+                      !isUniversityCollectionsRoute
+                    : item.href === "/admin/collections"
+                      ? pathname === "/admin/collections" ||
+                        isUniversityCollectionsRoute ||
+                        (pathname.startsWith("/admin/collections/") &&
+                          !isCollectionProductsRoute)
+                      : item.href === "/admin/products"
+                        ? pathname === "/admin/products" ||
+                          pathname.startsWith("/admin/products/") ||
+                          isCollectionProductsRoute
+                        : pathname === item.href ||
+                          pathname.startsWith(`${item.href}/`);
 
               return (
                 <Link

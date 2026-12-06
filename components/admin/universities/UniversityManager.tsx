@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import {
   ArrowDown,
@@ -7,6 +8,7 @@ import {
   Building2,
   Eye,
   EyeOff,
+  FolderKanban,
   GripVertical,
   Pencil,
   Plus,
@@ -321,6 +323,18 @@ export function UniversityManager({
                   </div>
 
                   <div className="uni-actions-row">
+                    <Link
+                      href={`/admin/universities/${university.id}/collections`}
+                      className="admin-btn admin-btn-sm admin-btn-primary"
+                    >
+                      <FolderKanban
+                        size={14}
+                        strokeWidth={1.75}
+                        aria-hidden="true"
+                      />
+                      <span>Collections ({university.collectionCount})</span>
+                    </Link>
+
                     <button
                       type="button"
                       className="admin-btn admin-btn-sm admin-btn-icon"

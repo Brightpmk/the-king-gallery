@@ -1,0 +1,547 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import {
+  ArrowDown,
+  ArrowUp,
+  ChevronRight,
+  Copy,
+  Eye,
+  EyeOff,
+  GripVertical,
+  Pencil,
+  Plus,
+  Shirt,
+  Trash2,
+  X
+} from "lucide-react";
+import { ProductDeleteDialog } from "@/components/admin/products/ProductDeleteDialog";
+import { ProductFormDialog } from "@/components/admin/products/ProductFormDialog";
+import { ProductGalleryManager } from "@/components/admin/products/ProductGalleryManager";
+import type { University } from "@/lib/domain/catalog";
+import type { AdminCollectionRecord } from "@/lib/server/supabase/collection-admin-repository";
+import type { AdminProductRecord } from "@/lib/server/supabase/product-admin-repository";
+
+type ProductManagerProps = {
+  university: University;
+  collection: AdminCollectionRecord;
+  siblingCollections: Array<{ id: string; name: string }>;
+  initialProducts: AdminProductRecord[];
+};
+
+export function ProductManager({
+  university,
+  collection,
+  siblingCollections,
+  initialProducts
+}: ProductManagerProps) {
+  const router = useRouter();
+  const [products, setProducts] =
+    useState<AdminProductRecord[]>(initialProducts);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [reordering, setReordering] = useState(false);
+  const [draggedId, setDraggedId] = useState<string | null>(null);
+  const [dragOverId, setDragOverId] = useState<string | null>(null);
+
+  const [formModal, setFormModal] = useState<
+    | { open: false }
+    | { open: true; mode: "create"; product: null }
+    | { open: true; mode: "edit"; product: AdminProductRecord }
+  >({ open: false });
+
+  const [deleteTarget, setDeleteTarget] = useState<AdminProductRecord | null>(
+    null
+  );
+
+  const [notice, setNotice] = useState<{
+    tone: "ok" | "bad";
+    text: string;
+  } | null>(null);
+
+  async function refreshProducts(successMessage?: string) {
+    const response = await fetch(
+      `/api/admin/products?collectionId=${encodeURIComponent(collection.id)}`,
+      { cache: "no-store" }
+    );
+    const payload = (await response.json().catch(() => ({}))) as {
+      ok?: boolean;
+      products?: AdminProductRecord[];
+      message?: string;
+    };
+
+    if (!response.ok || !payload.ok || !payload.products) {
+      setNotice({
+        tone: "bad",
+        text: payload.message || "Unable to refresh products."
+      });
+      return;
+    }
+
+    setProducts(payload.products);
+    if (successMessage) {
+      setNotice({ tone: "ok", text: successMessage });
+    }
+  }
+
+  async function handleToggleActive(product: AdminProductRecord) {
+    setBusyId(product.id);
+    setNotice(null);
+
+    try {
+      const nextActive = !product.active;
+      const response = await fetch(`/api/admin/products/${product.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ active: nextActive })
+      });
+      const payload = (await response.json().catch(() => ({}))) as {
+        ok?: boolean;
+        message?: string;
+      };
+
+      if (!response.ok || !payload.ok) {
+        setNotice({
+          tone: "bad",
+          text: payload.message || "Unable to update product status."
+        });
+        return;
+      }
+
+      await refreshProducts(
+        nextActive
+          ? `Activated "${product.name} (${product.color})".`
+          : `Deactivated "${product.name} (${product.color})".`
+      );
+    } catch {
+      setNotice({
+        tone: "bad",
+        text: "Network error while updating product status."
+      });
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleDuplicateProduct(product: AdminProductRecord) {
+    setBusyId(product.id);
+    setNotice(null);
+
+    try {
+      const response = await fetch(
+        `/api/admin/products/${product.id}/duplicate`,
+        { method: "POST" }
+      );
+      const payload = (await response.json().catch(() => ({}))) as {
+        ok?: boolean;
+        product?: AdminProductRecord;
+        message?: string;
+      };
+
+      if (!response.ok || !payload.ok || !payload.product) {
+        setNotice({
+          tone: "bad",
+          text: payload.message || "Unable to duplicate product."
+        });
+        return;
+      }
+
+      await refreshProducts(
+        `Duplicated into inactive product "${payload.product.name}" (${payload.product.productId}).`
+      );
+    } catch {
+      setNotice({
+        tone: "bad",
+        text: "Network error while duplicating product."
+      });
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function commitReorder(nextOrder: AdminProductRecord[]) {
+    const previousOrder = products;
+    setProducts(nextOrder);
+    setReordering(true);
+    setNotice(null);
+
+    try {
+      const response = await fetch("/api/admin/products/reorder", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          collectionId: collection.id,
+          orderedIds: nextOrder.map((p) => p.id)
+        })
+      });
+      const payload = (await response.json().catch(() => ({}))) as {
+        ok?: boolean;
+        products?: AdminProductRecord[];
+        message?: string;
+      };
+
+      if (!response.ok || !payload.ok || !payload.products) {
+        setProducts(previousOrder);
+        setNotice({
+          tone: "bad",
+          text: payload.message || "Unable to save product order."
+        });
+        return;
+      }
+
+      setProducts(payload.products);
+      setNotice({ tone: "ok", text: "Updated product display order." });
+    } catch {
+      setProducts(previousOrder);
+      setNotice({
+        tone: "bad",
+        text: "Network error while saving product order."
+      });
+    } finally {
+      setReordering(false);
+    }
+  }
+
+  function moveByIndex(fromIndex: number, toIndex: number) {
+    if (toIndex < 0 || toIndex >= products.length || fromIndex === toIndex) {
+      return;
+    }
+    const next = [...products];
+    const [moved] = next.splice(fromIndex, 1);
+    if (!moved) return;
+    next.splice(toIndex, 0, moved);
+    void commitReorder(next);
+  }
+
+  function handleDropOn(targetId: string) {
+    if (!draggedId || draggedId === targetId) {
+      setDraggedId(null);
+      setDragOverId(null);
+      return;
+    }
+    const fromIndex = products.findIndex((p) => p.id === draggedId);
+    const toIndex = products.findIndex((p) => p.id === targetId);
+    setDraggedId(null);
+    setDragOverId(null);
+    if (fromIndex !== -1 && toIndex !== -1) {
+      moveByIndex(fromIndex, toIndex);
+    }
+  }
+
+  return (
+    <>
+      <nav className="admin-breadcrumb" aria-label="Catalog hierarchy">
+        <Link href="/admin/universities" className="admin-breadcrumb-link">
+          Universities
+        </Link>
+        <ChevronRight size={14} strokeWidth={1.75} aria-hidden="true" />
+        <Link
+          href={`/admin/universities/${university.id}/collections`}
+          className="admin-breadcrumb-link"
+        >
+          {university.nameEn}
+        </Link>
+        <ChevronRight size={14} strokeWidth={1.75} aria-hidden="true" />
+        <span className="admin-breadcrumb-current">{collection.name}</span>
+        <ChevronRight size={14} strokeWidth={1.75} aria-hidden="true" />
+        <span className="admin-breadcrumb-current">Products</span>
+      </nav>
+
+      <div className="admin-page-head">
+        <div className="admin-page-head-copy">
+          <p className="eyebrow">Catalog Hierarchy — Level 3</p>
+          <h2 className="display-md">
+            {collection.name} Products ({products.length})
+          </h2>
+          <p className="body-sm flush-bottom">
+            Default price ฿{collection.defaultPriceThb} (prefilled on new
+            products). Manage jersey designs, sizes XS–10XL, and ordered
+            galleries.
+          </p>
+        </div>
+
+        <div className="admin-head-controls">
+          {siblingCollections.length > 1 ? (
+            <label className="admin-inline-select">
+              <span className="sr-only">Switch collection</span>
+              <select
+                className="admin-input admin-select"
+                value={collection.id}
+                onChange={(event) => {
+                  router.push(
+                    `/admin/collections/${event.target.value}/products`
+                  );
+                }}
+              >
+                {siblingCollections.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
+
+          <button
+            type="button"
+            className="admin-btn admin-btn-primary"
+            onClick={() =>
+              setFormModal({ open: true, mode: "create", product: null })
+            }
+          >
+            <Plus size={16} strokeWidth={1.75} aria-hidden="true" />
+            <span>Add Product</span>
+          </button>
+        </div>
+      </div>
+
+      {notice ? (
+        <div
+          className={`admin-alert ${
+            notice.tone === "ok" ? "admin-alert-ok" : "admin-alert-bad"
+          }`}
+          role={notice.tone === "bad" ? "alert" : "status"}
+        >
+          <span>{notice.text}</span>
+          <button
+            type="button"
+            className="admin-btn admin-btn-ghost admin-btn-icon"
+            aria-label="Dismiss notification"
+            onClick={() => setNotice(null)}
+          >
+            <X size={15} strokeWidth={1.75} aria-hidden="true" />
+          </button>
+        </div>
+      ) : null}
+
+      {products.length === 0 ? (
+        <section className="admin-empty-state" aria-label="No products">
+          <Shirt size={28} strokeWidth={1.5} aria-hidden="true" />
+          <h3 className="display-md">No products in {collection.name}</h3>
+          <p className="body-sm flush-bottom">
+            Add your first jersey design/color. The base price will prefill from
+            the collection default (฿{collection.defaultPriceThb}).
+          </p>
+          <button
+            type="button"
+            className="admin-btn admin-btn-primary"
+            onClick={() =>
+              setFormModal({ open: true, mode: "create", product: null })
+            }
+          >
+            <Plus size={16} strokeWidth={1.75} aria-hidden="true" />
+            <span>Add First Product</span>
+          </button>
+        </section>
+      ) : (
+        <div className="uni-list" aria-label="Configured products">
+          {products.map((product, index) => {
+            const isRowBusy = busyId === product.id || reordering;
+
+            return (
+              <article
+                key={product.id}
+                className="uni-item"
+                draggable={!reordering && products.length > 1}
+                data-dragging={draggedId === product.id ? "true" : "false"}
+                data-drag-over={dragOverId === product.id ? "true" : "false"}
+                onDragStart={(event) => {
+                  setDraggedId(product.id);
+                  event.dataTransfer.effectAllowed = "move";
+                  event.dataTransfer.setData("text/plain", product.id);
+                }}
+                onDragOver={(event) => {
+                  event.preventDefault();
+                  if (dragOverId !== product.id) {
+                    setDragOverId(product.id);
+                  }
+                }}
+                onDragLeave={() => {
+                  if (dragOverId === product.id) {
+                    setDragOverId(null);
+                  }
+                }}
+                onDrop={(event) => {
+                  event.preventDefault();
+                  handleDropOn(product.id);
+                }}
+                onDragEnd={() => {
+                  setDraggedId(null);
+                  setDragOverId(null);
+                }}
+              >
+                <div className="uni-item-head">
+                  <div className="uni-item-identity">
+                    <span
+                      className="uni-drag-handle"
+                      aria-hidden="true"
+                      title="Drag to reorder"
+                    >
+                      <GripVertical size={18} strokeWidth={1.75} />
+                    </span>
+
+                    <div className="uni-title-group">
+                      <div className="uni-title-row">
+                        <h3 className="uni-title-en">{product.name}</h3>
+                        <span className="admin-badge">{product.color}</span>
+                        <span
+                          className={`admin-badge ${
+                            product.active
+                              ? "admin-badge-ok"
+                              : "admin-badge-muted"
+                          }`}
+                        >
+                          {product.active ? "Active" : "Inactive"}
+                        </span>
+                      </div>
+
+                      {product.description ? (
+                        <p className="body-sm flush-bottom">
+                          {product.description}
+                        </p>
+                      ) : null}
+
+                      <div className="uni-meta-row">
+                        <span className="uni-slug-chip">
+                          {product.productId}
+                        </span>
+                        <strong>Base ฿{product.basePriceThb}</strong>
+                        <span>Order #{index + 1}</span>
+                        <span>
+                          Sizes: {product.availableSizes.join(", ")}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="uni-actions-row">
+                    <button
+                      type="button"
+                      className="admin-btn admin-btn-sm admin-btn-icon"
+                      aria-label={`Move ${product.name} up`}
+                      title="Move up"
+                      disabled={isRowBusy || index === 0}
+                      onClick={() => moveByIndex(index, index - 1)}
+                    >
+                      <ArrowUp size={15} strokeWidth={1.75} aria-hidden="true" />
+                    </button>
+
+                    <button
+                      type="button"
+                      className="admin-btn admin-btn-sm admin-btn-icon"
+                      aria-label={`Move ${product.name} down`}
+                      title="Move down"
+                      disabled={isRowBusy || index === products.length - 1}
+                      onClick={() => moveByIndex(index, index + 1)}
+                    >
+                      <ArrowDown
+                        size={15}
+                        strokeWidth={1.75}
+                        aria-hidden="true"
+                      />
+                    </button>
+
+                    <button
+                      type="button"
+                      className="admin-btn admin-btn-sm"
+                      disabled={isRowBusy}
+                      onClick={() => handleToggleActive(product)}
+                    >
+                      {product.active ? (
+                        <>
+                          <EyeOff
+                            size={14}
+                            strokeWidth={1.75}
+                            aria-hidden="true"
+                          />
+                          <span>Deactivate</span>
+                        </>
+                      ) : (
+                        <>
+                          <Eye
+                            size={14}
+                            strokeWidth={1.75}
+                            aria-hidden="true"
+                          />
+                          <span>Activate</span>
+                        </>
+                      )}
+                    </button>
+
+                    <button
+                      type="button"
+                      className="admin-btn admin-btn-sm"
+                      disabled={isRowBusy}
+                      onClick={() => handleDuplicateProduct(product)}
+                      title="Duplicate product into a new inactive record with safe media reuse"
+                    >
+                      <Copy size={14} strokeWidth={1.75} aria-hidden="true" />
+                      <span>Duplicate</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      className="admin-btn admin-btn-sm"
+                      disabled={isRowBusy}
+                      onClick={() =>
+                        setFormModal({
+                          open: true,
+                          mode: "edit",
+                          product
+                        })
+                      }
+                    >
+                      <Pencil size={14} strokeWidth={1.75} aria-hidden="true" />
+                      <span>Edit</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      className="admin-btn admin-btn-sm admin-btn-danger"
+                      disabled={isRowBusy}
+                      onClick={() => setDeleteTarget(product)}
+                    >
+                      <Trash2 size={14} strokeWidth={1.75} aria-hidden="true" />
+                      <span>Delete</span>
+                    </button>
+                  </div>
+                </div>
+
+                <ProductGalleryManager
+                  productUuid={product.id}
+                  productName={`${product.name} (${product.color})`}
+                  images={product.images}
+                  disabled={isRowBusy}
+                  onUpdated={refreshProducts}
+                />
+              </article>
+            );
+          })}
+        </div>
+      )}
+
+      {formModal.open ? (
+        <ProductFormDialog
+          mode={formModal.mode}
+          collectionId={collection.id}
+          collectionSlug={collection.slug}
+          collectionName={collection.name}
+          collectionDefaultPriceThb={collection.defaultPriceThb}
+          collectionSizeSurcharges={collection.sizeSurcharges}
+          product={formModal.product}
+          onClose={() => setFormModal({ open: false })}
+          onSaved={refreshProducts}
+        />
+      ) : null}
+
+      {deleteTarget ? (
+        <ProductDeleteDialog
+          product={deleteTarget}
+          onClose={() => setDeleteTarget(null)}
+          onDeleted={refreshProducts}
+        />
+      ) : null}
+    </>
+  );
+}
