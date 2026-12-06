@@ -33,7 +33,7 @@ Thai-first, mobile-first monochrome luxury pre-order e-commerce platform for per
    cp .env.example .env.local
    ```
 
-3. Generate a bcrypt hash for `ADMIN_PASSWORD_HASH`:
+3. Generate a safe `base64:`-encoded bcrypt hash for `ADMIN_PASSWORD_HASH` (immune to Next.js `.env.local` `$` variable expansion):
 
    ```bash
    npm run admin:hash-password

@@ -1,6 +1,7 @@
 import {
   establishAdminSession,
   getAdminSession,
+  isAdminPasswordConfigured,
   verifyAdminPassword
 } from "@/lib/server/auth/admin-session";
 import { toSafeErrorResponse } from "@/lib/server/errors";
@@ -39,6 +40,22 @@ export async function POST(request: Request) {
             "Retry-After": String(Math.max(1, limitResult.retryAfterSeconds))
           }
         }
+      );
+    }
+
+    if (!isAdminPasswordConfigured()) {
+      console.error(
+        "Admin login unavailable: ADMIN_PASSWORD_HASH is missing or malformed. " +
+          "Next.js expands unescaped `$` characters in .env.local; regenerate " +
+          "ADMIN_PASSWORD_HASH using `npm run admin:hash-password` (base64: format)."
+      );
+      return Response.json(
+        {
+          ok: false,
+          code: "CONFIGURATION_ERROR",
+          message: "Staff authentication is not configured properly on the server."
+        },
+        { status: 500, headers: NO_STORE_HEADERS }
       );
     }
 

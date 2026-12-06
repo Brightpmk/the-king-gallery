@@ -16,7 +16,12 @@ if (!stdin.isTTY) {
     process.exitCode = 1;
   } else {
     const passwordHash = await hash(password, 12);
-    console.log("\nADMIN_PASSWORD_HASH=" + passwordHash);
+    const encodedHash =
+      "base64:" + Buffer.from(passwordHash, "utf8").toString("base64");
+    console.log("\nADMIN_PASSWORD_HASH=" + encodedHash);
+    console.log(
+      "\n# Encoded with `base64:` so Next.js .env.local and `vercel env pull` do not expand `$` characters."
+    );
   }
 }
 

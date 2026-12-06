@@ -7,7 +7,10 @@ import {
   type SessionOptions
 } from "iron-session";
 import { cookies } from "next/headers";
-import { getAdminSessionSecret } from "@/lib/server/env";
+import {
+  getAdminSessionSecret,
+  parseAdminPasswordHash
+} from "@/lib/server/env";
 import { AuthenticationError } from "@/lib/server/errors";
 
 export const ADMIN_SESSION_COOKIE_NAME = "kinggallery_admin_session";
@@ -41,22 +44,30 @@ export async function getAdminSession(): Promise<IronSession<AdminSessionData>> 
   );
 }
 
+export function isAdminPasswordConfigured(hash?: string): boolean {
+  const raw = hash ?? process.env.ADMIN_PASSWORD_HASH ?? "";
+  return parseAdminPasswordHash(raw) !== null;
+}
+
 /**
  * Compares a submitted staff password against the configured bcrypt hash.
+ * Accepts both raw bcrypt hashes and `base64:`-encoded bcrypt hashes.
  * Fails closed when either input or hash is missing or malformed.
  */
 export async function verifyAdminPassword(
   password: string,
   hash?: string
 ): Promise<boolean> {
-  const configuredHash = hash ?? process.env.ADMIN_PASSWORD_HASH?.trim() ?? "";
+  const resolvedHash = parseAdminPasswordHash(
+    hash ?? process.env.ADMIN_PASSWORD_HASH ?? ""
+  );
 
-  if (!password || !configuredHash) {
+  if (!password || !resolvedHash) {
     return false;
   }
 
   try {
-    return await compare(password, configuredHash);
+    return await compare(password, resolvedHash);
   } catch {
     return false;
   }

@@ -19,6 +19,39 @@ export type AdminAuthEnv = {
 };
 
 const MIN_ADMIN_SESSION_SECRET_LENGTH = 32;
+const BCRYPT_HASH_PATTERN = /^\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}$/;
+const BASE64_PREFIX = "base64:";
+const BASE64_BODY_PATTERN = /^[A-Za-z0-9+/=]+$/;
+
+/**
+ * Parses `ADMIN_PASSWORD_HASH` in either raw 60-character bcrypt format
+ * (`$2a$` / `$2b$` / `$2y$`) or `base64:<encoded-bcrypt-hash>` format.
+ *
+ * The `base64:` format avoids `$` variable expansion by Next.js `@next/env`
+ * (`dotenv-expand`) in `.env.local` files (including files created by
+ * `vercel env pull .env.local`). Returns `null` when missing or malformed.
+ */
+export function parseAdminPasswordHash(raw: string): string | null {
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    return null;
+  }
+
+  let candidate = trimmed;
+  if (trimmed.startsWith(BASE64_PREFIX)) {
+    const encoded = trimmed.slice(BASE64_PREFIX.length).trim();
+    if (!encoded || !BASE64_BODY_PATTERN.test(encoded)) {
+      return null;
+    }
+    try {
+      candidate = Buffer.from(encoded, "base64").toString("utf8").trim();
+    } catch {
+      return null;
+    }
+  }
+
+  return BCRYPT_HASH_PATTERN.test(candidate) ? candidate : null;
+}
 
 function readEnvValue(key: string): string {
   return process.env[key]?.trim() ?? "";
@@ -120,15 +153,15 @@ export function getAdminSessionSecret(): string {
 }
 
 export function getAdminPasswordHash(): string {
-  const hash = readEnvValue("ADMIN_PASSWORD_HASH");
+  const resolved = parseAdminPasswordHash(readEnvValue("ADMIN_PASSWORD_HASH"));
 
-  if (!hash) {
+  if (!resolved) {
     throw new Error(
-      "Missing required server environment variable: ADMIN_PASSWORD_HASH"
+      "ADMIN_PASSWORD_HASH is missing or malformed. Generate it with `npm run admin:hash-password` (base64: format prevents Next.js .env.local $ expansion)."
     );
   }
 
-  return hash;
+  return resolved;
 }
 
 export function getAdminAuthEnv(): AdminAuthEnv {
