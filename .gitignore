@@ -22,3 +22,6 @@ supabase/.temp/
 # OS and editor noise
 .DS_Store
 Thumbs.db
+
+.vercel
+.env*
