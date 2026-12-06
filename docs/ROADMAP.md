@@ -1,6 +1,6 @@
 # The King-Gallery — Development Roadmap
 
-Status: Phase 0 baseline complete; Phase 1 foundation complete; Phase 2 database and core business services complete and live-verified; Phase 2.5 light and dark theme foundation complete. Read AGENTS.md, PROJECT_SPEC.md and ARCHITECTURE.md before each phase. Read Tripleo handover and relevant source selectively; reference repository is read-only. Do not proceed beyond current phase until owner approves it. No automated test code of any kind.
+Status: Phase 0 baseline complete; Phase 1 foundation complete; Phase 2 database and core business services complete and live-verified; Phase 2.5 light and dark theme foundation complete; Phase 3A admin foundation and university management complete (Collections, Products, and Settings pending in Phase 3B+). Read AGENTS.md, PROJECT_SPEC.md and ARCHITECTURE.md before each phase. Read Tripleo handover and relevant source selectively; reference repository is read-only. Do not proceed beyond current phase until owner approves it. No automated test code of any kind.
 
 ## Workflow for every phase
 
@@ -51,13 +51,12 @@ Acceptance: Light/Dark/System switching, persistence across reload, OS theme rea
 
 Suggested commit: `feat: implement light and dark theme foundation`
 
-## Phase 3 — Admin catalog and settings
+## Phase 3 — Admin catalog and settings (in progress — Phase 3A complete)
 
 Goal: owner can configure real catalog without editing code or DB manually.
 
-- Complete shared password auth, serverless durable rate limiting, session gates and admin shell (light/dark, mobile). Build Universities, Collections, Products and Settings.
-- Implement CRUD, activation/closed visibility, two-stage destructive confirmation, drag/drop plus accessible alternatives, duplicate collection settings only, duplicate product with safe asset handling, collection default price, bulk price/activation updates, per-size fees, charts, multiple gallery uploads/reorder/cover, QR/payee, pickup point management, shipping, promotion and optional cap.
-- Implement cache invalidation and DB-first cleanup; ensure no catalog delete affects historical snapshots. Use real data through admin as owner provides it.
+- [x] **Phase 3A — Admin foundation & University management:** shared password auth (`POST /api/admin/login`, `POST /api/admin/logout`), durable PostgreSQL login rate limiting (5 attempts / 15 min), server-side session gates, responsive `AdminShell` with independent Light/Dark/System theme switcher, and full Universities CRUD (create, edit, activate/deactivate, drag-and-drop + Up/Down reorder, two-stage permanent cascade delete with affected counts, logo/cover public Blob OIDC upload/replace/remove, cache invalidation, and reference-safe media cleanup). Live API/auth/CSRF/rate-limit verification passed (9/9); interactive browser & live public Blob artwork upload verification pending owner walkthrough.
+- [ ] **Phase 3B+ — Collections, Products & Store Settings:** Collection CRUD, settings duplication, per-size surcharges, size charts, Product CRUD, duplication, bulk price/active updates, multi-image gallery uploads/reorder/cover, and Store Settings (global defaults, shipping rates, university pickup points, QR/payee, quantity discount, optional order quantity cap).
 
 Acceptance: manually log in/out; unauthorized API blocked; create university and collection, duplicate settings, create multiple products, confirm prefilled/default semantics, change individual/bulk prices, reorder on desktop/mobile, upload/reorder/delete images, replace QR/chart, deactivate/reactivate/closed visibility, delete disposable hierarchy with counts and confirmation. Verify public media is readable and old/new storage isolation. Check responsive layouts at 320/390/768/desktop, build/lint/typecheck. No checkout UI required yet.
 

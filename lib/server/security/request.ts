@@ -13,22 +13,54 @@ export const PRIVATE_MEDIA_HEADERS = {
   "X-Robots-Tag": "noindex, nofollow"
 } as const;
 
+function getAllowedRequestOrigins(request: Request): Set<string> {
+  const allowed = new Set<string>();
+  let urlProtocol = "https:";
+
+  try {
+    const parsedUrl = new URL(request.url);
+    allowed.add(parsedUrl.origin);
+    urlProtocol = parsedUrl.protocol;
+  } catch {
+    return allowed;
+  }
+
+  const forwardedProto = request.headers
+    .get("x-forwarded-proto")
+    ?.split(",")[0]
+    ?.trim()
+    .toLowerCase();
+  const protocol =
+    forwardedProto === "http" || forwardedProto === "https"
+      ? `${forwardedProto}:`
+      : urlProtocol;
+
+  const host = request.headers.get("host")?.split(",")[0]?.trim();
+  if (host) {
+    try {
+      allowed.add(new URL(`${protocol}//${host}`).origin);
+    } catch {
+      // Ignore malformed Host header.
+    }
+  }
+
+  return allowed;
+}
+
 /**
  * Verifies that a state-changing request originates from the same origin.
  * Checks Origin first, then Referer, then Sec-Fetch-Site. Fails closed.
  */
 export function isSameOriginRequest(request: Request): boolean {
-  let requestOrigin: string;
-  try {
-    requestOrigin = new URL(request.url).origin;
-  } catch {
+  const allowedOrigins = getAllowedRequestOrigins(request);
+  if (allowedOrigins.size === 0) {
     return false;
   }
 
   const origin = request.headers.get("origin");
   if (origin) {
     try {
-      return new URL(origin).origin === requestOrigin;
+      return allowedOrigins.has(new URL(origin).origin);
     } catch {
       return false;
     }
@@ -37,7 +69,7 @@ export function isSameOriginRequest(request: Request): boolean {
   const referer = request.headers.get("referer");
   if (referer) {
     try {
-      return new URL(referer).origin === requestOrigin;
+      return allowedOrigins.has(new URL(referer).origin);
     } catch {
       return false;
     }
