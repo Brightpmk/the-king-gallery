@@ -137,7 +137,7 @@
 .admin-body {
   flex: 1;
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .admin-backdrop {
@@ -264,8 +264,10 @@
 .admin-container {
   width: 100%;
   max-width: 1080px;
+  min-width: 0;
   margin-inline: auto;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--s-6);
 }
 
@@ -351,6 +353,7 @@
 .admin-field {
   display: grid;
   gap: 6px;
+  min-width: 0;
 }
 
 .admin-label {
@@ -500,17 +503,19 @@
 
 .admin-stats-grid {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--s-4);
 }
 
 .admin-card {
+  min-width: 0;
   padding: var(--s-5);
   border: 1px solid var(--card-border);
   border-radius: var(--r-3);
   background: var(--card-bg);
   box-shadow: var(--shadow-1);
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--s-3);
 }
 
@@ -527,16 +532,20 @@
 
 .uni-list {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--s-4);
+  min-width: 0;
 }
 
 .uni-item {
+  min-width: 0;
   border: 1px solid var(--card-border);
   border-radius: var(--r-3);
   background: var(--card-bg);
   box-shadow: var(--shadow-1);
   padding: var(--s-5);
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--s-4);
   transition: border-color var(--t-1) var(--ease),
     box-shadow var(--t-1) var(--ease),
@@ -1266,11 +1275,13 @@
 /* ── Phase 6: Order Operations, Production, Sales Summary & Data Tables ──── */
 
 .admin-filter-card {
+  min-width: 0;
   padding: var(--s-4);
   border: 1px solid var(--card-border);
   border-radius: var(--r-3);
   background: var(--card-bg);
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--s-3);
 }
 
@@ -1302,6 +1313,8 @@
 
 .admin-table-wrap {
   width: 100%;
+  max-width: 100%;
+  min-width: 0;
   overflow-x: auto;
   border: 1px solid var(--card-border);
   border-radius: var(--r-3);
@@ -1483,7 +1496,7 @@
 
 .admin-stats-grid-4 {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--s-4);
 }
 

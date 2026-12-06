@@ -458,30 +458,30 @@ export function ProductionManager({ initialData }: ProductionManagerProps) {
 
           <div className="admin-field">
             <label htmlFor="prod-from" className="admin-label">
-              Date From / To (Bangkok)
+              Date From (Bangkok)
             </label>
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "6px" }}>
-              <input
-                id="prod-from"
-                type="date"
-                aria-label="Date from"
-                className="admin-input admin-input-compact"
-                value={filters.dateFrom}
-                max={filters.dateTo || undefined}
-                onChange={(event) =>
-                  applyPatch({ dateFrom: event.target.value })
-                }
-              />
-              <input
-                id="prod-to"
-                type="date"
-                aria-label="Date to"
-                className="admin-input admin-input-compact"
-                value={filters.dateTo}
-                min={filters.dateFrom || undefined}
-                onChange={(event) => applyPatch({ dateTo: event.target.value })}
-              />
-            </div>
+            <input
+              id="prod-from"
+              type="date"
+              className="admin-input admin-input-compact"
+              value={filters.dateFrom}
+              max={filters.dateTo || undefined}
+              onChange={(event) => applyPatch({ dateFrom: event.target.value })}
+            />
+          </div>
+
+          <div className="admin-field">
+            <label htmlFor="prod-to" className="admin-label">
+              Date To (Bangkok)
+            </label>
+            <input
+              id="prod-to"
+              type="date"
+              className="admin-input admin-input-compact"
+              value={filters.dateTo}
+              min={filters.dateFrom || undefined}
+              onChange={(event) => applyPatch({ dateTo: event.target.value })}
+            />
           </div>
         </div>
       </section>
