@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
-import { CheckoutStepBar } from "@/components/checkout/CheckoutStepBar";
 import { JerseyCustomizationView } from "@/components/checkout/JerseyCustomizationView";
+import { StoreStepProgress } from "@/components/storefront/StoreStepProgress";
 import { getStoreOrderRules } from "@/lib/server/services/storefront-service";
 
 export const dynamic = "force-dynamic";
@@ -21,7 +21,7 @@ export default async function JerseyCustomizationPage() {
       <main id="main-content" className="site-main">
         <div className="content-container">
           <section className="step-section" aria-label="สกรีนชื่อและหมายเลข">
-            <CheckoutStepBar current="customize" />
+            <StoreStepProgress current="customize" />
             <JerseyCustomizationView initialRules={rules} />
           </section>
         </div>

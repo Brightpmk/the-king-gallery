@@ -51,6 +51,11 @@ export function ProductPurchasePanel({
     !cart.university || cart.university.id === university.id;
   const existingQtyForCap = isSameUniversityCart ? totalQuantity : 0;
 
+  const maxAllowedQty =
+    rules.maxOrderQuantity !== null
+      ? Math.max(1, rules.maxOrderQuantity - existingQtyForCap)
+      : rules.serverMaxJerseys;
+
   function commitAdd(replaceCrossUniversityCart: boolean) {
     if (!purchasable || !selectedSize) {
       return;
@@ -185,7 +190,7 @@ export function ProductPurchasePanel({
                   <span aria-hidden="true">{option}</span>
                   {enabled && optionSurcharge > 0 ? (
                     <span className="size-opt-fee" aria-hidden="true">
-                      {`+${formatThb(optionSurcharge)}`}
+                      {`+${optionSurcharge}`}
                     </span>
                   ) : null}
                 </button>
@@ -224,9 +229,26 @@ export function ProductPurchasePanel({
               >
                 −
               </button>
-              <span className="qty-value" aria-live="polite">
-                {quantity}
-              </span>
+              <input
+                className="qty-input"
+                type="number"
+                inputMode="numeric"
+                min={1}
+                max={maxAllowedQty}
+                value={quantity}
+                aria-label={`Quantity for ${product.name}`}
+                onChange={(event) => {
+                  if (event.target.value === "") return;
+                  const next = Number(event.target.value);
+                  if (Number.isFinite(next)) {
+                    setQuantity(
+                      Math.min(maxAllowedQty, Math.max(1, Math.floor(next)))
+                    );
+                    setAdded(false);
+                    setErrorMessage("");
+                  }
+                }}
+              />
               <button
                 className="qty-btn"
                 type="button"
@@ -284,12 +306,12 @@ export function ProductPurchasePanel({
                 </>
               ) : (
                 <button
-                  className="btn btn-primary is-thai"
+                  className="btn btn-primary"
                   type="button"
                   disabled={!selectedSize}
                   onClick={() => commitAdd(false)}
                 >
-                  เพิ่มลงตะกร้า
+                  Add to cart
                 </button>
               )}
             </div>

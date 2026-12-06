@@ -636,6 +636,50 @@
   min-width: 0;
 }
 
+/* ── Sibling Collection Tabs (Multi-Collection University Extension) ─────── */
+
+.collection-tabs {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: var(--s-2);
+  margin: calc(var(--s-2) * -1) calc(var(--gutter) * -1) var(--s-5);
+  padding: 0 var(--gutter) var(--s-1);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.collection-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.collection-tab-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  min-height: 36px;
+  padding: 0 var(--s-3);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  color: var(--ink-2);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  transition: border-color var(--t-1) var(--ease),
+    background-color var(--t-1) var(--ease), color var(--t-1) var(--ease);
+}
+
+.collection-tab-chip[aria-current="page"] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
 /* ── Product Grid & Cards (1 per row on mobile, Tripleo structure) ──────── */
 
 .product-grid {
@@ -658,8 +702,13 @@
 }
 
 .product-card {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas:
+    "media"
+    "info"
+    "sizes"
+    "action";
   border: 1px solid var(--line);
   border-radius: var(--r-3);
   background: var(--surface);
@@ -670,6 +719,7 @@
 .product-card-media {
   position: relative;
   display: block;
+  grid-area: media;
   aspect-ratio: 4 / 3;
   background: var(--media);
   border-bottom: 1px solid var(--line);
@@ -699,12 +749,12 @@
 }
 
 .product-card-info {
+  grid-area: info;
   display: flex;
   flex-direction: column;
-  flex: 1;
   gap: 3px;
   min-width: 0;
-  padding: var(--s-4);
+  padding: var(--s-4) var(--s-4) 4px;
 }
 
 .product-card-name {
@@ -728,17 +778,9 @@
   overflow-wrap: anywhere;
 }
 
-.product-card-price-row {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--s-2);
-  margin-top: auto;
-  padding-top: var(--s-3);
-}
-
 .product-card-price {
-  margin: 0;
+  margin: auto 0 0;
+  padding-top: var(--s-2);
   font-size: 1.0625rem;
   font-weight: 800;
   letter-spacing: -0.02em;
@@ -746,14 +788,47 @@
   font-variant-numeric: tabular-nums;
 }
 
-.product-card-sizes-hint {
-  font-size: 0.75rem;
-  color: var(--ink-3);
+.product-card-sizes {
+  grid-area: sizes;
+  padding: var(--s-3) var(--s-4) var(--s-4);
+}
+
+.product-card-action {
+  grid-area: action;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--s-3);
+  padding: 0 var(--s-4) var(--s-4);
+}
+
+.product-card-action-closed {
+  grid-area: action;
+  padding: 0 var(--s-4) var(--s-4);
+}
+
+@media (max-width: 359px) {
+  .product-card-action {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .product-card-action .qty {
+    justify-self: start;
+  }
 }
 
 @media (min-width: 640px) {
   .product-card-info {
-    padding: var(--s-5);
+    padding: var(--s-5) var(--s-5) 4px;
+  }
+
+  .product-card-sizes {
+    padding: var(--s-3) var(--s-5) var(--s-4);
+  }
+
+  .product-card-action,
+  .product-card-action-closed {
+    padding: 0 var(--s-5) var(--s-5);
   }
 }
 
@@ -886,6 +961,29 @@
 .qty-btn:not(:disabled):active {
   background: var(--surface-3);
   color: var(--ink);
+}
+
+.qty-input {
+  width: 44px;
+  height: var(--tap);
+  padding: 0;
+  border: 0;
+  border-left: 1px solid var(--line);
+  border-right: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+
+.qty-input::-webkit-outer-spin-button,
+.qty-input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
 }
 
 .qty-value {
@@ -1963,6 +2061,11 @@
   .progress-step:not(:disabled):not([aria-disabled="true"]):not([aria-current="step"]):not([aria-current="page"]):hover {
     color: var(--ink);
     background: var(--surface-2);
+  }
+  .collection-tab-chip:not([aria-current="page"]):hover {
+    border-color: var(--line-bright);
+    background: var(--surface-2);
+    color: var(--ink);
   }
   .btn-primary:not(:disabled):hover {
     background: var(--accent-hi);

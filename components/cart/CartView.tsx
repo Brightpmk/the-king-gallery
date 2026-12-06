@@ -307,31 +307,36 @@ export function CartView({ initialRules }: CartViewProps) {
         </div>
       </div>
 
-      <div style={{ display: "grid", gap: "12px", marginBottom: "16px" }}>
-        {priceNotice ? (
-          <p className="form-notice" role="status">
-            อัปเดตราคาสินค้าและค่าไซส์พิเศษในตะกร้าให้ตรงกับข้อมูลล่าสุดเรียบร้อยแล้ว
-          </p>
-        ) : null}
+      {priceNotice ||
+      activeValidationError ||
+      !quantityCapCheck.ok ||
+      limitFeedback ? (
+        <div style={{ display: "grid", gap: "12px", marginBottom: "16px" }}>
+          {priceNotice ? (
+            <p className="form-notice" role="status">
+              อัปเดตราคาสินค้าและค่าไซส์พิเศษในตะกร้าให้ตรงกับข้อมูลล่าสุดเรียบร้อยแล้ว
+            </p>
+          ) : null}
 
-        {activeValidationError ? (
-          <div className="form-alert" role="alert">
-            <span>{activeValidationError}</span>
-          </div>
-        ) : null}
+          {activeValidationError ? (
+            <div className="form-alert" role="alert">
+              <span>{activeValidationError}</span>
+            </div>
+          ) : null}
 
-        {!quantityCapCheck.ok ? (
-          <p className="form-alert" role="alert">
-            {quantityCapCheck.message}
-          </p>
-        ) : null}
+          {!quantityCapCheck.ok ? (
+            <p className="form-alert" role="alert">
+              {quantityCapCheck.message}
+            </p>
+          ) : null}
 
-        {limitFeedback ? (
-          <p className="form-notice is-warn" role="status">
-            {limitFeedback}
-          </p>
-        ) : null}
-      </div>
+          {limitFeedback ? (
+            <p className="form-notice is-warn" role="status">
+              {limitFeedback}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
 
       <div className="cart-list">
         {cart.lines.map((line) => {
@@ -364,7 +369,7 @@ export function CartView({ initialRules }: CartViewProps) {
                   src={line.coverImageUrl}
                   alt={`${line.productName} — ${line.color}`}
                   sizes="96px"
-                  fit="cover"
+                  fit="contain"
                 />
               </Link>
 

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { CartView } from "@/components/cart/CartView";
-import { CheckoutStepBar } from "@/components/checkout/CheckoutStepBar";
+import { StoreStepProgress } from "@/components/storefront/StoreStepProgress";
 import { getStoreOrderRules } from "@/lib/server/services/storefront-service";
 
 export const dynamic = "force-dynamic";
@@ -21,7 +21,7 @@ export default async function CartPage() {
       <main id="main-content" className="site-main">
         <div className="content-container">
           <section className="step-section" aria-label="ตะกร้าสินค้า">
-            <CheckoutStepBar current="cart" />
+            <StoreStepProgress current="cart" />
             <CartView initialRules={rules} />
           </section>
         </div>

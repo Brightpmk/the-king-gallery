@@ -5,6 +5,7 @@ import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { StoreImage } from "@/components/StoreImage";
 import { CampusSwitchNotice } from "@/components/storefront/CampusSwitchNotice";
+import { StoreStepProgress } from "@/components/storefront/StoreStepProgress";
 import { getStoreUniversity } from "@/lib/server/services/storefront-service";
 
 type PageProps = {
@@ -44,9 +45,10 @@ export default async function UniversityPage({ params }: PageProps) {
       <main id="main-content" className="site-main">
         <div className="content-container">
           <section className="step-section" aria-labelledby="uni-heading">
-            <Link className="detail-back" href="/">
-              ← Universities
-            </Link>
+            <StoreStepProgress
+              current="collection"
+              universitySlug={university.slug}
+            />
 
             <CampusSwitchNotice viewingUniversity={university} />
 

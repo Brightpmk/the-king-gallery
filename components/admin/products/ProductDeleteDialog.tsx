@@ -16,7 +16,6 @@ export function ProductDeleteDialog({
   onDeleted
 }: ProductDeleteDialogProps) {
   const [step, setStep] = useState<1 | 2>(1);
-  const [confirmId, setConfirmId] = useState("");
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState("");
 
@@ -30,10 +29,7 @@ export function ProductDeleteDialog({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [deleting, onClose]);
 
-  const idMatches = confirmId.trim() === product.productId;
-
   async function handleConfirmDelete() {
-    if (!idMatches) return;
     setDeleting(true);
     setError("");
 
@@ -77,9 +73,11 @@ export function ProductDeleteDialog({
       <div className="admin-modal">
         <div className="admin-modal-head">
           <div>
-            <p className="eyebrow">Permanent Delete — Step {step} of 2</p>
+            <p className="eyebrow">{`Permanent Delete — Step ${step} of 2`}</p>
             <h2 id="delete-product-title">
-              Delete {product.name} ({product.color})?
+              {step === 1
+                ? `Delete ${product.name} (${product.color})?`
+                : `Confirm permanent deletion of ${product.name}`}
             </h2>
           </div>
           <button
@@ -93,41 +91,50 @@ export function ProductDeleteDialog({
           </button>
         </div>
 
-        <div className="admin-alert admin-alert-warn">
-          <div className="admin-inline-alert-row">
-            <AlertTriangle size={18} strokeWidth={1.75} aria-hidden="true" />
-            <span>
-              Deleting this product removes its catalog record and unreferenced
-              gallery images. Historical customer orders and order item
-              snapshots are never deleted or modified.
-            </span>
-          </div>
-        </div>
+        {step === 1 ? (
+          <>
+            <div className="admin-alert admin-alert-warn">
+              <div className="admin-inline-alert-row">
+                <AlertTriangle
+                  size={18}
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
+                <span>
+                  Deleting{" "}
+                  <strong>
+                    {product.name} ({product.color})
+                  </strong>{" "}
+                  removes its catalog record and unreferenced gallery images.
+                  Historical customer orders and order item snapshots are never
+                  deleted or modified.
+                </span>
+              </div>
+            </div>
 
-        <div className="admin-delete-counts admin-delete-counts-single">
-          <div className="admin-delete-count-box">
-            <strong>{product.images.length}</strong>
-            <span>Gallery images linked</span>
+            <div className="admin-delete-counts admin-delete-counts-single">
+              <div className="admin-delete-count-box">
+                <strong>{product.images.length}</strong>
+                <span>Gallery images linked</span>
+              </div>
+            </div>
+          </>
+        ) : (
+          <div className="admin-alert admin-alert-bad">
+            <div className="admin-inline-alert-row">
+              <AlertTriangle size={18} strokeWidth={1.75} aria-hidden="true" />
+              <span>
+                This action cannot be undone. Permanently delete{" "}
+                <strong>
+                  {product.name} ({product.color})
+                </strong>{" "}
+                (<code>{product.productId}</code>) and clean up{" "}
+                <strong>{product.images.length}</strong> linked gallery{" "}
+                {product.images.length === 1 ? "image" : "images"}?
+              </span>
+            </div>
           </div>
-        </div>
-
-        {step === 2 ? (
-          <div className="admin-field">
-            <label htmlFor="confirm-prod-id" className="admin-label">
-              Type <code className="uni-slug-chip">{product.productId}</code> to
-              confirm permanent deletion
-            </label>
-            <input
-              id="confirm-prod-id"
-              type="text"
-              className="admin-input"
-              placeholder={product.productId}
-              autoFocus
-              value={confirmId}
-              onChange={(event) => setConfirmId(event.target.value)}
-            />
-          </div>
-        ) : null}
+        )}
 
         {error ? (
           <div className="admin-alert admin-alert-bad" role="alert">
@@ -136,32 +143,50 @@ export function ProductDeleteDialog({
         ) : null}
 
         <div className="admin-modal-actions">
-          <button
-            type="button"
-            className="admin-btn"
-            onClick={onClose}
-            disabled={deleting}
-          >
-            Cancel
-          </button>
           {step === 1 ? (
-            <button
-              type="button"
-              className="admin-btn admin-btn-danger"
-              onClick={() => setStep(2)}
-            >
-              Continue to Final Confirmation
-            </button>
+            <>
+              <button
+                type="button"
+                className="admin-btn"
+                onClick={onClose}
+                disabled={deleting}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="admin-btn admin-btn-danger"
+                onClick={() => {
+                  setError("");
+                  setStep(2);
+                }}
+              >
+                Continue to Delete
+              </button>
+            </>
           ) : (
-            <button
-              type="button"
-              className="admin-btn admin-btn-danger"
-              disabled={!idMatches || deleting}
-              onClick={handleConfirmDelete}
-            >
-              <Trash2 size={15} strokeWidth={1.75} aria-hidden="true" />
-              <span>{deleting ? "Deleting…" : "Permanently Delete"}</span>
-            </button>
+            <>
+              <button
+                type="button"
+                className="admin-btn"
+                onClick={() => {
+                  setError("");
+                  setStep(1);
+                }}
+                disabled={deleting}
+              >
+                Back
+              </button>
+              <button
+                type="button"
+                className="admin-btn admin-btn-danger"
+                disabled={deleting}
+                onClick={handleConfirmDelete}
+              >
+                <Trash2 size={15} strokeWidth={1.75} aria-hidden="true" />
+                <span>{deleting ? "Deleting…" : "Permanently Delete"}</span>
+              </button>
+            </>
           )}
         </div>
       </div>

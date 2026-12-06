@@ -55,6 +55,7 @@ Only introduce automated tests if the project owner explicitly requests them.
 - Ensure all new customer-facing pages and states feel like native extensions of Tripleo's existing design.
 - Do not introduce unnecessary marketing copy, promotional sections, or decorative elements.
 - Preserve the current The King-Gallery Admin Dashboard design and UX/UI. Do not replace it with Tripleo's admin design.
+- Keep universities text-only in both storefront and admin UI (no university logo/cover upload controls; retain database columns for compatibility) and use simple two-step button confirmations for destructive admin deletions rather than typed slug/ID inputs.
 - Preserve the existing architecture, business logic, security controls, and Light/Dark/System theme system.
 - Apply these design standards to all future development phases.
 

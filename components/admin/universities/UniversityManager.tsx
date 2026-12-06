@@ -15,7 +15,6 @@ import {
   Trash2,
   X
 } from "lucide-react";
-import { UniversityArtworkControl } from "@/components/admin/universities/UniversityArtworkControl";
 import { UniversityDeleteDialog } from "@/components/admin/universities/UniversityDeleteDialog";
 import { UniversityFormDialog } from "@/components/admin/universities/UniversityFormDialog";
 import type { AdminUniversityRecord } from "@/lib/server/supabase/university-admin-repository";
@@ -192,8 +191,8 @@ export function UniversityManager({
           <p className="eyebrow">Catalog Hierarchy — Level 1</p>
           <h2 className="display-md">Universities ({universities.length})</h2>
           <p className="body-sm flush-bottom">
-            Create, edit, reorder, activate/deactivate, and upload campus
-            artwork. Drag cards or use the Up/Down buttons to reorder.
+            Create, edit, reorder, and activate or deactivate campuses. Drag
+            cards or use the Up/Down buttons to reorder.
           </p>
         </div>
 
@@ -414,25 +413,6 @@ export function UniversityManager({
                       <span>Delete</span>
                     </button>
                   </div>
-                </div>
-
-                <div className="uni-artwork-grid">
-                  <UniversityArtworkControl
-                    universityId={university.id}
-                    universityName={university.nameEn}
-                    slot="logo"
-                    currentUrl={university.logoUrl}
-                    disabled={isRowBusy}
-                    onUpdated={refreshUniversities}
-                  />
-                  <UniversityArtworkControl
-                    universityId={university.id}
-                    universityName={university.nameEn}
-                    slot="cover"
-                    currentUrl={university.coverImageUrl}
-                    disabled={isRowBusy}
-                    onUpdated={refreshUniversities}
-                  />
                 </div>
               </article>
             );

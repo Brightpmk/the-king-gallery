@@ -1,6 +1,6 @@
 # The King-Gallery — Development Roadmap
 
-Status: Phase 0 baseline complete; Phase 1 foundation complete; Phase 2 database and core business services complete and live-verified; Phase 2.5 light and dark theme foundation complete; Phase 3 admin catalog and store settings complete; Phase 4 storefront, persistent cart, and jersey customization complete (revised to replicate Tripleo's storefront design template across Phases 4A & 4B; interactive browser, Lighthouse mobile baseline, and live Blob media checks pending owner verification). Read AGENTS.md, PROJECT_SPEC.md and ARCHITECTURE.md before each phase. Tripleo is the primary storefront design template for all storefront/checkout/tracking phases while remaining strictly read-only. Do not proceed beyond current phase until owner approves it. No automated test code of any kind.
+Status: Phase 0 baseline complete; Phase 1 foundation complete; Phase 2 database and core business services complete and live-verified; Phase 2.5 light and dark theme foundation complete; Phase 3 admin catalog and store settings complete; Phase 4 storefront, persistent cart, and jersey customization complete; Phase 4.5 UX/UI polish, Tripleo-parity collection shop, and admin simplification complete (interactive browser, Lighthouse mobile baseline, and live Blob media checks pending owner verification). Read AGENTS.md, PROJECT_SPEC.md and ARCHITECTURE.md before each phase. Tripleo is the primary storefront design template for all storefront/checkout/tracking phases while remaining strictly read-only. Do not proceed beyond current phase until owner approves it. No automated test code of any kind.
 
 ## Workflow for every phase
 
@@ -73,6 +73,17 @@ Goal: customer can browse real catalog, build a valid persistent cart, and compl
 Acceptance: manual deep links, refresh/back, invalid slugs, hidden/closed catalog, price updates, gallery swipe/lightbox, responsive single-column mobile product cards, keyboard navigation, cart persistence and cross-university confirmation. Verify no overflow and usable 320px widths. Manual Lighthouse baseline on homepage/catalog/detail; record actual results. Lint/typecheck/build.
 
 Suggested commit: `feat: build storefront and persistent cart`
+
+## Phase 4.5 — UX/UI Polish & Simplification (complete)
+
+Goal: bring the Collection Shop and customer-facing flow to full Tripleo parity and simplify admin catalog operations before Phase 5 checkout.
+
+- [x] **Collection Shop Page — Tripleo Parity:** Rebuilt `/shop/[university]/[collection]` (`CollectionShopView.tsx`) to replicate Tripleo's 4-area `.product-card` (`media`, `info`, `sizes`, `action`) with 1 card per row on mobile (`< 640px`), 2 on tablet, 3 on desktop; direct size selection with per-size surcharge markers (`+40`), dynamically updated price and surcharge breakdown on every card, Tripleo `.qty` stepper with `.qty-input`, direct `Add to cart` (`Added ✓`) button reusing persistent cart, university-switch confirmation, and order quantity bounds, clickable gallery links to `/products/[productId]`, closed-collection state (`View gallery`), sibling collection tabs, `SizeChartModal`, and sticky `View cart` action bar; jersey customization remains strictly separate after `/cart`.
+- [x] **Unified Storefront Step Progress & Polish:** Added shared Tripleo-aligned `StoreStepProgress` (`University → Collection → Shop → Cart → Customize → Details → Payment → Review`) across `/shop/[university]`, `/shop/[university]/[collection]`, `/cart`, and `/checkout/customize`; removed obsolete `CheckoutStepBar`; aligned `ProductPurchasePanel` (`.qty-input`, `+surcharge` markers, `Add to cart`) and `CartView` (`contain`-framed media, clean alert spacing) with Tripleo's presentation while keeping homepage university cards compact and text-only and maintaining full Light/Dark/System semantic token compliance.
+- [x] **Admin Simplification (King-Gallery Admin Design Preserved):** Removed university logo and cover upload/preview/replace/remove UI (`UniversityArtworkControl.tsx`), unused `/api/admin/universities/[id]/artwork` route, and unused university artwork upload/remove service functions while keeping DB columns (`logo_url`, `cover_image_url`) and cascade cleanup compatible without destructive migrations; retained collection covers, size charts, product galleries, and payment QR management; replaced typed slug/ID delete confirmation inputs across `UniversityDeleteDialog`, `CollectionDeleteDialog`, and `ProductDeleteDialog` with a clean two-step button confirmation flow identifying the exact entity, cascade consequences, and affected counts.
+- [x] **Documentation & Verification:** Recorded updated standards in `AGENTS.md`, `docs/PROJECT_SPEC.md`, `docs/ARCHITECTURE.md`, and `docs/ROADMAP.md`; validated lint, typecheck, production build, `npm audit`, static token/security checks, and live HTTP/Supabase verification with full cleanup.
+
+Suggested commit: `feat(storefront): align collection shop with Tripleo parity and simplify admin UX`
 
 ## Phase 5 — Checkout, private payment and tracking
 

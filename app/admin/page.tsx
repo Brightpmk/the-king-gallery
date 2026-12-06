@@ -39,7 +39,7 @@ export default async function AdminDashboardPage() {
     <AdminShell title="Dashboard">
       <div className="admin-page-head">
         <div className="admin-page-head-copy">
-          <p className="eyebrow">Admin Catalog &amp; Settings — Phase 3</p>
+          <p className="eyebrow">Admin Catalog &amp; Settings</p>
           <h2 className="display-md">Storefront Catalog Overview</h2>
           <p className="body-sm flush-bottom">
             Manage universities, collections, per-size surcharges, products,

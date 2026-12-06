@@ -11,10 +11,11 @@ type UniversityDeleteDialogProps = {
 };
 
 /**
- * Two-stage destructive confirmation modal per PROJECT_SPEC.md Section 2 & 6:
- * Stage 1 displays exact affected descendant counts (collections, products,
- * pickup points) and explains that historical orders remain preserved.
- * Stage 2 requires typing the university's exact slug before enabling deletion.
+ * Simple two-step destructive confirmation modal:
+ * Step 1 clearly identifies the university, affected cascade counts, and
+ * historical order preservation.
+ * Step 2 confirms permanent deletion with explicit Back / Permanently Delete
+ * actions (no typed slug required).
  */
 export function UniversityDeleteDialog({
   university,
@@ -22,7 +23,6 @@ export function UniversityDeleteDialog({
   onDeleted
 }: UniversityDeleteDialogProps) {
   const [step, setStep] = useState<1 | 2>(1);
-  const [confirmSlug, setConfirmSlug] = useState("");
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState("");
 
@@ -36,13 +36,7 @@ export function UniversityDeleteDialog({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [deleting, onClose]);
 
-  const slugMatches = confirmSlug.trim() === university.slug;
-
   async function handleConfirmDelete() {
-    if (!slugMatches) {
-      return;
-    }
-
     setDeleting(true);
     setError("");
 
@@ -84,10 +78,12 @@ export function UniversityDeleteDialog({
       <div className="admin-modal">
         <div className="admin-modal-head">
           <div>
-            <p className="eyebrow">
-              Permanent Delete — Step {step} of 2
-            </p>
-            <h2 id="delete-university-title">Delete {university.nameEn}?</h2>
+            <p className="eyebrow">{`Permanent Delete — Step ${step} of 2`}</p>
+            <h2 id="delete-university-title">
+              {step === 1
+                ? `Delete ${university.nameEn}?`
+                : `Confirm permanent deletion of ${university.nameEn}`}
+            </h2>
           </div>
           <button
             type="button"
@@ -100,59 +96,59 @@ export function UniversityDeleteDialog({
           </button>
         </div>
 
-        <div className="admin-alert admin-alert-warn">
-          <div style={{ display: "flex", gap: "10px", alignItems: "flex-start" }}>
-            <AlertTriangle
-              size={18}
-              strokeWidth={1.75}
-              aria-hidden="true"
-              style={{ flexShrink: 0, marginTop: "2px" }}
-            />
-            <span>
-              Deleting this university permanently cascades to its catalog
-              collections, products, product galleries, and pickup points.
-              Historical customer order snapshots are never deleted or altered.
-            </span>
-          </div>
-        </div>
+        {step === 1 ? (
+          <>
+            <div className="admin-alert admin-alert-warn">
+              <div className="admin-inline-alert-row">
+                <AlertTriangle
+                  size={18}
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
+                <span>
+                  Deleting <strong>{university.nameEn}</strong> (
+                  {university.nameTh}) permanently cascades to its collections,
+                  products, product galleries, and pickup points. Historical
+                  customer order snapshots are never deleted or altered.
+                </span>
+              </div>
+            </div>
 
-        <div>
-          <p className="admin-label" style={{ marginBottom: "8px" }}>
-            Affected catalog records
-          </p>
-          <div className="admin-delete-counts">
-            <div className="admin-delete-count-box">
-              <strong>{university.collectionCount}</strong>
-              <span>Collections</span>
+            <div>
+              <p className="admin-label" style={{ marginBottom: "8px" }}>
+                Affected catalog records
+              </p>
+              <div className="admin-delete-counts">
+                <div className="admin-delete-count-box">
+                  <strong>{university.collectionCount}</strong>
+                  <span>Collections</span>
+                </div>
+                <div className="admin-delete-count-box">
+                  <strong>{university.productCount}</strong>
+                  <span>Products</span>
+                </div>
+                <div className="admin-delete-count-box">
+                  <strong>{university.pickupPointCount}</strong>
+                  <span>Pickup Points</span>
+                </div>
+              </div>
             </div>
-            <div className="admin-delete-count-box">
-              <strong>{university.productCount}</strong>
-              <span>Products</span>
-            </div>
-            <div className="admin-delete-count-box">
-              <strong>{university.pickupPointCount}</strong>
-              <span>Pickup Points</span>
+          </>
+        ) : (
+          <div className="admin-alert admin-alert-bad">
+            <div className="admin-inline-alert-row">
+              <AlertTriangle size={18} strokeWidth={1.75} aria-hidden="true" />
+              <span>
+                This action cannot be undone. Permanently delete{" "}
+                <strong>{university.nameEn}</strong> (
+                <code>/shop/{university.slug}</code>), including{" "}
+                <strong>{university.collectionCount}</strong> collections,{" "}
+                <strong>{university.productCount}</strong> products, and{" "}
+                <strong>{university.pickupPointCount}</strong> pickup points?
+              </span>
             </div>
           </div>
-        </div>
-
-        {step === 2 ? (
-          <div className="admin-field">
-            <label htmlFor="confirm-delete-slug" className="admin-label">
-              Type <code className="uni-slug-chip">{university.slug}</code> to
-              confirm permanent deletion
-            </label>
-            <input
-              id="confirm-delete-slug"
-              type="text"
-              className="admin-input"
-              placeholder={university.slug}
-              autoFocus
-              value={confirmSlug}
-              onChange={(event) => setConfirmSlug(event.target.value)}
-            />
-          </div>
-        ) : null}
+        )}
 
         {error ? (
           <div className="admin-alert admin-alert-bad" role="alert">
@@ -161,33 +157,50 @@ export function UniversityDeleteDialog({
         ) : null}
 
         <div className="admin-modal-actions">
-          <button
-            type="button"
-            className="admin-btn"
-            onClick={onClose}
-            disabled={deleting}
-          >
-            Cancel
-          </button>
-
           {step === 1 ? (
-            <button
-              type="button"
-              className="admin-btn admin-btn-danger"
-              onClick={() => setStep(2)}
-            >
-              Continue to Final Confirmation
-            </button>
+            <>
+              <button
+                type="button"
+                className="admin-btn"
+                onClick={onClose}
+                disabled={deleting}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="admin-btn admin-btn-danger"
+                onClick={() => {
+                  setError("");
+                  setStep(2);
+                }}
+              >
+                Continue to Delete
+              </button>
+            </>
           ) : (
-            <button
-              type="button"
-              className="admin-btn admin-btn-danger"
-              disabled={!slugMatches || deleting}
-              onClick={handleConfirmDelete}
-            >
-              <Trash2 size={15} strokeWidth={1.75} aria-hidden="true" />
-              <span>{deleting ? "Deleting…" : "Permanently Delete"}</span>
-            </button>
+            <>
+              <button
+                type="button"
+                className="admin-btn"
+                onClick={() => {
+                  setError("");
+                  setStep(1);
+                }}
+                disabled={deleting}
+              >
+                Back
+              </button>
+              <button
+                type="button"
+                className="admin-btn admin-btn-danger"
+                disabled={deleting}
+                onClick={handleConfirmDelete}
+              >
+                <Trash2 size={15} strokeWidth={1.75} aria-hidden="true" />
+                <span>{deleting ? "Deleting…" : "Permanently Delete"}</span>
+              </button>
+            </>
           )}
         </div>
       </div>

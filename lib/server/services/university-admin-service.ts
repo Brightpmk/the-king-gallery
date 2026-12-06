@@ -3,15 +3,10 @@ import "server-only";
 import { isValidSlug, type University } from "@/lib/domain/catalog";
 import { invalidateUniversityCatalogCache } from "@/lib/server/cache/catalog-cache";
 import { NotFoundError, ValidationError } from "@/lib/server/errors";
-import { optimizeCatalogImage } from "@/lib/server/media/image-validation";
 import {
   deleteUniversityWithMediaCleanup,
   type MediaCleanupSummary
 } from "@/lib/server/services/catalog-service";
-import {
-  deletePublicMediaBestEffort,
-  uploadPublicMediaBuffer
-} from "@/lib/server/storage/public-blob";
 import {
   getUniversityById,
   listUniversities,
@@ -19,7 +14,6 @@ import {
 } from "@/lib/server/supabase/catalog-repository";
 import {
   createUniversityRow,
-  filterUnreferencedMediaUrls,
   getNextUniversitySortOrder,
   listAdminUniversitiesWithCounts,
   updateUniversityRow,
@@ -30,8 +24,6 @@ import {
 const MAX_UNIVERSITY_NAME_LENGTH = 120;
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-
-export type UniversityArtworkSlot = "logo" | "cover";
 
 export type CreateUniversityInput = {
   nameTh: string;
@@ -190,111 +182,6 @@ export async function reorderAdminUniversities(
   invalidateUniversityCatalogCache(existing.map((u) => u.slug));
 
   return listAdminUniversitiesWithCounts();
-}
-
-/**
- * Validates, optimizes to WebP, uploads to the dedicated public Vercel Blob
- * store (`universities/{id}/{uuid}.webp`), updates the university row, and
- * cleans up either the newly uploaded Blob on DB failure or the replaced Blob
- * if it is no longer referenced anywhere else.
- */
-export async function uploadUniversityArtwork(params: {
-  universityId: string;
-  slot: UniversityArtworkSlot;
-  file: File | null;
-}): Promise<{ university: University; replacedMediaCleaned: boolean }> {
-  assertUuid(params.universityId);
-
-  if (params.slot !== "logo" && params.slot !== "cover") {
-    throw new ValidationError("Artwork slot must be 'logo' or 'cover'.");
-  }
-
-  const existing = await getUniversityById(params.universityId);
-  if (!existing) {
-    throw new NotFoundError("University not found.");
-  }
-
-  const optimized = await optimizeCatalogImage(params.file, params.slot);
-  const uploaded = await uploadPublicMediaBuffer({
-    namespace: "universities",
-    scopeId: existing.id,
-    buffer: optimized.buffer,
-    mimeType: optimized.mimeType,
-    extension: optimized.extension
-  });
-
-  const previousUrl =
-    params.slot === "logo" ? existing.logoUrl : existing.coverImageUrl;
-
-  let updated: University;
-  try {
-    updated = await updateUniversityRow(
-      existing.id,
-      params.slot === "logo"
-        ? { logoUrl: uploaded.url }
-        : { coverImageUrl: uploaded.url }
-    );
-  } catch (error) {
-    // Compensating cleanup for newly uploaded orphan on DB error.
-    await deletePublicMediaBestEffort(uploaded.url);
-    throw error;
-  }
-
-  let replacedMediaCleaned = false;
-  if (previousUrl && previousUrl !== uploaded.url) {
-    const safeToDelete = await filterUnreferencedMediaUrls([previousUrl]);
-    for (const url of safeToDelete) {
-      const cleanup = await deletePublicMediaBestEffort(url);
-      if (cleanup.status === "deleted") {
-        replacedMediaCleaned = true;
-      }
-    }
-  }
-
-  invalidateUniversityCatalogCache([updated.slug]);
-  return { university: updated, replacedMediaCleaned };
-}
-
-/**
- * Clears a university's logo or cover image (DB-first), then performs
- * reference-safe best-effort Blob cleanup for the removed asset.
- */
-export async function removeUniversityArtwork(params: {
-  universityId: string;
-  slot: UniversityArtworkSlot;
-}): Promise<{ university: University; mediaCleaned: boolean }> {
-  assertUuid(params.universityId);
-
-  if (params.slot !== "logo" && params.slot !== "cover") {
-    throw new ValidationError("Artwork slot must be 'logo' or 'cover'.");
-  }
-
-  const existing = await getUniversityById(params.universityId);
-  if (!existing) {
-    throw new NotFoundError("University not found.");
-  }
-
-  const previousUrl =
-    params.slot === "logo" ? existing.logoUrl : existing.coverImageUrl;
-
-  const updated = await updateUniversityRow(
-    existing.id,
-    params.slot === "logo" ? { logoUrl: null } : { coverImageUrl: null }
-  );
-
-  let mediaCleaned = false;
-  if (previousUrl) {
-    const safeToDelete = await filterUnreferencedMediaUrls([previousUrl]);
-    for (const url of safeToDelete) {
-      const cleanup = await deletePublicMediaBestEffort(url);
-      if (cleanup.status === "deleted") {
-        mediaCleaned = true;
-      }
-    }
-  }
-
-  invalidateUniversityCatalogCache([updated.slug]);
-  return { university: updated, mediaCleaned };
 }
 
 /**
