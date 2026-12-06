@@ -47,6 +47,17 @@ Only introduce automated tests if the project owner explicitly requests them.
 - Never auto-invert product photography, payment QR codes, uploaded artwork, or size charts.
 - Validate both Light and Dark themes during manual UI verification.
 
+## Storefront & Admin Design Standards
+
+- Treat The King-Gallery storefront as an extended version of Tripleo's storefront, with additional pages and functionality rather than a redesigned website.
+- Reuse Tripleo's existing storefront UX/UI and presentation code as closely as possible across all current and future customer-facing pages (including storefront browsing, cart, customization, checkout, and public order tracking).
+- Introduce new UI elements only when required by The King-Gallery's additional functionality.
+- Ensure all new customer-facing pages and states feel like native extensions of Tripleo's existing design.
+- Do not introduce unnecessary marketing copy, promotional sections, or decorative elements.
+- Preserve the current The King-Gallery Admin Dashboard design and UX/UI. Do not replace it with Tripleo's admin design.
+- Preserve the existing architecture, business logic, security controls, and Light/Dark/System theme system.
+- Apply these design standards to all future development phases.
+
 ## Development Workflow
 
 - Follow the project specification and development roadmap.

@@ -72,7 +72,7 @@ Goal: customer can browse real catalog, build a valid persistent cart, and compl
 
 Acceptance: manual deep links, refresh/back, invalid slugs, hidden/closed catalog, price updates, gallery swipe/lightbox, responsive single-column mobile product cards, keyboard navigation, cart persistence and cross-university confirmation. Verify no overflow and usable 320px widths. Manual Lighthouse baseline on homepage/catalog/detail; record actual results. Lint/typecheck/build.
 
-Suggested commit: `feat: build luxury storefront and persistent cart`
+Suggested commit: `feat: build storefront and persistent cart`
 
 ## Phase 5 — Checkout, private payment and tracking
 
