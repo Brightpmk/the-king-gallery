@@ -469,3 +469,39 @@ export async function findOrdersForPublicTracking(params: {
     hasMore: from + projected.length < totalCount
   };
 }
+
+/**
+ * Resolves the opaque private payment slip reference for a single order.
+ * Strictly for authenticated staff verification routes; never exposed publicly.
+ */
+export async function findOrderSlipRefByOrderId(
+  orderId: string
+): Promise<{ orderId: string; slipFileId: string | null } | null> {
+  const client = getSupabaseServiceClient();
+  const { data, error } = await client
+    .from("orders")
+    .select("order_id, slip_file_id")
+    .eq("order_id", orderId)
+    .maybeSingle();
+
+  if (error) {
+    console.error(
+      "Order slip reference lookup failed",
+      extractSafeDatabaseDiagnostics(error, "find-order-slip-ref")
+    );
+    throw new DatabaseError("Unable to load payment slip reference.", error);
+  }
+
+  if (!data) {
+    return null;
+  }
+
+  const row = data as unknown as {
+    order_id: string;
+    slip_file_id: string | null;
+  };
+  return {
+    orderId: row.order_id,
+    slipFileId: typeof row.slip_file_id === "string" ? row.slip_file_id : null
+  };
+}

@@ -7,11 +7,13 @@ import { BRAND } from "@/lib/domain/brand";
 type SiteHeaderProps = {
   universityLabel?: string;
   universityTitle?: string;
+  hideCart?: boolean;
 };
 
 export function SiteHeader({
   universityLabel,
-  universityTitle
+  universityTitle,
+  hideCart = false
 }: SiteHeaderProps = {}) {
   return (
     <header className="site-header">
@@ -37,7 +39,7 @@ export function SiteHeader({
           <span className="track-nav-label">ติดตามคำสั่งซื้อ</span>
         </Link>
 
-        <HeaderCartLink />
+        {!hideCart ? <HeaderCartLink /> : null}
 
         <ThemeSwitcher />
       </nav>
