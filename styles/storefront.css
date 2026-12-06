@@ -403,7 +403,7 @@
 
 .progress-step:disabled,
 .progress-step[aria-disabled="true"] {
-  opacity: 0.38;
+  color: var(--ink-3);
   cursor: default;
 }
 

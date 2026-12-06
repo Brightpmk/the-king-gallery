@@ -30,9 +30,44 @@ export type AdminDataQueryParams = {
   pageSize?: number;
 };
 
+type SharedCatalogLookup = {
+  unis: Array<Record<string, unknown>>;
+  cols: Array<Record<string, unknown>>;
+};
+
+async function fetchCatalogLookup(): Promise<SharedCatalogLookup> {
+  const client = getSupabaseServiceClient();
+  const [{ data: unis, error: uniError }, { data: cols, error: colError }] =
+    await Promise.all([
+      client
+        .from("universities")
+        .select("id, slug, name_en, name_th, active, sort_order")
+        .order("sort_order", { ascending: true }),
+      client
+        .from("collections")
+        .select(
+          "id, university_id, slug, name, active, show_when_closed, default_price_thb, sort_order"
+        )
+        .order("sort_order", { ascending: true })
+    ]);
+
+  if (uniError) {
+    throw new DatabaseError("Unable to load universities table.", uniError);
+  }
+  if (colError) {
+    throw new DatabaseError("Unable to load collections table.", colError);
+  }
+
+  return {
+    unis: (unis ?? []) as Array<Record<string, unknown>>,
+    cols: (cols ?? []) as Array<Record<string, unknown>>
+  };
+}
+
 async function fetchAllRowsForTable(
   table: AdminDataTableId,
-  dateRange: { dateFrom?: string; dateTo?: string } = {}
+  dateRange: { dateFrom?: string; dateTo?: string } = {},
+  sharedCatalogPromise?: Promise<SharedCatalogLookup>
 ): Promise<AdminDataRow[]> {
   const client = getSupabaseServiceClient();
   const { fromIso, toExclusiveIso } = bangkokDateRangeToUtcBounds(
@@ -192,30 +227,19 @@ async function fetchAllRowsForTable(
   }
 
   // Catalog tables (universities, collections, products, pickup_points)
-  const [{ data: unis }, { data: cols }] = await Promise.all([
-    client
-      .from("universities")
-      .select("id, slug, name_en, name_th, active, sort_order")
-      .order("sort_order", { ascending: true }),
-    client
-      .from("collections")
-      .select(
-        "id, university_id, slug, name, active, show_when_closed, default_price_thb, sort_order"
-      )
-      .order("sort_order", { ascending: true })
-  ]);
+  const { unis, cols } = await (sharedCatalogPromise ?? fetchCatalogLookup());
 
   const uniNameById = new Map<string, string>();
-  for (const u of (unis ?? []) as Array<{ id: string; name_en: string }>) {
-    uniNameById.set(u.id, u.name_en);
+  for (const u of unis) {
+    uniNameById.set(String(u.id), String(u.name_en ?? ""));
   }
   const colNameById = new Map<string, string>();
-  for (const c of (cols ?? []) as Array<{ id: string; name: string }>) {
-    colNameById.set(c.id, c.name);
+  for (const c of cols) {
+    colNameById.set(String(c.id), String(c.name ?? ""));
   }
 
   if (table === "universities") {
-    return ((unis ?? []) as Array<Record<string, unknown>>).map((u) => ({
+    return unis.map((u) => ({
       slug: String(u.slug ?? ""),
       name_en: String(u.name_en ?? ""),
       name_th: String(u.name_th ?? ""),
@@ -225,7 +249,7 @@ async function fetchAllRowsForTable(
   }
 
   if (table === "collections") {
-    return ((cols ?? []) as Array<Record<string, unknown>>).map((c) => ({
+    return cols.map((c) => ({
       university_name_en: uniNameById.get(String(c.university_id)) ?? "",
       slug: String(c.slug ?? ""),
       name: String(c.name ?? ""),
@@ -378,10 +402,13 @@ export async function generateAdminDataWorkbookBuffer(dateRange: {
   workbook.creator = "The King-Gallery";
   workbook.created = new Date(loadedAt);
 
+  // Share a single catalog lookup across all 4 catalog worksheets to avoid
+  // redundant round-trips when generating the full multi-sheet workbook.
+  const sharedCatalogPromise = fetchCatalogLookup();
   const tablesData = await Promise.all(
     ADMIN_DATA_TABLE_IDS.map(async (id) => ({
       id,
-      rows: await fetchAllRowsForTable(id, dateRange)
+      rows: await fetchAllRowsForTable(id, dateRange, sharedCatalogPromise)
     }))
   );
 
