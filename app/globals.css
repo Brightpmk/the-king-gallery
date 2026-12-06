@@ -1,9 +1,10 @@
 /* ==========================================================================
    The King-Gallery — Global Stylesheet Entrypoint
-   Import order is intentional: tokens -> base -> typography -> layout.
+   Import order is intentional: tokens -> base -> typography -> layout -> storefront.
    ========================================================================== */
 
 @import "../styles/tokens.css";
 @import "../styles/base.css";
 @import "../styles/typography.css";
 @import "../styles/layout.css";
+@import "../styles/storefront.css";

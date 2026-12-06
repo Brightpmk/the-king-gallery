@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { CartProvider } from "@/components/CartProvider";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { BRAND } from "@/lib/domain/brand";
 import { buildThemeInitScript } from "@/lib/theme";
@@ -36,10 +37,12 @@ export default function RootLayout({
       </head>
       <body>
         <ThemeProvider>
-          <a href="#main-content" className="skip-link th-cta">
-            ข้ามไปยังเนื้อหาหลัก
-          </a>
-          <div className="app-shell">{children}</div>
+          <CartProvider>
+            <a href="#main-content" className="skip-link th-cta">
+              ข้ามไปยังเนื้อหาหลัก
+            </a>
+            <div className="app-shell">{children}</div>
+          </CartProvider>
         </ThemeProvider>
       </body>
     </html>

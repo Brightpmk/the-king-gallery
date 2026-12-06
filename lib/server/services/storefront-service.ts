@@ -1,0 +1,382 @@
+import "server-only";
+
+import { unstable_cache } from "next/cache";
+import { cache } from "react";
+import {
+  isCollectionVisibleOnStorefront,
+  isProductPurchasable,
+  isValidProductId,
+  isValidSlug,
+  resolveSizeSurchargeMap,
+  type Collection,
+  type Product,
+  type SizeSurchargeMap,
+  type University
+} from "@/lib/domain/catalog";
+import { SERVER_MAX_JERSEYS_PER_ORDER_CEILING } from "@/lib/domain/customization";
+import { CATALOG_CACHE_TAGS } from "@/lib/server/cache/catalog-cache";
+import {
+  getCollectionBySlug,
+  getCollectionsByIds,
+  getProductByPublicId,
+  getProductsByPublicIds,
+  getSizeSurchargesByCollectionIds,
+  getStoreSettings,
+  getUniversityById,
+  getUniversityBySlug,
+  listCollectionsByUniversity,
+  listProductsByCollection,
+  listUniversities
+} from "@/lib/server/supabase/catalog-repository";
+import type {
+  StoreCartProductStatus,
+  StoreCollectionDetail,
+  StoreCollectionSummary,
+  StoreCollectionView,
+  StoreHomeView,
+  StoreOrderRules,
+  StoreProductSummary,
+  StoreProductView,
+  StoreUniversity,
+  StoreUniversityView
+} from "@/lib/storefront/types";
+
+/**
+ * Public storefront read models.
+ *
+ * Every loader is wrapped in `unstable_cache` tagged with the shared catalog
+ * tags invalidated by admin mutations (`catalog`, plus scoped tags), with a
+ * bounded time-based safety net. React `cache` deduplicates calls between
+ * `generateMetadata` and the page within one render.
+ */
+
+const STORE_REVALIDATE_SECONDS = 300;
+export const MAX_CART_VALIDATION_PRODUCTS = 100;
+
+function toStoreUniversity(university: University): StoreUniversity {
+  return {
+    id: university.id,
+    slug: university.slug,
+    nameTh: university.nameTh,
+    nameEn: university.nameEn,
+    logoUrl: university.logoUrl,
+    coverImageUrl: university.coverImageUrl
+  };
+}
+
+function toCollectionSummary(
+  university: University,
+  collection: Collection
+): StoreCollectionSummary {
+  return {
+    id: collection.id,
+    slug: collection.slug,
+    name: collection.name,
+    description: collection.description,
+    coverImageUrl: collection.coverImageUrl,
+    purchasable: university.active && collection.active
+  };
+}
+
+function toCollectionDetail(
+  university: University,
+  collection: Collection
+): StoreCollectionDetail {
+  return {
+    ...toCollectionSummary(university, collection),
+    sizeChartImageUrl: collection.sizeChartImageUrl
+  };
+}
+
+function toProductSummary(
+  product: Product,
+  surcharges: SizeSurchargeMap
+): StoreProductSummary {
+  const sizeFees = product.availableSizes.map((size) => surcharges[size] ?? 0);
+  const minFee = sizeFees.length > 0 ? Math.min(...sizeFees) : 0;
+  return {
+    productId: product.productId,
+    name: product.name,
+    color: product.color,
+    basePriceThb: product.basePriceThb,
+    fromPriceThb: product.basePriceThb + minFee,
+    hasSizeSurcharge: sizeFees.some((fee) => fee > 0),
+    coverImageUrl: product.coverImageUrl,
+    availableSizes: product.availableSizes
+  };
+}
+
+// ── Homepage ────────────────────────────────────────────────────────────────
+
+const loadStoreHome = unstable_cache(
+  async (): Promise<StoreHomeView> => {
+    const universities = await listUniversities({ activeOnly: true });
+    return { universities: universities.map(toStoreUniversity) };
+  },
+  ["store-home-v1"],
+  {
+    tags: [CATALOG_CACHE_TAGS.all, CATALOG_CACHE_TAGS.universities],
+    revalidate: STORE_REVALIDATE_SECONDS
+  }
+);
+
+export const getStoreHome = cache(() => loadStoreHome());
+
+// ── University (collection selector) ────────────────────────────────────────
+
+export const getStoreUniversity = cache(
+  async (universitySlug: string): Promise<StoreUniversityView | null> => {
+    if (!isValidSlug(universitySlug)) {
+      return null;
+    }
+
+    return unstable_cache(
+      async (): Promise<StoreUniversityView | null> => {
+        const university = await getUniversityBySlug(universitySlug);
+        if (!university || !university.active) {
+          return null;
+        }
+
+        const collections = await listCollectionsByUniversity(university.id);
+        return {
+          university: toStoreUniversity(university),
+          collections: collections
+            .filter((c) => isCollectionVisibleOnStorefront(university, c))
+            .map((c) => toCollectionSummary(university, c))
+        };
+      },
+      ["store-university-v1", universitySlug],
+      {
+        tags: [
+          CATALOG_CACHE_TAGS.all,
+          CATALOG_CACHE_TAGS.university(universitySlug)
+        ],
+        revalidate: STORE_REVALIDATE_SECONDS
+      }
+    )();
+  }
+);
+
+// ── Collection shop ─────────────────────────────────────────────────────────
+
+export const getStoreCollection = cache(
+  async (
+    universitySlug: string,
+    collectionSlug: string
+  ): Promise<StoreCollectionView | null> => {
+    if (!isValidSlug(universitySlug) || !isValidSlug(collectionSlug)) {
+      return null;
+    }
+
+    return unstable_cache(
+      async (): Promise<StoreCollectionView | null> => {
+        const university = await getUniversityBySlug(universitySlug);
+        if (!university || !university.active) {
+          return null;
+        }
+
+        const [collection, allCollections] = await Promise.all([
+          getCollectionBySlug(university.id, collectionSlug),
+          listCollectionsByUniversity(university.id)
+        ]);
+        if (!collection || !isCollectionVisibleOnStorefront(university, collection)) {
+          return null;
+        }
+
+        const [products, surchargeMap] = await Promise.all([
+          listProductsByCollection(collection.id, { activeOnly: true }),
+          getSizeSurchargesByCollectionIds([collection.id])
+        ]);
+        const sizeSurcharges =
+          surchargeMap.get(collection.id) ?? resolveSizeSurchargeMap(null);
+
+        return {
+          university: toStoreUniversity(university),
+          collection: toCollectionDetail(university, collection),
+          siblings: allCollections
+            .filter((c) => isCollectionVisibleOnStorefront(university, c))
+            .map((c) => ({
+              slug: c.slug,
+              name: c.name,
+              purchasable: university.active && c.active
+            })),
+          sizeSurcharges,
+          products: products.map((p) => toProductSummary(p, sizeSurcharges))
+        };
+      },
+      ["store-collection-v1", universitySlug, collectionSlug],
+      {
+        tags: [
+          CATALOG_CACHE_TAGS.all,
+          CATALOG_CACHE_TAGS.university(universitySlug),
+          CATALOG_CACHE_TAGS.collection(universitySlug, collectionSlug)
+        ],
+        revalidate: STORE_REVALIDATE_SECONDS
+      }
+    )();
+  }
+);
+
+// ── Product detail ──────────────────────────────────────────────────────────
+
+export const getStoreProduct = cache(
+  async (productId: string): Promise<StoreProductView | null> => {
+    if (!isValidProductId(productId)) {
+      return null;
+    }
+
+    return unstable_cache(
+      async (): Promise<StoreProductView | null> => {
+        const product = await getProductByPublicId(productId);
+        if (!product || !product.active) {
+          return null;
+        }
+
+        const collection = (await getCollectionsByIds([product.collectionId])).get(
+          product.collectionId
+        );
+        if (!collection) {
+          return null;
+        }
+
+        const university = await getUniversityById(collection.universityId);
+        if (
+          !university ||
+          !university.active ||
+          !isCollectionVisibleOnStorefront(university, collection)
+        ) {
+          return null;
+        }
+
+        const surchargeMap = await getSizeSurchargesByCollectionIds([collection.id]);
+        const galleryUrls = product.images.map((image) => image.imageUrl);
+        const images =
+          galleryUrls.length > 0
+            ? galleryUrls
+            : product.coverImageUrl
+              ? [product.coverImageUrl]
+              : [];
+
+        return {
+          university: toStoreUniversity(university),
+          collection: toCollectionDetail(university, collection),
+          product: {
+            productId: product.productId,
+            name: product.name,
+            color: product.color,
+            description: product.description,
+            basePriceThb: product.basePriceThb,
+            availableSizes: product.availableSizes,
+            images
+          },
+          sizeSurcharges:
+            surchargeMap.get(collection.id) ?? resolveSizeSurchargeMap(null),
+          purchasable: isProductPurchasable(university, collection, product)
+        };
+      },
+      ["store-product-v1", productId],
+      {
+        tags: [CATALOG_CACHE_TAGS.all, CATALOG_CACHE_TAGS.product(productId)],
+        revalidate: STORE_REVALIDATE_SECONDS
+      }
+    )();
+  }
+);
+
+// ── Public order rules (display only; server re-checks at submission) ───────
+
+const loadStoreOrderRules = unstable_cache(
+  async (): Promise<StoreOrderRules> => {
+    const settings = await getStoreSettings();
+    return {
+      maxOrderQuantity: settings.maxOrderQuantity,
+      serverMaxJerseys: SERVER_MAX_JERSEYS_PER_ORDER_CEILING,
+      shippingRates: settings.shippingRates,
+      quantityDiscount: settings.quantityDiscount
+    };
+  },
+  ["store-order-rules-v1"],
+  {
+    tags: [CATALOG_CACHE_TAGS.all, CATALOG_CACHE_TAGS.settings],
+    revalidate: STORE_REVALIDATE_SECONDS
+  }
+);
+
+export const getStoreOrderRules = cache(() => loadStoreOrderRules());
+
+// ── Stale cart reconciliation (uncached, authoritative live reads) ──────────
+
+/**
+ * Resolves the current public status of products referenced by a device-local
+ * cart. Products whose own record or ancestors are inactive or hidden resolve
+ * as `unavailable`; visible-but-closed collections resolve as `closed`.
+ * Display-only: order submission must independently re-validate everything.
+ */
+export async function resolveCartProductStatuses(
+  rawProductIds: readonly string[]
+): Promise<Record<string, StoreCartProductStatus>> {
+  const productIds = Array.from(
+    new Set(rawProductIds.filter((id) => isValidProductId(id)))
+  ).slice(0, MAX_CART_VALIDATION_PRODUCTS);
+
+  const result: Record<string, StoreCartProductStatus> = {};
+  for (const id of productIds) {
+    result[id] = { status: "unavailable", productId: id };
+  }
+  if (productIds.length === 0) {
+    return result;
+  }
+
+  const products = await getProductsByPublicIds(productIds);
+  const activeProducts = Array.from(products.values()).filter((p) => p.active);
+  const collectionIds = activeProducts.map((p) => p.collectionId);
+
+  const [collections, surchargeMap, universities] = await Promise.all([
+    getCollectionsByIds(collectionIds),
+    getSizeSurchargesByCollectionIds(collectionIds),
+    listUniversities()
+  ]);
+  const universityById = new Map(universities.map((u) => [u.id, u]));
+
+  for (const product of activeProducts) {
+    const collection = collections.get(product.collectionId);
+    const university = collection
+      ? universityById.get(collection.universityId)
+      : undefined;
+    if (
+      !collection ||
+      !university ||
+      !university.active ||
+      !isCollectionVisibleOnStorefront(university, collection)
+    ) {
+      continue;
+    }
+
+    result[product.productId] = {
+      status: isProductPurchasable(university, collection, product)
+        ? "available"
+        : "closed",
+      productId: product.productId,
+      name: product.name,
+      color: product.color,
+      basePriceThb: product.basePriceThb,
+      availableSizes: product.availableSizes,
+      sizeSurcharges:
+        surchargeMap.get(collection.id) ?? resolveSizeSurchargeMap(null),
+      coverImageUrl: product.coverImageUrl,
+      collection: {
+        id: collection.id,
+        slug: collection.slug,
+        name: collection.name
+      },
+      university: {
+        id: university.id,
+        slug: university.slug,
+        nameEn: university.nameEn,
+        nameTh: university.nameTh
+      }
+    };
+  }
+
+  return result;
+}
