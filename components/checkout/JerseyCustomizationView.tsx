@@ -350,7 +350,7 @@ export function JerseyCustomizationView({
                       autoComplete="off"
                       spellCheck={false}
                       className="field-input"
-                      placeholder="เช่น SOMCHAI หรือ KING 09"
+                      placeholder="เช่น SOMCHAI หรือ KING"
                       aria-invalid={showNameError ? "true" : "false"}
                       aria-describedby={
                         showNameError ? `${nameInputId}-err` : undefined
@@ -399,7 +399,7 @@ export function JerseyCustomizationView({
                       autoComplete="off"
                       spellCheck={false}
                       className="field-input"
-                      placeholder="เช่น 07, 00, 99+"
+                      placeholder="เช่น 07, 00, 99"
                       aria-invalid={showNumberError ? "true" : "false"}
                       aria-describedby={
                         showNumberError ? `${numberInputId}-err` : undefined
