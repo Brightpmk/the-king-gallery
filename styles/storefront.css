@@ -15,11 +15,13 @@
   position: sticky;
   top: 0;
   z-index: 60;
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--s-3);
-  height: calc(var(--header-h) + env(safe-area-inset-top));
+  width: 100%;
+  min-height: calc(var(--header-h) + env(safe-area-inset-top));
   padding-top: env(safe-area-inset-top);
   padding-left: max(var(--gutter), env(safe-area-inset-left));
   padding-right: max(var(--gutter), env(safe-area-inset-right));

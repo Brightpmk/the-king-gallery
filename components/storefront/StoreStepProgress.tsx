@@ -61,10 +61,17 @@ export function StoreStepProgress({
   const currentStep = RAIL_STEPS[currentIndex] ?? RAIL_STEPS[0];
 
   useEffect(() => {
-    const active = railRef.current?.querySelector<HTMLElement>(
-      '[aria-current="step"]'
-    );
-    active?.scrollIntoView({ block: "nearest", inline: "center" });
+    const rail = railRef.current;
+    const active = rail?.querySelector<HTMLElement>('[aria-current="step"]');
+    if (!rail || !active) {
+      return;
+    }
+
+    // Center the active step horizontally inside the rail without triggering
+    // vertical document scroll (which could pull top content under the sticky header).
+    const targetLeft =
+      active.offsetLeft - (rail.clientWidth - active.offsetWidth) / 2;
+    rail.scrollTo({ left: Math.max(0, targetLeft), behavior: "auto" });
   }, [current]);
 
   function resolveHref(id: RailStepId, index: number): string | null {

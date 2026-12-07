@@ -11,11 +11,14 @@
 html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
+  overflow-x: clip;
+  scroll-padding-top: calc(
+    var(--header-h) + env(safe-area-inset-top) + var(--s-3)
+  );
 }
 
 body {
   margin: 0;
-  overflow-x: clip;
   background: var(--bg);
   color: var(--ink);
   font-family: var(--font-body);
