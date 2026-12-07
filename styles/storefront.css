@@ -3234,16 +3234,12 @@
 }
 
 .site-footer-brand {
-  display: inline-flex;
-  align-items: center;
-  width: fit-content;
-  margin-bottom: var(--s-2);
+  font-family: var(--font-serif);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
   color: var(--ink);
-  transition: opacity var(--t-1) var(--ease);
-}
-
-.site-footer-brand:active {
-  opacity: 0.65;
 }
 
 .site-footer-note {

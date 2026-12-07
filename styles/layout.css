@@ -34,10 +34,6 @@
   height: 36px;
 }
 
-.brand-logo-footer {
-  height: 46px;
-}
-
 .brand-logo-sidebar {
   height: 44px;
 }
@@ -59,10 +55,6 @@
 @media (min-width: 768px) {
   .brand-logo-header {
     height: 40px;
-  }
-
-  .brand-logo-footer {
-    height: 50px;
   }
 
   .brand-logo-login {

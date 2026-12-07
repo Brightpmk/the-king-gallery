@@ -42,7 +42,7 @@ Only introduce automated tests if the project owner explicitly requests them.
 
 - Both Storefront and Admin are **permanently Light Mode** (`color-scheme: light` regardless of device or browser preference). Do not add Dark Mode, theme switchers, or system-theme overrides.
 - Use semantic Light Mode CSS variables from `styles/tokens.css` instead of hardcoded colors.
-- Use the official owner-supplied **The King-Gallery** logo asset (`public/brand/king-gallery-logo.png` via `components/BrandLogo.tsx`, plus `app/icon.png` and `app/apple-icon.png`) across the storefront header, storefront footer, admin sidebar, admin login page, and browser/app icons. Never invent or redesign the supplied logo.
+- Use the official owner-supplied **The King-Gallery** logo asset (`public/brand/king-gallery-logo.png` via `components/BrandLogo.tsx`, plus `app/icon.png` and `app/apple-icon.png`) across the storefront header, admin sidebar, admin login page, and browser/app icons (the storefront footer uses the text-based `THE KING-GALLERY` brand name). Never invent or redesign the supplied logo.
 - Always preserve original colors, transparency, proportions, and clarity for the store logo, product photography, payment QR codes, uploaded artwork, and size charts.
 
 ## Storefront & Admin Design Standards

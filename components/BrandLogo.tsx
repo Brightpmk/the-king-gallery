@@ -1,7 +1,7 @@
 import Image from "next/image";
 import { BRAND } from "@/lib/domain/brand";
 
-export type BrandLogoVariant = "header" | "footer" | "sidebar" | "login";
+export type BrandLogoVariant = "header" | "sidebar" | "login";
 
 type BrandLogoProps = {
   variant?: BrandLogoVariant;
