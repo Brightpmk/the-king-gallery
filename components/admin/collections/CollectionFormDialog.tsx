@@ -1,8 +1,18 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { X } from "lucide-react";
-import type { SizeSurchargeMap } from "@/lib/domain/catalog";
+import { ImageIcon, X } from "lucide-react";
+import { StoreImage } from "@/components/StoreImage";
+import {
+  DEFAULT_COLLECTION_COVER_DISPLAY,
+  DEFAULT_PRODUCT_CARD_DISPLAY,
+  IMAGE_ASPECT_RATIO_OPTIONS,
+  IMAGE_FIT_MODE_OPTIONS,
+  getCssAspectRatio,
+  type ImageAspectRatio,
+  type ImageFitMode,
+  type SizeSurchargeMap
+} from "@/lib/domain/catalog";
 import { JERSEY_SIZES, type JerseySize } from "@/lib/domain/sizes";
 import type { AdminCollectionRecord } from "@/lib/server/supabase/collection-admin-repository";
 
@@ -52,6 +62,21 @@ export function CollectionFormDialog({
   const [active, setActive] = useState(collection?.active ?? false);
   const [showWhenClosed, setShowWhenClosed] = useState(
     collection?.showWhenClosed ?? false
+  );
+  const [coverAspectRatio, setCoverAspectRatio] = useState<ImageAspectRatio>(
+    collection?.coverImageAspectRatio ??
+      DEFAULT_COLLECTION_COVER_DISPLAY.aspectRatio
+  );
+  const [coverFit, setCoverFit] = useState<ImageFitMode>(
+    collection?.coverImageFit ?? DEFAULT_COLLECTION_COVER_DISPLAY.fit
+  );
+  const [productAspectRatio, setProductAspectRatio] =
+    useState<ImageAspectRatio>(
+      collection?.productImageAspectRatio ??
+        DEFAULT_PRODUCT_CARD_DISPLAY.aspectRatio
+    );
+  const [productFit, setProductFit] = useState<ImageFitMode>(
+    collection?.productImageFit ?? DEFAULT_PRODUCT_CARD_DISPLAY.fit
   );
   const [surcharges, setSurcharges] = useState<Record<JerseySize, string>>(
     () => {
@@ -114,6 +139,10 @@ export function CollectionFormDialog({
           defaultPriceThb: Number(priceInput),
           active,
           showWhenClosed,
+          coverImageAspectRatio: coverAspectRatio,
+          coverImageFit: coverFit,
+          productImageAspectRatio: productAspectRatio,
+          productImageFit: productFit,
           sizeSurcharges: surchargeNumbers
         })
       });
@@ -297,6 +326,50 @@ export function CollectionFormDialog({
           </div>
 
           <div className="admin-field">
+            <span className="admin-label">Image Display Settings</span>
+            <p className="caption flush-bottom">
+              Control storefront framing for this collection&apos;s cover card
+              and product cards without modifying uploaded image files. Product
+              detail galleries and fullscreen viewers always display complete
+              images.
+            </p>
+
+            <div className="display-settings-grid">
+              <ImageDisplayConfigCard
+                idPrefix="col-cover"
+                title="Collection Cover Display"
+                subtitle="Shown on the university collection selector"
+                aspectRatio={coverAspectRatio}
+                fit={coverFit}
+                onAspectRatioChange={setCoverAspectRatio}
+                onFitChange={setCoverFit}
+                previewImageUrl={collection?.coverImageUrl ?? null}
+                previewTitle={name.trim() || "Collection Name"}
+                previewMeta="Collection Card"
+                emptyHint="Upload a collection cover image after saving to preview with your own artwork."
+                aspectError={fieldErrors.coverImageAspectRatio}
+                fitError={fieldErrors.coverImageFit}
+              />
+
+              <ImageDisplayConfigCard
+                idPrefix="col-product"
+                title="Product Card Image Display"
+                subtitle="Applied to all product cards in this collection"
+                aspectRatio={productAspectRatio}
+                fit={productFit}
+                onAspectRatioChange={setProductAspectRatio}
+                onFitChange={setProductFit}
+                previewImageUrl={collection?.sampleProductImageUrl ?? null}
+                previewTitle="Sample Jersey Design"
+                previewMeta={`฿${priceInput || defaultPriceThb || 450}`}
+                emptyHint="Add a product with an uploaded photo to preview with a real jersey image."
+                aspectError={fieldErrors.productImageAspectRatio}
+                fitError={fieldErrors.productImageFit}
+              />
+            </div>
+          </div>
+
+          <div className="admin-field">
             <span className="admin-label">
               Per-Size Surcharges (Integer THB, XS–10XL)
             </span>
@@ -363,6 +436,136 @@ export function CollectionFormDialog({
             </button>
           </div>
         </form>
+      </div>
+    </div>
+  );
+}
+
+type ImageDisplayConfigCardProps = {
+  idPrefix: string;
+  title: string;
+  subtitle: string;
+  aspectRatio: ImageAspectRatio;
+  fit: ImageFitMode;
+  onAspectRatioChange: (next: ImageAspectRatio) => void;
+  onFitChange: (next: ImageFitMode) => void;
+  previewImageUrl: string | null;
+  previewTitle: string;
+  previewMeta: string;
+  emptyHint: string;
+  aspectError?: string;
+  fitError?: string;
+};
+
+function ImageDisplayConfigCard({
+  idPrefix,
+  title,
+  subtitle,
+  aspectRatio,
+  fit,
+  onAspectRatioChange,
+  onFitChange,
+  previewImageUrl,
+  previewTitle,
+  previewMeta,
+  emptyHint,
+  aspectError,
+  fitError
+}: ImageDisplayConfigCardProps) {
+  const isAuto = aspectRatio === "auto";
+  const cssRatio = getCssAspectRatio(aspectRatio);
+
+  return (
+    <div className="display-settings-card">
+      <div className="display-settings-head">
+        <span className="admin-label">{title}</span>
+        <span className="caption">{subtitle}</span>
+      </div>
+
+      <div className="admin-field">
+        <label htmlFor={`${idPrefix}-aspect`} className="caption">
+          Aspect Ratio
+        </label>
+        <select
+          id={`${idPrefix}-aspect`}
+          className="admin-input"
+          value={aspectRatio}
+          onChange={(event) =>
+            onAspectRatioChange(event.target.value as ImageAspectRatio)
+          }
+        >
+          {IMAGE_ASPECT_RATIO_OPTIONS.map((opt) => (
+            <option key={opt.value} value={opt.value}>
+              {opt.label}
+            </option>
+          ))}
+        </select>
+        {aspectError ? <p className="admin-field-error">{aspectError}</p> : null}
+      </div>
+
+      <fieldset className="display-fit-fieldset">
+        <legend className="caption">Image Fit</legend>
+        <div className="display-fit-options">
+          {IMAGE_FIT_MODE_OPTIONS.map((opt) => {
+            const selected = fit === opt.value;
+            return (
+              <label
+                key={opt.value}
+                className={`display-fit-option${selected ? " is-selected" : ""}`}
+              >
+                <input
+                  type="radio"
+                  name={`${idPrefix}-fit`}
+                  value={opt.value}
+                  checked={selected}
+                  onChange={() => onFitChange(opt.value)}
+                />
+                <span className="display-fit-copy">
+                  <span className="display-fit-title">{opt.label}</span>
+                  <span className="caption">{opt.description}</span>
+                </span>
+              </label>
+            );
+          })}
+        </div>
+        {fitError ? <p className="admin-field-error">{fitError}</p> : null}
+      </fieldset>
+
+      <div className="display-preview-wrap">
+        <span className="caption">Live Preview</span>
+        <div className="display-preview-card">
+          <div
+            className="display-preview-media"
+            data-ratio={aspectRatio}
+            data-has-image={previewImageUrl ? "true" : "false"}
+            style={cssRatio ? { aspectRatio: cssRatio } : undefined}
+          >
+            {previewImageUrl ? (
+              <StoreImage
+                src={previewImageUrl}
+                alt={`${title} preview`}
+                sizes="320px"
+                fit={fit}
+                autoAspect={isAuto}
+              />
+            ) : (
+              <div className="display-preview-placeholder" aria-hidden="true">
+                <ImageIcon size={22} strokeWidth={1.5} />
+                <span>
+                  {aspectRatio === "auto" ? "Auto ratio" : aspectRatio} ·{" "}
+                  {fit === "contain" ? "Fit" : "Fill"}
+                </span>
+              </div>
+            )}
+          </div>
+          <div className="display-preview-info">
+            <span className="display-preview-title">{previewTitle}</span>
+            <span className="caption">{previewMeta}</span>
+          </div>
+        </div>
+        {!previewImageUrl ? (
+          <p className="caption flush-bottom">{emptyHint}</p>
+        ) : null}
       </div>
     </div>
   );

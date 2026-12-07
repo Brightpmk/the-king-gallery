@@ -20,6 +20,11 @@ Supabase project.
    Supabase-inherited default `DELETE` on `public.store_settings` and `UPDATE`
    on `public.order_items` from `service_role`, enforcing singleton and
    immutable-snapshot guarantees at the privilege layer.
+5. `20261207000100_collection_image_display.sql` — Adds per-collection
+   storefront image framing columns (`cover_image_aspect_ratio`,
+   `cover_image_fit`, `product_image_aspect_ratio`, `product_image_fit`) with
+   check constraints and safe defaults preserving existing behavior (`16:10` /
+   `cover` for collection covers; `4:3` / `contain` for product cards).
 
 ## Applying Migrations Safely
 

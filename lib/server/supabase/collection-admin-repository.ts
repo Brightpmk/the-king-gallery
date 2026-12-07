@@ -1,8 +1,14 @@
 import "server-only";
 
 import {
+  DEFAULT_COLLECTION_COVER_DISPLAY,
+  DEFAULT_PRODUCT_CARD_DISPLAY,
+  resolveImageAspectRatio,
+  resolveImageFitMode,
   resolveSizeSurchargeMap,
   type Collection,
+  type ImageAspectRatio,
+  type ImageFitMode,
   type SizeSurchargeMap,
   type University
 } from "@/lib/domain/catalog";
@@ -24,6 +30,10 @@ type CollectionRow = {
   description: string | null;
   cover_image_url: string | null;
   size_chart_image_url: string | null;
+  cover_image_aspect_ratio?: string | null;
+  cover_image_fit?: string | null;
+  product_image_aspect_ratio?: string | null;
+  product_image_fit?: string | null;
   default_price_thb: number;
   active: boolean;
   show_when_closed: boolean;
@@ -35,6 +45,7 @@ type CollectionRow = {
 export type AdminCollectionRecord = Collection & {
   sizeSurcharges: SizeSurchargeMap;
   productCount: number;
+  sampleProductImageUrl: string | null;
 };
 
 export type AdminCollectionContext = {
@@ -49,6 +60,10 @@ export type CreateCollectionRowInput = {
   description: string | null;
   coverImageUrl?: string | null;
   sizeChartImageUrl?: string | null;
+  coverImageAspectRatio: ImageAspectRatio;
+  coverImageFit: ImageFitMode;
+  productImageAspectRatio: ImageAspectRatio;
+  productImageFit: ImageFitMode;
   defaultPriceThb: number;
   active: boolean;
   showWhenClosed: boolean;
@@ -61,6 +76,10 @@ export type UpdateCollectionRowInput = {
   description?: string | null;
   coverImageUrl?: string | null;
   sizeChartImageUrl?: string | null;
+  coverImageAspectRatio?: ImageAspectRatio;
+  coverImageFit?: ImageFitMode;
+  productImageAspectRatio?: ImageAspectRatio;
+  productImageFit?: ImageFitMode;
   defaultPriceThb?: number;
   active?: boolean;
   showWhenClosed?: boolean;
@@ -76,6 +95,22 @@ function mapCollectionRow(row: CollectionRow): Collection {
     description: row.description,
     coverImageUrl: row.cover_image_url,
     sizeChartImageUrl: row.size_chart_image_url,
+    coverImageAspectRatio: resolveImageAspectRatio(
+      row.cover_image_aspect_ratio,
+      DEFAULT_COLLECTION_COVER_DISPLAY.aspectRatio
+    ),
+    coverImageFit: resolveImageFitMode(
+      row.cover_image_fit,
+      DEFAULT_COLLECTION_COVER_DISPLAY.fit
+    ),
+    productImageAspectRatio: resolveImageAspectRatio(
+      row.product_image_aspect_ratio,
+      DEFAULT_PRODUCT_CARD_DISPLAY.aspectRatio
+    ),
+    productImageFit: resolveImageFitMode(
+      row.product_image_fit,
+      DEFAULT_PRODUCT_CARD_DISPLAY.fit
+    ),
     defaultPriceThb: row.default_price_thb,
     active: row.active,
     showWhenClosed: row.show_when_closed,
@@ -129,9 +164,16 @@ type EmbeddedUniversityRow = {
   updated_at: string;
 };
 
+type EmbeddedProductSummaryRow = {
+  id?: string;
+  cover_image_url?: string | null;
+  sort_order?: number;
+  count?: number;
+};
+
 type CollectionWithDetailsRow = CollectionRow & {
   collection_size_surcharges?: EmbeddedSurchargeRow[] | null;
-  products?: EmbeddedCountRow[] | null;
+  products?: EmbeddedProductSummaryRow[] | null;
 };
 
 type CollectionWithContextRow = CollectionWithDetailsRow & {
@@ -191,10 +233,32 @@ function mapEmbeddedUniversity(row: EmbeddedUniversityRow): University {
 function mapCollectionWithDetailsRow(
   row: CollectionWithDetailsRow
 ): AdminCollectionRecord {
+  const embeddedProducts = Array.isArray(row.products) ? row.products : [];
+  let productCount = 0;
+  let sampleProductImageUrl: string | null = null;
+
+  if (
+    embeddedProducts.length === 1 &&
+    typeof embeddedProducts[0]?.count === "number" &&
+    embeddedProducts[0]?.id === undefined
+  ) {
+    productCount = embeddedProducts[0].count;
+  } else {
+    productCount = embeddedProducts.length;
+    const sortedWithImages = embeddedProducts
+      .filter(
+        (p): p is EmbeddedProductSummaryRow & { cover_image_url: string } =>
+          typeof p.cover_image_url === "string" && p.cover_image_url.length > 0
+      )
+      .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
+    sampleProductImageUrl = sortedWithImages[0]?.cover_image_url ?? null;
+  }
+
   return {
     ...mapCollectionRow(row),
     sizeSurcharges: mapEmbeddedSurcharges(row.collection_size_surcharges),
-    productCount: row.products?.[0]?.count ?? 0
+    productCount,
+    sampleProductImageUrl
   };
 }
 
@@ -204,7 +268,9 @@ export async function listAdminCollectionsByUniversity(
   const client = getSupabaseServiceClient();
   const { data: collectionRows, error: colErr } = await client
     .from("collections")
-    .select("*, collection_size_surcharges(size, surcharge_thb), products(count)")
+    .select(
+      "*, collection_size_surcharges(size, surcharge_thb), products(id, cover_image_url, sort_order)"
+    )
     .eq("university_id", universityId)
     .order("sort_order", { ascending: true })
     .order("created_at", { ascending: true });
@@ -300,7 +366,9 @@ export async function getAdminCollectionById(
   const client = getSupabaseServiceClient();
   const { data, error } = await client
     .from("collections")
-    .select("*, collection_size_surcharges(size, surcharge_thb), products(count)")
+    .select(
+      "*, collection_size_surcharges(size, surcharge_thb), products(id, cover_image_url, sort_order)"
+    )
     .eq("id", collectionId)
     .maybeSingle();
 
@@ -321,7 +389,7 @@ export async function getAdminCollectionContext(
   const { data, error } = await client
     .from("collections")
     .select(
-      "*, universities!inner(*), collection_size_surcharges(size, surcharge_thb), products(count)"
+      "*, universities!inner(*), collection_size_surcharges(size, surcharge_thb), products(id, cover_image_url, sort_order)"
     )
     .eq("id", collectionId)
     .maybeSingle();
@@ -484,6 +552,10 @@ export async function createCollectionRow(
       description: input.description,
       cover_image_url: input.coverImageUrl ?? null,
       size_chart_image_url: input.sizeChartImageUrl ?? null,
+      cover_image_aspect_ratio: input.coverImageAspectRatio,
+      cover_image_fit: input.coverImageFit,
+      product_image_aspect_ratio: input.productImageAspectRatio,
+      product_image_fit: input.productImageFit,
       default_price_thb: input.defaultPriceThb,
       active: input.active,
       show_when_closed: input.showWhenClosed,
@@ -515,6 +587,18 @@ export async function updateCollectionRow(
   }
   if (patch.sizeChartImageUrl !== undefined) {
     payload.size_chart_image_url = patch.sizeChartImageUrl;
+  }
+  if (patch.coverImageAspectRatio !== undefined) {
+    payload.cover_image_aspect_ratio = patch.coverImageAspectRatio;
+  }
+  if (patch.coverImageFit !== undefined) {
+    payload.cover_image_fit = patch.coverImageFit;
+  }
+  if (patch.productImageAspectRatio !== undefined) {
+    payload.product_image_aspect_ratio = patch.productImageAspectRatio;
+  }
+  if (patch.productImageFit !== undefined) {
+    payload.product_image_fit = patch.productImageFit;
   }
   if (patch.defaultPriceThb !== undefined) {
     payload.default_price_thb = patch.defaultPriceThb;

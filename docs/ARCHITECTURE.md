@@ -54,7 +54,7 @@ Fresh schema, not replay of old business-specific migrations. UUID internal PKs,
 | Table | Main fields and relationships |
 | --- | --- |
 | universities | id, slug unique, name_th/name_en, logo/cover reference, active, sort_order, timestamps |
-| collections | id, university_id FK cascade, slug unique within university, name, description, cover, size_chart reference, active, show_when_closed, sort_order, default_price_thb, timestamps |
+| collections | id, university_id FK cascade, slug unique within university, name, description, cover, size_chart reference, cover/product image aspect ratio (`16:9`, `16:10`, `4:3`, `1:1`, `4:5`, `3:4`, `auto`) and fit (`contain`, `cover`) settings (defaults `16:10`/`cover` and `4:3`/`contain`), active, show_when_closed, sort_order, default_price_thb, timestamps |
 | collection_size_surcharges | collection_id FK cascade, size, surcharge_thb >=0; composite unique; explicit zero/default policy |
 | products | id, product_id unique immutable, collection_id FK cascade, name, color, description, base_price_thb >0, available_sizes, active, sort_order, cover reference, timestamps |
 | product_images | id, product FK cascade, managed media reference, sort_order, timestamps; unique within gallery |

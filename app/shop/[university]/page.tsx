@@ -6,6 +6,7 @@ import { SiteHeader } from "@/components/SiteHeader";
 import { StoreImage } from "@/components/StoreImage";
 import { CampusSwitchNotice } from "@/components/storefront/CampusSwitchNotice";
 import { StoreStepProgress } from "@/components/storefront/StoreStepProgress";
+import { getCssAspectRatio } from "@/lib/domain/catalog";
 import { getStoreUniversity } from "@/lib/server/services/storefront-service";
 
 type PageProps = {
@@ -82,40 +83,58 @@ export default async function UniversityPage({ params }: PageProps) {
               </div>
             ) : (
               <div className="collection-grid">
-                {collections.map((col, index) => (
-                  <Link
-                    key={col.id}
-                    href={`/shop/${university.slug}/${col.slug}`}
-                    className="collection-card"
-                    data-closed={col.purchasable ? "false" : "true"}
-                  >
-                    <div className="collection-card-media">
-                      <span className="product-tag">
-                        {col.purchasable ? "Open" : "ปิดรับพรีออเดอร์"}
-                      </span>
-                      <StoreImage
-                        src={col.coverImageUrl}
-                        alt={col.name}
-                        sizes="(min-width: 1024px) 360px, (min-width: 640px) 50vw, 100vw"
-                        priority={index < 2}
-                        fit="cover"
-                        placeholderLabel={col.name}
-                      />
-                    </div>
-
-                    <div className="collection-card-info">
-                      <div className="collection-card-copy">
-                        <h2 className="product-card-name">{col.name}</h2>
-                        {col.description ? (
-                          <p className="product-card-color">{col.description}</p>
-                        ) : null}
+                {collections.map((col, index) => {
+                  const isAutoCover = col.coverImageAspectRatio === "auto";
+                  const coverCssRatio = getCssAspectRatio(
+                    col.coverImageAspectRatio
+                  );
+                  return (
+                    <Link
+                      key={col.id}
+                      href={`/shop/${university.slug}/${col.slug}`}
+                      className="collection-card"
+                      data-closed={col.purchasable ? "false" : "true"}
+                    >
+                      <div
+                        className="collection-card-media"
+                        data-ratio={col.coverImageAspectRatio}
+                        data-has-image={col.coverImageUrl ? "true" : "false"}
+                        style={
+                          coverCssRatio
+                            ? { aspectRatio: coverCssRatio }
+                            : undefined
+                        }
+                      >
+                        <span className="product-tag">
+                          {col.purchasable ? "Open" : "ปิดรับพรีออเดอร์"}
+                        </span>
+                        <StoreImage
+                          src={col.coverImageUrl}
+                          alt={col.name}
+                          sizes="(min-width: 1024px) 360px, (min-width: 640px) 50vw, 100vw"
+                          priority={index < 2}
+                          fit={col.coverImageFit}
+                          autoAspect={isAutoCover}
+                          placeholderLabel={col.name}
+                        />
                       </div>
-                      <span className="uni-card-go" aria-hidden="true">
-                        →
-                      </span>
-                    </div>
-                  </Link>
-                ))}
+
+                      <div className="collection-card-info">
+                        <div className="collection-card-copy">
+                          <h2 className="product-card-name">{col.name}</h2>
+                          {col.description ? (
+                            <p className="product-card-color">
+                              {col.description}
+                            </p>
+                          ) : null}
+                        </div>
+                        <span className="uni-card-go" aria-hidden="true">
+                          →
+                        </span>
+                      </div>
+                    </Link>
+                  );
+                })}
               </div>
             )}
           </section>

@@ -77,6 +77,10 @@ function toCollectionSummary(
     name: collection.name,
     description: collection.description,
     coverImageUrl: collection.coverImageUrl,
+    coverImageAspectRatio: collection.coverImageAspectRatio,
+    coverImageFit: collection.coverImageFit,
+    productImageAspectRatio: collection.productImageAspectRatio,
+    productImageFit: collection.productImageFit,
     purchasable: university.active && collection.active
   };
 }

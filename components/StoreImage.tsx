@@ -10,6 +10,7 @@ type StoreImageProps = {
   sizes: string;
   priority?: boolean;
   fit?: "cover" | "contain";
+  autoAspect?: boolean;
   placeholderLabel?: string;
   className?: string;
 };
@@ -35,6 +36,7 @@ export function StoreImage({
   sizes,
   priority = false,
   fit = "cover",
+  autoAspect = false,
   placeholderLabel,
   className
 }: StoreImageProps) {
@@ -53,6 +55,28 @@ export function StoreImage({
   }
 
   const optimizable = canUseNextImageOptimization(validSrc);
+
+  if (autoAspect) {
+    return (
+      <Image
+        src={validSrc}
+        alt={alt}
+        width={1200}
+        height={900}
+        sizes={sizes}
+        priority={priority}
+        unoptimized={!optimizable}
+        data-media-preserve="true"
+        data-fit={fit}
+        className={
+          className
+            ? `store-img store-img-auto ${className}`
+            : "store-img store-img-auto"
+        }
+        onError={() => setFailedSrc(validSrc)}
+      />
+    );
+  }
 
   return (
     <Image

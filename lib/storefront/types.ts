@@ -1,4 +1,6 @@
 import type {
+  ImageAspectRatio,
+  ImageFitMode,
   QuantityDiscountConfig,
   ShippingRateConfig,
   SizeSurchargeMap
@@ -28,6 +30,10 @@ export type StoreCollectionSummary = {
   name: string;
   description: string | null;
   coverImageUrl: string | null;
+  coverImageAspectRatio: ImageAspectRatio;
+  coverImageFit: ImageFitMode;
+  productImageAspectRatio: ImageAspectRatio;
+  productImageFit: ImageFitMode;
   /** Visible-but-closed collections are displayed yet never purchasable. */
   purchasable: boolean;
 };

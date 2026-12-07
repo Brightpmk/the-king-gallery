@@ -56,7 +56,19 @@ export async function POST(request: Request) {
       sizeSurcharges:
         body.sizeSurcharges && typeof body.sizeSurcharges === "object"
           ? (body.sizeSurcharges as Record<string, unknown>)
-          : undefined
+          : undefined,
+      ...(body.coverImageAspectRatio !== undefined
+        ? { coverImageAspectRatio: body.coverImageAspectRatio }
+        : {}),
+      ...(body.coverImageFit !== undefined
+        ? { coverImageFit: body.coverImageFit }
+        : {}),
+      ...(body.productImageAspectRatio !== undefined
+        ? { productImageAspectRatio: body.productImageAspectRatio }
+        : {}),
+      ...(body.productImageFit !== undefined
+        ? { productImageFit: body.productImageFit }
+        : {})
     });
 
     return Response.json(

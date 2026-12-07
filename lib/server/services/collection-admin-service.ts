@@ -1,9 +1,15 @@
 import "server-only";
 
 import {
+  DEFAULT_COLLECTION_COVER_DISPLAY,
+  DEFAULT_PRODUCT_CARD_DISPLAY,
   createZeroSizeSurchargeMap,
+  isImageAspectRatio,
+  isImageFitMode,
   isValidSlug,
   type Collection,
+  type ImageAspectRatio,
+  type ImageFitMode,
   type SizeSurchargeMap
 } from "@/lib/domain/catalog";
 import { JERSEY_SIZES, type JerseySize } from "@/lib/domain/sizes";
@@ -57,6 +63,10 @@ export type CreateCollectionInput = {
   active?: boolean;
   showWhenClosed?: boolean;
   sizeSurcharges?: Record<string, unknown>;
+  coverImageAspectRatio?: unknown;
+  coverImageFit?: unknown;
+  productImageAspectRatio?: unknown;
+  productImageFit?: unknown;
 };
 
 export type UpdateCollectionInput = {
@@ -67,6 +77,10 @@ export type UpdateCollectionInput = {
   active?: boolean;
   showWhenClosed?: boolean;
   sizeSurcharges?: Record<string, unknown>;
+  coverImageAspectRatio?: unknown;
+  coverImageFit?: unknown;
+  productImageAspectRatio?: unknown;
+  productImageFit?: unknown;
 };
 
 function assertUuid(id: string, label = "identifier"): void {
@@ -123,6 +137,10 @@ function validateCollectionFields(
     description?: string | null;
     defaultPriceThb?: number;
     sizeSurcharges?: Record<string, unknown>;
+    coverImageAspectRatio?: unknown;
+    coverImageFit?: unknown;
+    productImageAspectRatio?: unknown;
+    productImageFit?: unknown;
   },
   requireAll: boolean
 ): {
@@ -131,6 +149,10 @@ function validateCollectionFields(
   description?: string | null;
   defaultPriceThb?: number;
   sizeSurcharges?: SizeSurchargeMap;
+  coverImageAspectRatio?: ImageAspectRatio;
+  coverImageFit?: ImageFitMode;
+  productImageAspectRatio?: ImageAspectRatio;
+  productImageFit?: ImageFitMode;
 } {
   const fieldErrors: Record<string, string> = {};
   const validated: {
@@ -139,6 +161,10 @@ function validateCollectionFields(
     description?: string | null;
     defaultPriceThb?: number;
     sizeSurcharges?: SizeSurchargeMap;
+    coverImageAspectRatio?: ImageAspectRatio;
+    coverImageFit?: ImageFitMode;
+    productImageAspectRatio?: ImageAspectRatio;
+    productImageFit?: ImageFitMode;
   } = {};
 
   if (requireAll || input.name !== undefined) {
@@ -186,6 +212,40 @@ function validateCollectionFields(
       input.sizeSurcharges,
       fieldErrors
     );
+  }
+
+  if (input.coverImageAspectRatio !== undefined) {
+    if (!isImageAspectRatio(input.coverImageAspectRatio)) {
+      fieldErrors.coverImageAspectRatio =
+        "Invalid collection cover aspect ratio.";
+    } else {
+      validated.coverImageAspectRatio = input.coverImageAspectRatio;
+    }
+  }
+
+  if (input.coverImageFit !== undefined) {
+    if (!isImageFitMode(input.coverImageFit)) {
+      fieldErrors.coverImageFit = "Invalid collection cover image fit mode.";
+    } else {
+      validated.coverImageFit = input.coverImageFit;
+    }
+  }
+
+  if (input.productImageAspectRatio !== undefined) {
+    if (!isImageAspectRatio(input.productImageAspectRatio)) {
+      fieldErrors.productImageAspectRatio =
+        "Invalid product card aspect ratio.";
+    } else {
+      validated.productImageAspectRatio = input.productImageAspectRatio;
+    }
+  }
+
+  if (input.productImageFit !== undefined) {
+    if (!isImageFitMode(input.productImageFit)) {
+      fieldErrors.productImageFit = "Invalid product card image fit mode.";
+    } else {
+      validated.productImageFit = input.productImageFit;
+    }
   }
 
   if (Object.keys(fieldErrors).length > 0) {
@@ -237,6 +297,16 @@ export async function createAdminCollection(
     slug: validated.slug!,
     name: validated.name!,
     description: validated.description ?? null,
+    coverImageAspectRatio:
+      validated.coverImageAspectRatio ??
+      DEFAULT_COLLECTION_COVER_DISPLAY.aspectRatio,
+    coverImageFit:
+      validated.coverImageFit ?? DEFAULT_COLLECTION_COVER_DISPLAY.fit,
+    productImageAspectRatio:
+      validated.productImageAspectRatio ??
+      DEFAULT_PRODUCT_CARD_DISPLAY.aspectRatio,
+    productImageFit:
+      validated.productImageFit ?? DEFAULT_PRODUCT_CARD_DISPLAY.fit,
     defaultPriceThb: validated.defaultPriceThb!,
     active: input.active ?? false,
     showWhenClosed: input.showWhenClosed ?? false,
@@ -253,7 +323,8 @@ export async function createAdminCollection(
   return {
     ...created,
     sizeSurcharges: surcharges,
-    productCount: 0
+    productCount: 0,
+    sampleProductImageUrl: null
   };
 }
 
@@ -277,6 +348,10 @@ export async function updateAdminCollection(
     validated.slug !== undefined ||
     validated.description !== undefined ||
     validated.defaultPriceThb !== undefined ||
+    validated.coverImageAspectRatio !== undefined ||
+    validated.coverImageFit !== undefined ||
+    validated.productImageAspectRatio !== undefined ||
+    validated.productImageFit !== undefined ||
     hasActive ||
     hasShowClosed;
 
@@ -294,6 +369,18 @@ export async function updateAdminCollection(
             : {}),
           ...(validated.defaultPriceThb !== undefined
             ? { defaultPriceThb: validated.defaultPriceThb }
+            : {}),
+          ...(validated.coverImageAspectRatio !== undefined
+            ? { coverImageAspectRatio: validated.coverImageAspectRatio }
+            : {}),
+          ...(validated.coverImageFit !== undefined
+            ? { coverImageFit: validated.coverImageFit }
+            : {}),
+          ...(validated.productImageAspectRatio !== undefined
+            ? { productImageAspectRatio: validated.productImageAspectRatio }
+            : {}),
+          ...(validated.productImageFit !== undefined
+            ? { productImageFit: validated.productImageFit }
             : {}),
           ...(hasActive ? { active: input.active } : {}),
           ...(hasShowClosed ? { showWhenClosed: input.showWhenClosed } : {})
@@ -315,7 +402,8 @@ export async function updateAdminCollection(
   return {
     ...updated,
     sizeSurcharges: finalSurcharges,
-    productCount: context.collection.productCount
+    productCount: context.collection.productCount,
+    sampleProductImageUrl: context.collection.sampleProductImageUrl
   };
 }
 
@@ -371,6 +459,10 @@ export async function duplicateAdminCollectionSettings(
     description: context.collection.description,
     coverImageUrl: null,
     sizeChartImageUrl: context.collection.sizeChartImageUrl,
+    coverImageAspectRatio: context.collection.coverImageAspectRatio,
+    coverImageFit: context.collection.coverImageFit,
+    productImageAspectRatio: context.collection.productImageAspectRatio,
+    productImageFit: context.collection.productImageFit,
     defaultPriceThb: context.collection.defaultPriceThb,
     active: false,
     showWhenClosed: context.collection.showWhenClosed,
@@ -390,7 +482,8 @@ export async function duplicateAdminCollectionSettings(
   return {
     ...created,
     sizeSurcharges: context.collection.sizeSurcharges,
-    productCount: 0
+    productCount: 0,
+    sampleProductImageUrl: null
   };
 }
 
@@ -512,7 +605,8 @@ export async function uploadCollectionMedia(params: {
     collection: {
       ...updated,
       sizeSurcharges: context.collection.sizeSurcharges,
-      productCount: context.collection.productCount
+      productCount: context.collection.productCount,
+      sampleProductImageUrl: context.collection.sampleProductImageUrl
     },
     replacedMediaCleaned
   };
@@ -565,7 +659,8 @@ export async function removeCollectionMedia(params: {
     collection: {
       ...updated,
       sizeSurcharges: context.collection.sizeSurcharges,
-      productCount: context.collection.productCount
+      productCount: context.collection.productCount,
+      sampleProductImageUrl: context.collection.sampleProductImageUrl
     },
     mediaCleaned
   };

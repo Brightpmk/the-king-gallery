@@ -9,6 +9,7 @@ import { SizeChartModal } from "@/components/storefront/SizeChartModal";
 import { StoreStepProgress } from "@/components/storefront/StoreStepProgress";
 import { UniversitySwitchModal } from "@/components/storefront/UniversitySwitchModal";
 import { checkOrderQuantityBounds } from "@/lib/domain/cart";
+import { getCssAspectRatio } from "@/lib/domain/catalog";
 import { calculateJerseyPrice } from "@/lib/domain/pricing";
 import type { JerseySize } from "@/lib/domain/sizes";
 import { formatThb } from "@/lib/format";
@@ -168,6 +169,10 @@ export function CollectionShopView({ view, rules }: CollectionShopViewProps) {
 
   const showShopActionBar =
     hydrated && isSameUniversityCart && totalQuantity > 0;
+  const isAutoProductImage = collection.productImageAspectRatio === "auto";
+  const productImageCssRatio = getCssAspectRatio(
+    collection.productImageAspectRatio
+  );
 
   return (
     <section
@@ -269,6 +274,13 @@ export function CollectionShopView({ view, rules }: CollectionShopViewProps) {
               <article className="product-card" key={product.productId}>
                 <Link
                   className="product-card-media"
+                  data-ratio={collection.productImageAspectRatio}
+                  data-has-image={product.coverImageUrl ? "true" : "false"}
+                  style={
+                    productImageCssRatio
+                      ? { aspectRatio: productImageCssRatio }
+                      : undefined
+                  }
                   href={`/products/${encodeURIComponent(product.productId)}`}
                   aria-label={`View ${product.name} (${product.color}) gallery`}
                 >
@@ -277,7 +289,8 @@ export function CollectionShopView({ view, rules }: CollectionShopViewProps) {
                     alt={`${product.name} — ${product.color}`}
                     sizes="(min-width: 1024px) 380px, (min-width: 640px) 48vw, 100vw"
                     priority={index < 2}
-                    fit="contain"
+                    fit={collection.productImageFit}
+                    autoAspect={isAutoProductImage}
                     placeholderLabel={product.name}
                   />
                   {!collection.purchasable ? (

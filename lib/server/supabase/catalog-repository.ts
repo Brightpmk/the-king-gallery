@@ -1,6 +1,10 @@
 import "server-only";
 
 import {
+  DEFAULT_COLLECTION_COVER_DISPLAY,
+  DEFAULT_PRODUCT_CARD_DISPLAY,
+  resolveImageAspectRatio,
+  resolveImageFitMode,
   resolveSizeSurchargeMap,
   type Collection,
   type PickupPoint,
@@ -41,6 +45,10 @@ type CollectionRow = {
   description: string | null;
   cover_image_url: string | null;
   size_chart_image_url: string | null;
+  cover_image_aspect_ratio?: string | null;
+  cover_image_fit?: string | null;
+  product_image_aspect_ratio?: string | null;
+  product_image_fit?: string | null;
   default_price_thb: number;
   active: boolean;
   show_when_closed: boolean;
@@ -132,6 +140,22 @@ function mapCollection(row: CollectionRow): Collection {
     description: row.description,
     coverImageUrl: row.cover_image_url,
     sizeChartImageUrl: row.size_chart_image_url,
+    coverImageAspectRatio: resolveImageAspectRatio(
+      row.cover_image_aspect_ratio,
+      DEFAULT_COLLECTION_COVER_DISPLAY.aspectRatio
+    ),
+    coverImageFit: resolveImageFitMode(
+      row.cover_image_fit,
+      DEFAULT_COLLECTION_COVER_DISPLAY.fit
+    ),
+    productImageAspectRatio: resolveImageAspectRatio(
+      row.product_image_aspect_ratio,
+      DEFAULT_PRODUCT_CARD_DISPLAY.aspectRatio
+    ),
+    productImageFit: resolveImageFitMode(
+      row.product_image_fit,
+      DEFAULT_PRODUCT_CARD_DISPLAY.fit
+    ),
     defaultPriceThb: row.default_price_thb,
     active: row.active,
     showWhenClosed: row.show_when_closed,

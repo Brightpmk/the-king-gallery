@@ -43,6 +43,18 @@ export async function PATCH(request: Request, context: RouteContext) {
         : {}),
       ...(body.sizeSurcharges && typeof body.sizeSurcharges === "object"
         ? { sizeSurcharges: body.sizeSurcharges as Record<string, unknown> }
+        : {}),
+      ...(body.coverImageAspectRatio !== undefined
+        ? { coverImageAspectRatio: body.coverImageAspectRatio }
+        : {}),
+      ...(body.coverImageFit !== undefined
+        ? { coverImageFit: body.coverImageFit }
+        : {}),
+      ...(body.productImageAspectRatio !== undefined
+        ? { productImageAspectRatio: body.productImageAspectRatio }
+        : {}),
+      ...(body.productImageFit !== undefined
+        ? { productImageFit: body.productImageFit }
         : {})
     });
 

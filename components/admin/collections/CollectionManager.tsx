@@ -21,7 +21,11 @@ import {
 import { CollectionDeleteDialog } from "@/components/admin/collections/CollectionDeleteDialog";
 import { CollectionFormDialog } from "@/components/admin/collections/CollectionFormDialog";
 import { CollectionMediaControl } from "@/components/admin/collections/CollectionMediaControl";
-import type { SizeSurchargeMap, University } from "@/lib/domain/catalog";
+import {
+  formatImageDisplaySummary,
+  type SizeSurchargeMap,
+  type University
+} from "@/lib/domain/catalog";
 import { JERSEY_SIZES } from "@/lib/domain/sizes";
 import type { AdminCollectionRecord } from "@/lib/server/supabase/collection-admin-repository";
 
@@ -451,6 +455,15 @@ export function CollectionManager({
 
                       <p className="caption flush-bottom">
                         {summarizeNonZeroSurcharges(collection.sizeSurcharges)}
+                      </p>
+                      <p className="caption flush-bottom">
+                        {`Cover: ${formatImageDisplaySummary(
+                          collection.coverImageAspectRatio,
+                          collection.coverImageFit
+                        )} · Products: ${formatImageDisplaySummary(
+                          collection.productImageAspectRatio,
+                          collection.productImageFit
+                        )}`}
                       </p>
                     </div>
                   </div>
