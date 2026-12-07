@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Core App Shell & Shared Theme Switcher (Storefront + Admin)
+   Core App Shell & Official Brand Logo Sizing (Storefront + Admin)
    ========================================================================== */
 
 .app-shell {
@@ -20,53 +20,30 @@
   margin-bottom: 0;
 }
 
-/* ── Reusable Theme Switcher (Shared across Storefront & Admin) ──────────── */
+/* ── Official Brand Logo Sizing ──────────────────────────────────────────── */
 
-.theme-switcher {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--r-pill);
-  background: var(--surface-2);
+.brand-logo {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  object-fit: contain;
+  flex-shrink: 0;
 }
 
-.theme-switcher-option {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  min-width: 36px;
-  min-height: 36px;
-  padding: 0 8px;
-  border: 0;
-  border-radius: var(--r-pill);
-  background: transparent;
-  color: var(--ink-2);
-  font-size: 0.75rem;
-  font-weight: 600;
-  letter-spacing: 0.03em;
-  transition: background-color var(--t-1) var(--ease),
-    color var(--t-1) var(--ease);
+.brand-logo-header {
+  height: 36px;
 }
 
-.theme-switcher-option:hover {
-  background: var(--interactive-hover);
-  color: var(--ink);
+.brand-logo-footer {
+  height: 46px;
 }
 
-.theme-switcher-option[data-active="true"] {
-  background: var(--btn-primary-bg);
-  color: var(--btn-primary-fg);
+.brand-logo-sidebar {
+  height: 44px;
 }
 
-.theme-switcher-option[data-active="true"]:hover {
-  background: var(--btn-primary-bg-hover);
-  color: var(--btn-primary-fg);
-}
-
-.theme-switcher-label {
-  display: none;
+.brand-logo-login {
+  height: 62px;
 }
 
 @media (max-width: 359px) {
@@ -74,15 +51,21 @@
     --gutter: 14px;
   }
 
-  .theme-switcher-option {
-    min-width: 32px;
-    min-height: 34px;
-    padding: 0 6px;
+  .brand-logo-header {
+    height: 32px;
   }
 }
 
-@media (min-width: 720px) {
-  .theme-switcher-label {
-    display: inline;
+@media (min-width: 768px) {
+  .brand-logo-header {
+    height: 40px;
+  }
+
+  .brand-logo-footer {
+    height: 50px;
+  }
+
+  .brand-logo-login {
+    height: 68px;
   }
 }

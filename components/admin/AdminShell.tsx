@@ -19,7 +19,7 @@ import {
   X,
   type LucideIcon
 } from "lucide-react";
-import { ThemeSwitcher } from "@/components/ThemeSwitcher";
+import { BrandLogo } from "@/components/BrandLogo";
 import { BRAND } from "@/lib/domain/brand";
 
 type AdminNavItem = {
@@ -141,7 +141,6 @@ export function AdminShell({
         </div>
 
         <div className="admin-topbar-actions">
-          <ThemeSwitcher scope="admin" ariaLabel="เลือกธีมระบบแอดมิน" />
           <button
             type="button"
             className="admin-btn admin-btn-sm"
@@ -174,14 +173,15 @@ export function AdminShell({
           aria-label="Admin navigation"
         >
           <div className="admin-sidebar-head">
-            <div className="admin-sidebar-brand">
-              <div className="admin-brand-mark" aria-hidden="true">
-                KG
-              </div>
-              <div>
-                <p className="eyebrow">Staff Admin</p>
-              </div>
-            </div>
+            <Link
+              href="/admin"
+              className="admin-sidebar-brand"
+              aria-label={`${BRAND.name} Staff Admin`}
+              onClick={() => setDrawerOpen(false)}
+            >
+              <BrandLogo variant="sidebar" priority />
+              <span className="eyebrow">Staff Admin</span>
+            </Link>
             <button
               type="button"
               className="admin-btn admin-btn-ghost admin-btn-icon admin-sidebar-close"

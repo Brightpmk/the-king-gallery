@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { PackageSearch } from "lucide-react";
+import { BrandLogo } from "@/components/BrandLogo";
 import { HeaderCartLink } from "@/components/HeaderCartLink";
-import { ThemeSwitcher } from "@/components/ThemeSwitcher";
 import { BRAND } from "@/lib/domain/brand";
 
 type SiteHeaderProps = {
@@ -19,7 +19,7 @@ export function SiteHeader({
     <header className="site-header">
       <div className="header-left">
         <Link href="/" className="wordmark" aria-label={BRAND.name}>
-          {BRAND.wordmark}
+          <BrandLogo variant="header" priority />
         </Link>
         {universityLabel ? (
           <span className="uni-tag" title={universityTitle ?? universityLabel}>
@@ -40,8 +40,6 @@ export function SiteHeader({
         </Link>
 
         {!hideCart ? <HeaderCartLink /> : null}
-
-        <ThemeSwitcher />
       </nav>
     </header>
   );

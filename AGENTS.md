@@ -38,14 +38,12 @@ Only introduce automated tests if the project owner explicitly requests them.
 - Maintain server-side validation and security.
 - Never trust client-submitted prices or order totals.
 
-## Theme Standards
+## Theme & Branding Standards
 
-- All storefront and admin UI components must support both Light and Dark themes (plus System preference).
-- Use semantic CSS variables from `styles/tokens.css` instead of hardcoded theme-dependent colors.
-- Keep storefront and admin theme preferences independent (`kinggallery.theme.storefront.v1` vs `kinggallery.theme.admin.v1`).
-- Do not duplicate component implementations solely to support different themes.
-- Never auto-invert product photography, payment QR codes, uploaded artwork, or size charts.
-- Validate both Light and Dark themes during manual UI verification.
+- Both Storefront and Admin are **permanently Light Mode** (`color-scheme: light` regardless of device or browser preference). Do not add Dark Mode, theme switchers, or system-theme overrides.
+- Use semantic Light Mode CSS variables from `styles/tokens.css` instead of hardcoded colors.
+- Use the official owner-supplied **The King-Gallery** logo asset (`public/brand/king-gallery-logo.png` via `components/BrandLogo.tsx`, plus `app/icon.png` and `app/apple-icon.png`) across the storefront header, storefront footer, admin sidebar, admin login page, and browser/app icons. Never invent or redesign the supplied logo.
+- Always preserve original colors, transparency, proportions, and clarity for the store logo, product photography, payment QR codes, uploaded artwork, and size charts.
 
 ## Storefront & Admin Design Standards
 
@@ -57,7 +55,7 @@ Only introduce automated tests if the project owner explicitly requests them.
 - Do not introduce unnecessary marketing copy, promotional sections, or decorative elements.
 - Preserve the current The King-Gallery Admin Dashboard design and UX/UI. Do not replace it with Tripleo's admin design.
 - Keep universities text-only in both storefront and admin UI (no university logo/cover upload controls; retain database columns for compatibility) and use simple two-step button confirmations for destructive admin deletions rather than typed slug/ID inputs.
-- Preserve the existing architecture, business logic, security controls, and Light/Dark/System theme system.
+- Preserve the existing architecture, business logic, security controls, permanent Light Mode semantic tokens, and official store branding.
 - Apply these design standards to all future development phases.
 
 ## Development Workflow

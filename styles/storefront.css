@@ -3,8 +3,8 @@
    ==========================================================================
    - Closely replicates Tripleo's layout, proportions, spacing, typography
      hierarchy, borders, cards, galleries, dialogs, and responsive behavior.
-   - Uses strictly semantic tokens from `styles/tokens.css` for full Light,
-     Dark, and System theme support (zero hardcoded colors).
+   - Uses strictly semantic tokens from `styles/tokens.css` (permanent Light
+     Mode monochrome palette, zero hardcoded colors).
    - Scoped safely so Admin Dashboard classes in `styles/admin.css` remain
      completely unaffected.
    ========================================================================== */
@@ -41,18 +41,13 @@
 .wordmark {
   display: inline-flex;
   align-items: center;
-  height: var(--tap);
-  padding: 0;
+  flex-shrink: 0;
+  min-height: var(--tap);
+  padding: 2px 0;
   border: 0;
   background: none;
-  font-family: var(--font-serif);
-  font-size: 1.1875rem;
-  font-weight: 600;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
   color: var(--ink);
-  white-space: nowrap;
-  transition: opacity var(--t-1) var(--ease), color var(--t-1) var(--ease);
+  transition: opacity var(--t-1) var(--ease);
 }
 
 .wordmark:active {
@@ -3239,12 +3234,16 @@
 }
 
 .site-footer-brand {
-  font-family: var(--font-serif);
-  font-size: 0.9375rem;
-  font-weight: 600;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  margin-bottom: var(--s-2);
   color: var(--ink);
+  transition: opacity var(--t-1) var(--ease);
+}
+
+.site-footer-brand:active {
+  opacity: 0.65;
 }
 
 .site-footer-note {

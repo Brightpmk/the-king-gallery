@@ -127,7 +127,7 @@ export function PaymentQrControl({
 
       <p className="caption flush-bottom">
         Uploaded losslessly without recompression and displayed on a crisp light
-        surface so customers can scan reliably in both Light and Dark themes.
+        surface so customers can scan reliably across mobile and desktop screens.
       </p>
 
       <input

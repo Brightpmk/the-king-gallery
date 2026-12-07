@@ -1,7 +1,7 @@
 /* ==========================================================================
    The King-Gallery — Admin Back Office Styles
-   Built strictly on semantic CSS tokens from styles/tokens.css so both
-   Light and Dark themes stay consistent with zero hardcoded colors.
+   Built strictly on permanent Light Mode semantic CSS tokens from
+   styles/tokens.css with zero hardcoded colors.
    ========================================================================== */
 
 /* ── Admin Login ─────────────────────────────────────────────────────────── */
@@ -44,18 +44,18 @@
   gap: var(--s-4);
 }
 
-.admin-brand-mark {
-  display: grid;
-  place-items: center;
-  width: 42px;
-  height: 42px;
-  border-radius: var(--r-2);
-  background: var(--btn-primary-bg);
-  color: var(--btn-primary-fg);
-  font-family: var(--font-serif);
-  font-size: 1.0625rem;
-  font-weight: 600;
-  letter-spacing: 0.08em;
+.admin-login-brand {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+  padding: 2px 0;
+}
+
+.admin-login-logo {
+  display: flex;
+  align-items: center;
+  padding-bottom: var(--s-2);
+  border-bottom: 1px solid var(--line);
 }
 
 .admin-login-form {
@@ -174,15 +174,15 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--s-3);
-  min-height: var(--header-h);
-  padding: 0 var(--s-4);
+  padding: var(--s-4);
   border-bottom: 1px solid var(--line);
 }
 
 .admin-sidebar-brand {
   display: flex;
-  align-items: center;
-  gap: var(--s-3);
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
   min-width: 0;
 }
 
@@ -1589,9 +1589,5 @@
     transform: none;
     box-shadow: none;
     z-index: 10;
-  }
-
-  .admin-sidebar-head {
-    display: none;
   }
 }

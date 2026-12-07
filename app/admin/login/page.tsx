@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ThemeSwitcher } from "@/components/ThemeSwitcher";
+import { BrandLogo } from "@/components/BrandLogo";
 import { AdminLoginForm } from "@/components/admin/AdminLoginForm";
 import { BRAND } from "@/lib/domain/brand";
 import { hasValidAdminSession } from "@/lib/server/auth/admin-session";
@@ -21,10 +21,12 @@ export default async function AdminLoginPage() {
   return (
     <div className="admin-login-shell">
       <header className="admin-login-bar">
-        <Link href="/" className="brand-wordmark">
-          {BRAND.wordmark}
+        <Link href="/" className="admin-login-brand" aria-label={BRAND.name}>
+          <BrandLogo variant="header" priority />
         </Link>
-        <ThemeSwitcher scope="admin" ariaLabel="เลือกธีมระบบแอดมิน" />
+        <Link href="/" className="admin-btn admin-btn-ghost admin-btn-sm">
+          Storefront
+        </Link>
       </header>
 
       <main id="main-content" className="admin-login-main">
@@ -32,8 +34,8 @@ export default async function AdminLoginPage() {
           className="admin-login-card"
           aria-labelledby="admin-login-heading"
         >
-          <div className="admin-brand-mark" aria-hidden="true">
-            KG
+          <div className="admin-login-logo">
+            <BrandLogo variant="login" priority />
           </div>
           <div>
             <p className="eyebrow">Staff Back Office</p>

@@ -13,7 +13,7 @@ Thai-first, mobile-first monochrome luxury pre-order e-commerce platform for per
 ## Tech Stack
 
 - **Framework:** Next.js App Router, React 19, TypeScript (strict mode)
-- **Styling:** Custom CSS design tokens (monochrome luxury storefront + light/dark admin theme support, Thai/English typography)
+- **Styling:** Custom permanent Light Mode monochrome CSS design tokens (Tripleo-aligned storefront + King-Gallery admin design, official store logo branding, Thai/English typography)
 - **Database:** Supabase PostgreSQL via server-only `@supabase/supabase-js`
 - **Storage:** Two isolated Vercel Blob stores (public catalog media and private payment slips) authenticated via Vercel OIDC
 - **Media:** Sharp server-side validation and WebP optimization
@@ -87,7 +87,7 @@ Apply migrations in lexical order from [supabase/migrations/README.md](supabase/
 
 Before accepting real customer orders:
 
-1. Upload real merchant Payment QR, verify payee name/account label/instructions in `/admin/settings`, and scan the displayed QR in both Light and Dark themes to confirm it resolves to the right account.
+1. Upload real merchant Payment QR, verify payee name/account label/instructions in `/admin/settings`, and scan the displayed QR on a mobile banking app to confirm it resolves to the right account.
 2. Configure real universities, collections, base prices, XS–10XL size surcharges, size charts, pickup points, shipping fees, and optional quantity discount/order cap.
 3. Run one disposable end-to-end smoke order on Vercel Preview/Production: upload a real payment slip, confirm atomic order persistence, verify anonymous access to private slips fails while authenticated `/admin/orders/[orderId]` streams the slip cleanly, test `/tracking` lookup, test Production/Sales/Data `.xlsx` downloads in Excel/Google Sheets, and permanently delete the disposable smoke order (confirming private Blob slip cleanup).
 4. Review privacy/retention notice and acknowledge the approved single-factor public tracking design (full name or phone).

@@ -1,12 +1,12 @@
 # The King-Gallery — Development Roadmap
 
-Status: Phases 0–6 complete; Phase 7 (7A–7D) code, security, responsive (240/240 real Chrome checks), mobile Lighthouse (99–100 Performance), and live Supabase E2E audits complete — **CONDITIONAL NO-GO** for real customer orders until the owner completes live Vercel Preview/Production Blob OIDC smoke verification (development-scoped OIDC is currently disabled in the Vercel project), pushes local `main` commits to GitHub, and loads real merchant QR/catalog/pricing data. Read AGENTS.md, PROJECT_SPEC.md and ARCHITECTURE.md before each phase. Tripleo is the primary storefront design template for all storefront/checkout/tracking phases while remaining strictly read-only. No automated test code of any kind.
+Status: Phases 0–7 complete plus Final Branding & Theme Simplification (permanent Light Mode across Storefront & Admin; official owner-supplied The King-Gallery logo integrated into header, footer, admin sidebar, admin login, and favicon/app icons; smooth checkout submission progress & minimal luxury Order Success page) — **CONDITIONAL NO-GO** for real customer orders until the owner completes live Vercel Preview/Production Blob OIDC smoke verification (development-scoped OIDC is currently disabled in the Vercel project), pushes local `main` commits to GitHub, and loads real merchant QR/catalog/pricing data. Read AGENTS.md, PROJECT_SPEC.md and ARCHITECTURE.md before each phase. Tripleo is the primary storefront design template for all storefront/checkout/tracking phases (with `/checkout/success` as an explicit minimal fashion-brand exception) while remaining strictly read-only. No automated test code of any kind.
 
 ## Workflow for every phase
 
 1. Inspect relevant existing code and git status; identify scope and dependencies. Work only in TheKingGallery. Never copy secrets or legacy business data.
 2. Implement only current phase. Prefer small, readable modules and proven patterns; do not invent business requirements. Update primary docs if approved changes arise.
-3. Run applicable lint, typecheck and production build. Perform manual verification (including both Light and Dark themes for UI changes) and code/security review; explicitly mark unavailable infrastructure checks as not run. No test files, test runners, test fixtures or automated test scripts.
+3. Run applicable lint, typecheck and production build. Perform manual verification (including permanent Light Mode visual checks and responsive viewports) and code/security review; explicitly mark unavailable infrastructure checks as not run. No test files, test runners, test fixtures or automated test scripts.
 4. Follow the Automatic Git Workflow in AGENTS.md: review git status and diff, run validation checks, commit related changes with a concise Conventional Commit message, and push to the current branch without requesting confirmation. Report changed files, decisions, manual results, commands, commit message, commit hash, push status, owner actions, blockers, and remaining risks.
 
 ## Phase 0 — Requirements and design (baseline complete)
@@ -38,18 +38,9 @@ Acceptance: manual SQL inspection confirms tables, constraints, grants and no br
 
 Suggested commit: `feat: add catalog and order database foundation`
 
-## Phase 2.5 — Light & Dark Theme Foundation (complete)
+## Phase 2.5 — Light & Dark Theme Foundation (superseded by Final Branding & Theme Simplification)
 
-Goal: shared Light, Dark, and System theme foundation for both storefront and admin before building Phase 3+ interfaces.
-
-- [x] Implement Light, Dark, and System theme system (`lib/theme.ts`, `components/ThemeProvider.tsx`) defaulting to System, reacting to OS `prefers-color-scheme` changes, persisting independent storefront (`kinggallery.theme.storefront.v1`) and admin (`kinggallery.theme.admin.v1`) preferences in `localStorage`, and preventing wrong-theme flashes and hydration mismatches via a pre-paint `<head>` script + `useSyncExternalStore`.
-- [x] Extend `styles/tokens.css` with complete semantic Light and Dark Black & White Luxury tokens (backgrounds, surfaces, text, borders/dividers, buttons, inputs, cards/dialogs, focus/hover, semantic statuses, shadows/overlays, and contrasting `.surface-light`/`.surface-dark`/`.surface-contrast` editorial bands) without auto-inverting product images, QR codes, artwork, or size charts.
-- [x] Build reusable accessible `ThemeSwitcher` component (`components/ThemeSwitcher.tsx`) with Lucide icons, keyboard navigation, and 320px+ mobile touch targets; integrate into `SiteHeader` and update existing foundation pages and styles to use semantic tokens.
-- [x] Update `AGENTS.md`, `PROJECT_SPEC.md`, `ARCHITECTURE.md`, and `ROADMAP.md` with permanent Light/Dark theme rules for all subsequent phases.
-
-Acceptance: Light/Dark/System switching, persistence across reload, OS theme reactivity, zero flash/hydration mismatch, storefront/admin key isolation, 320px+ responsiveness, accessible contrast/focus, and lint/typecheck/build/audit pass. (Static SSR output, CSS token hygiene, lint, typecheck, production build, and `npm audit` verified; interactive browser verification pending Chrome launch by owner.)
-
-Suggested commit: `feat: implement light and dark theme foundation`
+> Note: Phase 2.5 originally introduced Light/Dark/System theme switching (`ThemeProvider`, `ThemeSwitcher`, `lib/theme.ts`, and dark-mode CSS overrides). Per final owner direction, Dark Mode and theme switching were cleanly removed so both Storefront and Admin render permanently in Light Mode using the semantic CSS tokens in `styles/tokens.css`, paired with the official owner-supplied The King-Gallery logo (`public/brand/king-gallery-logo.png`, `app/icon.png`, `app/apple-icon.png`).
 
 ## Phase 3 — Admin catalog and settings (complete — Phases 3A, 3B & 3C complete)
 
