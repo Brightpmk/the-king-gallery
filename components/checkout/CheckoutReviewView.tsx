@@ -319,12 +319,13 @@ export function CheckoutReviewView({ initialRules }: CheckoutReviewViewProps) {
   }
 
   useEffect(() => {
+    router.prefetch("/checkout/success");
     return () => {
       if (progressRafRef.current !== null) {
         window.cancelAnimationFrame(progressRafRef.current);
       }
     };
-  }, []);
+  }, [router]);
 
   function startSmoothProgressAnimation() {
     stopProgressAnimation();
@@ -423,14 +424,6 @@ export function CheckoutReviewView({ initialRules }: CheckoutReviewViewProps) {
         setConfirmedOrder(body.order);
         clearCart();
         clearEphemeralCheckout();
-
-        const prefersReduced =
-          typeof window !== "undefined" &&
-          window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-        if (!prefersReduced) {
-          await new Promise((resolve) => window.setTimeout(resolve, 320));
-        }
-
         router.replace("/checkout/success");
         return;
       }
@@ -474,6 +467,40 @@ export function CheckoutReviewView({ initialRules }: CheckoutReviewViewProps) {
       );
       setSubmitStage("idle");
     }
+  }
+
+  // Keep showing the 100% submission state until `/checkout/success` finishes
+  // mounting so clearing the cart never flashes the empty-cart fallback view.
+  if (submitStage === "complete") {
+    return (
+      <div
+        className="submit-status"
+        role="status"
+        aria-live="polite"
+        style={{ marginTop: 0 }}
+      >
+        <div className="submit-status-head">
+          <span className="submit-status-label">บันทึกคำสั่งซื้อเรียบร้อยแล้ว</span>
+          <span className="submit-status-percent">100%</span>
+        </div>
+        <div
+          className="submit-progress"
+          role="progressbar"
+          aria-label="ความคืบหน้าการบันทึกคำสั่งซื้อ"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={100}
+        >
+          <span
+            className="submit-progress-fill is-complete"
+            style={{ width: "100%" }}
+          />
+        </div>
+        <p className="submit-status-note">
+          กำลังพาคุณไปยังหน้ายืนยันคำสั่งซื้อ…
+        </p>
+      </div>
+    );
   }
 
   if (!hydrated) {
@@ -803,15 +830,13 @@ export function CheckoutReviewView({ initialRules }: CheckoutReviewViewProps) {
         </div>
       ) : null}
 
-      {submitStage !== "idle" ? (
+      {submitStage === "submitting" ? (
         <div className="submit-status" role="status" aria-live="polite">
           <div className="submit-status-head">
             <span className="submit-status-label">
-              {submitStage === "complete"
-                ? "บันทึกคำสั่งซื้อเรียบร้อยแล้ว"
-                : submitProgress < 55
-                  ? "กำลังส่งข้อมูลและสลิปการโอนเงิน…"
-                  : "กำลังตรวจสอบและยืนยันคำสั่งซื้อ…"}
+              {submitProgress < 55
+                ? "กำลังส่งข้อมูลและสลิปการโอนเงิน…"
+                : "กำลังตรวจสอบและยืนยันคำสั่งซื้อ…"}
             </span>
             <span className="submit-status-percent">{`${submitProgress}%`}</span>
           </div>
@@ -824,14 +849,12 @@ export function CheckoutReviewView({ initialRules }: CheckoutReviewViewProps) {
             aria-valuenow={submitProgress}
           >
             <span
-              className={`submit-progress-fill${submitStage === "complete" ? " is-complete" : ""}`}
+              className="submit-progress-fill"
               style={{ width: `${submitProgress}%` }}
             />
           </div>
           <p className="submit-status-note">
-            {submitStage === "complete"
-              ? "กำลังพาคุณไปยังหน้ายืนยันคำสั่งซื้อ…"
-              : "กรุณาเปิดหน้านี้ค้างไว้ อย่าปิดหรือรีเฟรชหน้าจอ"}
+            กรุณาเปิดหน้านี้ค้างไว้ อย่าปิดหรือรีเฟรชหน้าจอ
           </p>
         </div>
       ) : null}
@@ -866,7 +889,7 @@ export function CheckoutReviewView({ initialRules }: CheckoutReviewViewProps) {
               {isSubmitting ? (
                 <>
                   <span className="spinner" aria-hidden="true" />
-                  {submitStage === "complete" ? "เสร็จสมบูรณ์" : "กำลังดำเนินการ"}
+                  กำลังดำเนินการ
                 </>
               ) : quoteChangeAlert ? (
                 "ยืนยันคำสั่งซื้อตามยอดล่าสุด"

@@ -1771,6 +1771,8 @@
   display: flex;
   flex-direction: column;
   gap: var(--s-4);
+  width: 100%;
+  max-width: 100%;
   min-width: 0;
   padding: var(--s-5);
   border: 1px solid var(--line);
@@ -1801,6 +1803,8 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--s-4);
+  width: 100%;
+  min-width: 0;
 }
 
 @media (min-width: 720px) {
@@ -1813,6 +1817,8 @@
   display: flex;
   flex-direction: column;
   gap: var(--s-2);
+  width: 100%;
+  max-width: 100%;
   min-width: 0;
 }
 
@@ -1837,7 +1843,11 @@
 
 .field-input,
 .field-textarea {
+  display: block;
   width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
   min-height: 52px;
   padding: 14px var(--s-4);
   border: 1px solid var(--line-strong);
@@ -1848,6 +1858,22 @@
   line-height: 1.4;
   transition: border-color var(--t-1) var(--ease),
     box-shadow var(--t-1) var(--ease), background-color var(--t-1) var(--ease);
+}
+
+.field-input[type="date"],
+.field-input[type="time"] {
+  -webkit-appearance: none;
+  appearance: none;
+  inline-size: 100%;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  text-align: left;
+}
+
+.field-input[type="date"]::-webkit-date-and-time-value,
+.field-input[type="time"]::-webkit-date-and-time-value {
+  min-height: 1.4em;
+  text-align: left;
 }
 
 .field-textarea {

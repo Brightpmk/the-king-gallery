@@ -335,7 +335,14 @@ export function CheckoutPaymentView({
         </div>
       </div>
 
-      <div style={{ display: "grid", gap: "var(--s-5)" }}>
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: "minmax(0, 1fr)",
+          gap: "var(--s-5)",
+          minWidth: 0
+        }}
+      >
         <section className="form-block" aria-label="วันและเวลาที่โอนเงิน">
           <h2 className="form-block-title">วันและเวลาที่โอนเงิน (Asia/Bangkok)</h2>
 
