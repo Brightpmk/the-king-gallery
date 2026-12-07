@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { Building2 } from "lucide-react";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { hasValidAdminSession } from "@/lib/server/auth/admin-session";
-import { listUniversities } from "@/lib/server/supabase/catalog-repository";
+import { getFirstUniversityId } from "@/lib/server/supabase/university-admin-repository";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -18,10 +18,9 @@ export default async function AdminCollectionsIndexPage() {
     redirect("/admin/login");
   }
 
-  const universities = await listUniversities();
-  const first = universities[0];
-  if (first) {
-    redirect(`/admin/universities/${first.id}/collections`);
+  const firstId = await getFirstUniversityId();
+  if (firstId) {
+    redirect(`/admin/universities/${firstId}/collections`);
   }
 
   return (

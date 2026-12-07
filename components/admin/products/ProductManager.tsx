@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
   ArrowDown,
   ArrowUp,
@@ -74,8 +74,11 @@ export function ProductManager({
     text: string;
   } | null>(null);
 
-  const selectedIdSet = new Set(selectedIds);
-  const selectedProducts = products.filter((p) => selectedIdSet.has(p.id));
+  const selectedIdSet = useMemo(() => new Set(selectedIds), [selectedIds]);
+  const selectedProducts = useMemo(
+    () => products.filter((p) => selectedIdSet.has(p.id)),
+    [products, selectedIdSet]
+  );
   const allSelected =
     products.length > 0 && selectedProducts.length === products.length;
 
@@ -122,6 +125,33 @@ export function ProductManager({
     }
   }
 
+  async function handleUpsertedProduct(
+    successMessage: string,
+    saved?: AdminProductRecord
+  ) {
+    if (!saved) {
+      await refreshProducts(successMessage);
+      return;
+    }
+
+    setProducts((prev) => {
+      const idx = prev.findIndex((p) => p.id === saved.id);
+      if (idx === -1) {
+        return [...prev, saved];
+      }
+      const next = [...prev];
+      next[idx] = saved;
+      return next;
+    });
+    setNotice({ tone: "ok", text: successMessage });
+  }
+
+  function handleDeletedProduct(deletedId: string, successMessage: string) {
+    setProducts((prev) => prev.filter((p) => p.id !== deletedId));
+    setSelectedIds((prev) => prev.filter((id) => id !== deletedId));
+    setNotice({ tone: "ok", text: successMessage });
+  }
+
   async function handleToggleActive(product: AdminProductRecord) {
     setBusyId(product.id);
     setNotice(null);
@@ -135,6 +165,7 @@ export function ProductManager({
       });
       const payload = (await response.json().catch(() => ({}))) as {
         ok?: boolean;
+        product?: AdminProductRecord;
         message?: string;
       };
 
@@ -146,10 +177,11 @@ export function ProductManager({
         return;
       }
 
-      await refreshProducts(
+      await handleUpsertedProduct(
         nextActive
           ? `Activated "${product.name} (${product.color})".`
-          : `Deactivated "${product.name} (${product.color})".`
+          : `Deactivated "${product.name} (${product.color})".`,
+        payload.product
       );
     } catch {
       setNotice({
@@ -184,8 +216,9 @@ export function ProductManager({
         return;
       }
 
-      await refreshProducts(
-        `Duplicated into inactive product "${payload.product.name}" (${payload.product.productId}).`
+      await handleUpsertedProduct(
+        `Duplicated into inactive product "${payload.product.name}" (${payload.product.productId}).`,
+        payload.product
       );
     } catch {
       setNotice({
@@ -658,7 +691,7 @@ export function ProductManager({
                   productName={`${product.name} (${product.color})`}
                   images={product.images}
                   disabled={isRowBusy}
-                  onUpdated={refreshProducts}
+                  onUpdated={handleUpsertedProduct}
                 />
               </article>
             );
@@ -675,9 +708,14 @@ export function ProductManager({
           mode={bulkDialog.mode}
           targetProducts={bulkDialog.targets}
           onClose={() => setBulkDialog({ open: false })}
-          onApplied={async (message) => {
+          onApplied={async (message, updatedProducts) => {
             setSelectedIds([]);
-            await refreshProducts(message);
+            if (updatedProducts) {
+              setProducts(updatedProducts);
+              setNotice({ tone: "ok", text: message });
+            } else {
+              await refreshProducts(message);
+            }
           }}
         />
       ) : null}
@@ -692,7 +730,7 @@ export function ProductManager({
           collectionSizeSurcharges={collection.sizeSurcharges}
           product={formModal.product}
           onClose={() => setFormModal({ open: false })}
-          onSaved={refreshProducts}
+          onSaved={handleUpsertedProduct}
         />
       ) : null}
 
@@ -700,7 +738,9 @@ export function ProductManager({
         <ProductDeleteDialog
           product={deleteTarget}
           onClose={() => setDeleteTarget(null)}
-          onDeleted={refreshProducts}
+          onDeleted={async (message) => {
+            handleDeletedProduct(deleteTarget.id, message);
+          }}
         />
       ) : null}
     </>

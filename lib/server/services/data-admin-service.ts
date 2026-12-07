@@ -1,6 +1,5 @@
 import "server-only";
 
-import ExcelJS from "exceljs";
 import {
   ADMIN_DATA_TABLES,
   ADMIN_DATA_TABLE_IDS,
@@ -28,7 +27,213 @@ export type AdminDataQueryParams = {
   dateTo?: string;
   page?: number;
   pageSize?: number;
+  includeCounts?: boolean;
 };
+
+function escapePostgrestIlike(raw: string): string {
+  return raw
+    .replace(/[%_\\]/g, "\\$&")
+    .replace(/[(),]/g, " ")
+    .trim();
+}
+
+const DATA_ORDERS_SELECT = [
+  "order_id",
+  "created_at",
+  "transfer_at",
+  "university_name_en_snapshot",
+  "full_name",
+  "phone",
+  "instagram",
+  "delivery_method",
+  "shipping_address",
+  "pickup_point_label_snapshot",
+  "item_count",
+  "merchandise_subtotal_thb",
+  "discount_thb",
+  "net_merchandise_thb",
+  "shipping_fee_thb",
+  "total_thb",
+  "payment_status",
+  "fulfillment_status",
+  "shipping_provider",
+  "tracking_number",
+  "staff_notes"
+].join(", ");
+
+const DATA_ORDER_ITEMS_SELECT = [
+  "item_id",
+  "order_id",
+  "sequence_number",
+  "created_at",
+  "university_name_en_snapshot",
+  "collection_name_snapshot",
+  "product_id_snapshot",
+  "product_name_snapshot",
+  "color_snapshot",
+  "size",
+  "printed_name",
+  "printed_number",
+  "base_price_thb",
+  "size_surcharge_thb",
+  "unit_price_thb",
+  "line_total_thb"
+].join(", ");
+
+function mapDataOrderRow(r: Record<string, unknown>): AdminDataRow {
+  return {
+    order_id: String(r.order_id ?? ""),
+    created_at: String(r.created_at ?? ""),
+    transfer_at: String(r.transfer_at ?? ""),
+    university_name_en: String(r.university_name_en_snapshot ?? ""),
+    full_name: String(r.full_name ?? ""),
+    phone: String(r.phone ?? ""),
+    instagram: r.instagram ? String(r.instagram) : null,
+    delivery_method: String(r.delivery_method ?? ""),
+    shipping_address: r.shipping_address ? String(r.shipping_address) : null,
+    pickup_point_label: r.pickup_point_label_snapshot
+      ? String(r.pickup_point_label_snapshot)
+      : null,
+    item_count: Number(r.item_count ?? 0),
+    merchandise_subtotal_thb: Number(r.merchandise_subtotal_thb ?? 0),
+    discount_thb: Number(r.discount_thb ?? 0),
+    net_merchandise_thb: Number(r.net_merchandise_thb ?? 0),
+    shipping_fee_thb: Number(r.shipping_fee_thb ?? 0),
+    total_thb: Number(r.total_thb ?? 0),
+    payment_status: String(r.payment_status ?? ""),
+    fulfillment_status: String(r.fulfillment_status ?? ""),
+    shipping_provider: r.shipping_provider ? String(r.shipping_provider) : null,
+    tracking_number: r.tracking_number ? String(r.tracking_number) : null,
+    staff_notes: r.staff_notes ? String(r.staff_notes) : null
+  };
+}
+
+function mapDataOrderItemRow(r: Record<string, unknown>): AdminDataRow {
+  return {
+    item_id: String(r.item_id ?? ""),
+    order_id: String(r.order_id ?? ""),
+    sequence_number: Number(r.sequence_number ?? 0),
+    created_at: String(r.created_at ?? ""),
+    university_name_en: String(r.university_name_en_snapshot ?? ""),
+    collection_name: String(r.collection_name_snapshot ?? ""),
+    product_id: String(r.product_id_snapshot ?? ""),
+    product_name: String(r.product_name_snapshot ?? ""),
+    color: String(r.color_snapshot ?? ""),
+    size: String(r.size ?? ""),
+    printed_name: String(r.printed_name ?? ""),
+    printed_number: String(r.printed_number ?? ""),
+    base_price_thb: Number(r.base_price_thb ?? 0),
+    size_surcharge_thb: Number(r.size_surcharge_thb ?? 0),
+    unit_price_thb: Number(r.unit_price_thb ?? 0),
+    line_total_thb: Number(r.line_total_thb ?? 0)
+  };
+}
+
+async function fetchPaginatedOrderOrItemRows(params: {
+  table: "orders" | "order_items";
+  search?: string;
+  dateFrom?: string;
+  dateTo?: string;
+  page: number;
+  pageSize: number;
+}): Promise<{ rows: AdminDataRow[]; totalCount: number }> {
+  const client = getSupabaseServiceClient();
+  const { fromIso, toExclusiveIso } = bangkokDateRangeToUtcBounds(
+    params.dateFrom,
+    params.dateTo
+  );
+  const from = (params.page - 1) * params.pageSize;
+  const to = from + params.pageSize - 1;
+  const safeSearch = params.search ? escapePostgrestIlike(params.search) : "";
+
+  if (params.table === "orders") {
+    let query = client
+      .from("orders")
+      .select(DATA_ORDERS_SELECT, { count: "exact" })
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false });
+
+    if (fromIso) query = query.gte("created_at", fromIso);
+    if (toExclusiveIso) query = query.lt("created_at", toExclusiveIso);
+    if (safeSearch) {
+      const pattern = `%${safeSearch}%`;
+      query = query.or(
+        [
+          `order_id.ilike.${pattern}`,
+          `full_name.ilike.${pattern}`,
+          `phone.ilike.${pattern}`,
+          `instagram.ilike.${pattern}`,
+          `university_name_en_snapshot.ilike.${pattern}`,
+          `pickup_point_label_snapshot.ilike.${pattern}`,
+          `shipping_address.ilike.${pattern}`,
+          `payment_status.ilike.${pattern}`,
+          `fulfillment_status.ilike.${pattern}`,
+          `shipping_provider.ilike.${pattern}`,
+          `tracking_number.ilike.${pattern}`,
+          `staff_notes.ilike.${pattern}`
+        ].join(",")
+      );
+    }
+
+    const { data, error, count } = await query.range(from, to);
+    if (error) {
+      console.error(
+        "Admin data paginated orders query failed",
+        extractSafeDatabaseDiagnostics(error, "admin-data-orders-page")
+      );
+      throw new DatabaseError("Unable to load orders table.", error);
+    }
+
+    return {
+      rows: ((data ?? []) as unknown as Array<Record<string, unknown>>).map(
+        mapDataOrderRow
+      ),
+      totalCount: count ?? 0
+    };
+  }
+
+  let query = client
+    .from("order_items")
+    .select(DATA_ORDER_ITEMS_SELECT, { count: "exact" })
+    .order("created_at", { ascending: false })
+    .order("sequence_number", { ascending: true });
+
+  if (fromIso) query = query.gte("created_at", fromIso);
+  if (toExclusiveIso) query = query.lt("created_at", toExclusiveIso);
+  if (safeSearch) {
+    const pattern = `%${safeSearch}%`;
+    query = query.or(
+      [
+        `item_id.ilike.${pattern}`,
+        `order_id.ilike.${pattern}`,
+        `university_name_en_snapshot.ilike.${pattern}`,
+        `collection_name_snapshot.ilike.${pattern}`,
+        `product_id_snapshot.ilike.${pattern}`,
+        `product_name_snapshot.ilike.${pattern}`,
+        `color_snapshot.ilike.${pattern}`,
+        `size.ilike.${pattern}`,
+        `printed_name.ilike.${pattern}`,
+        `printed_number.ilike.${pattern}`
+      ].join(",")
+    );
+  }
+
+  const { data, error, count } = await query.range(from, to);
+  if (error) {
+    console.error(
+      "Admin data paginated order_items query failed",
+      extractSafeDatabaseDiagnostics(error, "admin-data-order-items-page")
+    );
+    throw new DatabaseError("Unable to load order items table.", error);
+  }
+
+  return {
+    rows: ((data ?? []) as unknown as Array<Record<string, unknown>>).map(
+      mapDataOrderItemRow
+    ),
+    totalCount: count ?? 0
+  };
+}
 
 type SharedCatalogLookup = {
   unis: Array<Record<string, unknown>>;
@@ -348,13 +553,58 @@ export async function getAdminDataPage(
 ): Promise<AdminDataPageResponse> {
   const page = Math.max(1, Math.floor(params.page ?? 1));
   const pageSize = Math.min(100, Math.max(10, Math.floor(params.pageSize ?? 50)));
+  const includeCounts = params.includeCounts ?? true;
+
+  const emptyCounts: Record<AdminDataTableId, number> = {
+    orders: 0,
+    order_items: 0,
+    universities: 0,
+    collections: 0,
+    products: 0,
+    pickup_points: 0
+  };
+
+  // Use true SQL server-side pagination & filtering for orders and order_items
+  // so viewing /admin/data never downloads up to 50,000 rows into memory.
+  if (params.table === "orders" || params.table === "order_items") {
+    const [paged, counts] = await Promise.all([
+      fetchPaginatedOrderOrItemRows({
+        table: params.table,
+        search: params.search,
+        dateFrom: params.dateFrom,
+        dateTo: params.dateTo,
+        page,
+        pageSize
+      }),
+      includeCounts
+        ? fetchTableCounts({ dateFrom: params.dateFrom, dateTo: params.dateTo })
+        : Promise.resolve(emptyCounts)
+    ]);
+
+    const totalPages = Math.max(1, Math.ceil(paged.totalCount / pageSize));
+    const safePage = Math.min(page, totalPages);
+
+    return {
+      ok: true,
+      loadedAt: new Date().toISOString(),
+      table: params.table,
+      rows: paged.rows,
+      page: safePage,
+      pageSize,
+      totalCount: paged.totalCount,
+      totalPages,
+      counts
+    };
+  }
 
   const [allRows, counts] = await Promise.all([
     fetchAllRowsForTable(params.table, {
       dateFrom: params.dateFrom,
       dateTo: params.dateTo
     }),
-    fetchTableCounts({ dateFrom: params.dateFrom, dateTo: params.dateTo })
+    includeCounts
+      ? fetchTableCounts({ dateFrom: params.dateFrom, dateTo: params.dateTo })
+      : Promise.resolve(emptyCounts)
   ]);
 
   const searchLower = params.search?.trim().toLowerCase() ?? "";
@@ -398,6 +648,7 @@ export async function generateAdminDataWorkbookBuffer(dateRange: {
   dateTo?: string;
 }): Promise<{ buffer: Buffer; filename: string }> {
   const loadedAt = new Date().toISOString();
+  const { default: ExcelJS } = await import("exceljs");
   const workbook = new ExcelJS.Workbook();
   workbook.creator = "The King-Gallery";
   workbook.created = new Date(loadedAt);

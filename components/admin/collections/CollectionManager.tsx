@@ -94,6 +94,32 @@ export function CollectionManager({
     }
   }
 
+  async function handleUpsertedCollection(
+    successMessage: string,
+    saved?: AdminCollectionRecord
+  ) {
+    if (!saved) {
+      await refreshCollections(successMessage);
+      return;
+    }
+
+    setCollections((prev) => {
+      const idx = prev.findIndex((c) => c.id === saved.id);
+      if (idx === -1) {
+        return [...prev, saved];
+      }
+      const next = [...prev];
+      next[idx] = saved;
+      return next;
+    });
+    setNotice({ tone: "ok", text: successMessage });
+  }
+
+  function handleDeletedCollection(deletedId: string, successMessage: string) {
+    setCollections((prev) => prev.filter((c) => c.id !== deletedId));
+    setNotice({ tone: "ok", text: successMessage });
+  }
+
   async function handleToggleActive(collection: AdminCollectionRecord) {
     setBusyId(collection.id);
     setNotice(null);
@@ -107,6 +133,7 @@ export function CollectionManager({
       });
       const payload = (await response.json().catch(() => ({}))) as {
         ok?: boolean;
+        collection?: AdminCollectionRecord;
         message?: string;
       };
 
@@ -118,10 +145,11 @@ export function CollectionManager({
         return;
       }
 
-      await refreshCollections(
+      await handleUpsertedCollection(
         nextActive
           ? `Opened "${collection.name}" for pre-order.`
-          : `Closed "${collection.name}".`
+          : `Closed "${collection.name}".`,
+        payload.collection
       );
     } catch {
       setNotice({
@@ -156,8 +184,9 @@ export function CollectionManager({
         return;
       }
 
-      await refreshCollections(
-        `Duplicated settings into inactive collection "${payload.collection.name}" (no products copied).`
+      await handleUpsertedCollection(
+        `Duplicated settings into inactive collection "${payload.collection.name}" (no products copied).`,
+        payload.collection
       );
     } catch {
       setNotice({
@@ -534,7 +563,7 @@ export function CollectionManager({
                     slot="cover"
                     currentUrl={collection.coverImageUrl}
                     disabled={isRowBusy}
-                    onUpdated={refreshCollections}
+                    onUpdated={handleUpsertedCollection}
                   />
                   <CollectionMediaControl
                     collectionId={collection.id}
@@ -542,7 +571,7 @@ export function CollectionManager({
                     slot="size_chart"
                     currentUrl={collection.sizeChartImageUrl}
                     disabled={isRowBusy}
-                    onUpdated={refreshCollections}
+                    onUpdated={handleUpsertedCollection}
                   />
                 </div>
               </article>
@@ -560,7 +589,7 @@ export function CollectionManager({
           defaultPriceThb={defaultPriceThb}
           defaultSizeSurcharges={defaultSizeSurcharges}
           onClose={() => setFormModal({ open: false })}
-          onSaved={refreshCollections}
+          onSaved={handleUpsertedCollection}
         />
       ) : null}
 
@@ -568,7 +597,9 @@ export function CollectionManager({
         <CollectionDeleteDialog
           collection={deleteTarget}
           onClose={() => setDeleteTarget(null)}
-          onDeleted={refreshCollections}
+          onDeleted={async (message) => {
+            handleDeletedCollection(deleteTarget.id, message);
+          }}
         />
       ) : null}
     </>

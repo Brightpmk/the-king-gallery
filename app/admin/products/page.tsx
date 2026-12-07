@@ -4,8 +4,7 @@ import { redirect } from "next/navigation";
 import { ArrowRight, FolderKanban, Shirt } from "lucide-react";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { hasValidAdminSession } from "@/lib/server/auth/admin-session";
-import { listAdminCollectionsForUniversity } from "@/lib/server/services/collection-admin-service";
-import { listUniversities } from "@/lib/server/supabase/catalog-repository";
+import { listAdminProductsIndexGrouped } from "@/lib/server/supabase/collection-admin-repository";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -19,13 +18,7 @@ export default async function AdminProductsIndexPage() {
     redirect("/admin/login");
   }
 
-  const universities = await listUniversities();
-  const grouped = await Promise.all(
-    universities.map(async (university) => ({
-      university,
-      collections: await listAdminCollectionsForUniversity(university.id)
-    }))
-  );
+  const grouped = await listAdminProductsIndexGrouped();
 
   const allCollections = grouped.flatMap((entry) => entry.collections);
   if (allCollections.length === 1 && allCollections[0]) {

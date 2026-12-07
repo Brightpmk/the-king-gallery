@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { X } from "lucide-react";
+import type { University } from "@/lib/domain/catalog";
 import type { AdminUniversityRecord } from "@/lib/server/supabase/university-admin-repository";
 
 type UniversityFormValues = {
@@ -15,7 +16,7 @@ type UniversityFormDialogProps = {
   mode: "create" | "edit";
   university: AdminUniversityRecord | null;
   onClose: () => void;
-  onSaved: (message: string) => Promise<void>;
+  onSaved: (message: string, saved?: University) => void | Promise<void>;
 };
 
 function suggestSlug(value: string): string {
@@ -83,6 +84,7 @@ export function UniversityFormDialog({
 
       const payload = (await response.json().catch(() => ({}))) as {
         ok?: boolean;
+        university?: University;
         message?: string;
         fieldErrors?: Record<string, string>;
       };
@@ -98,7 +100,8 @@ export function UniversityFormDialog({
       await onSaved(
         mode === "create"
           ? `Created university "${values.nameEn.trim()}".`
-          : `Updated university "${values.nameEn.trim()}".`
+          : `Updated university "${values.nameEn.trim()}".`,
+        payload.university
       );
       onClose();
     } catch {

@@ -23,6 +23,7 @@ import {
 import {
   bulkUpdateEligibleOrders,
   getAdminOrderDetailByOrderId,
+  getOrderOperationalMetaByOrderId,
   getOrdersStatusMetaByOrderIds,
   listAdminOrdersPage,
   listOrderSnapshotUniversities,
@@ -56,8 +57,19 @@ export function isFulfillmentStatus(value: unknown): value is FulfillmentStatus 
 }
 
 export async function listAdminOrdersWithFilters(
-  filters: AdminOrderListFilters = {}
+  filters: AdminOrderListFilters = {},
+  options: { includeUniversities?: boolean } = {}
 ): Promise<AdminOrderListResponse> {
+  const includeUniversities = options.includeUniversities ?? true;
+  if (!includeUniversities) {
+    const pageData = await listAdminOrdersPage(filters);
+    return {
+      ok: true,
+      ...pageData,
+      universities: []
+    };
+  }
+
   const [pageData, universities] = await Promise.all([
     listAdminOrdersPage(filters),
     listOrderSnapshotUniversities()
@@ -104,7 +116,7 @@ export async function updateAdminOrder(
   input: UpdateAdminOrderInput
 ): Promise<AdminOrderDetail> {
   const orderId = assertValidOrderId(rawOrderId);
-  const existing = await getAdminOrderDetailByOrderId(orderId);
+  const existing = await getOrderOperationalMetaByOrderId(orderId);
   if (!existing) {
     throw new NotFoundError("Order not found.");
   }
@@ -224,8 +236,7 @@ export async function updateAdminOrder(
     );
   }
 
-  await updateOrderOperationalColumns(orderId, patch);
-  const updated = await getAdminOrderDetailByOrderId(orderId);
+  const updated = await updateOrderOperationalColumns(orderId, patch);
   if (!updated) {
     throw new NotFoundError("Order not found.");
   }

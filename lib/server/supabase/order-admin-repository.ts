@@ -327,66 +327,44 @@ export async function listAdminOrdersPage(
   };
 }
 
-export async function getAdminOrderDetailByOrderId(
-  orderId: string
-): Promise<AdminOrderDetail | null> {
-  const client = getSupabaseServiceClient();
-  const { data: orderData, error: orderError } = await client
-    .from("orders")
-    .select(ORDER_DETAIL_SELECT)
-    .eq("order_id", orderId)
-    .maybeSingle();
+const ORDER_ITEMS_EMBED_SELECT = [
+  "id",
+  "item_id",
+  "sequence_number",
+  "collection_id_snapshot",
+  "collection_slug_snapshot",
+  "collection_name_snapshot",
+  "product_uuid_snapshot",
+  "product_id_snapshot",
+  "product_name_snapshot",
+  "color_snapshot",
+  "size",
+  "printed_name",
+  "printed_number",
+  "quantity",
+  "base_price_thb",
+  "size_surcharge_thb",
+  "unit_price_thb",
+  "line_total_thb"
+].join(", ");
 
-  if (orderError) {
-    console.error(
-      "Admin order detail query failed",
-      extractSafeDatabaseDiagnostics(orderError, "get-admin-order-detail")
-    );
-    throw new DatabaseError("Unable to load order details right now.", orderError);
-  }
+const ORDER_DETAIL_WITH_ITEMS_SELECT = `${ORDER_DETAIL_SELECT}, order_items(${ORDER_ITEMS_EMBED_SELECT})`;
 
-  if (!orderData) {
-    return null;
-  }
+type OrderDetailWithItemsRow = OrderDetailRow & {
+  order_items?: OrderItemRow[] | null;
+};
 
-  const row = orderData as unknown as OrderDetailRow;
-  const { data: itemData, error: itemsError } = await client
-    .from("order_items")
-    .select(
-      [
-        "id",
-        "item_id",
-        "sequence_number",
-        "collection_id_snapshot",
-        "collection_slug_snapshot",
-        "collection_name_snapshot",
-        "product_uuid_snapshot",
-        "product_id_snapshot",
-        "product_name_snapshot",
-        "color_snapshot",
-        "size",
-        "printed_name",
-        "printed_number",
-        "quantity",
-        "base_price_thb",
-        "size_surcharge_thb",
-        "unit_price_thb",
-        "line_total_thb"
-      ].join(", ")
-    )
-    .eq("order_uuid", row.id)
-    .order("sequence_number", { ascending: true });
-
-  if (itemsError) {
-    console.error(
-      "Admin order items query failed",
-      extractSafeDatabaseDiagnostics(itemsError, "get-admin-order-items")
-    );
-    throw new DatabaseError("Unable to load order items right now.", itemsError);
-  }
+function mapOrderDetailWithItemsRow(
+  row: OrderDetailWithItemsRow
+): AdminOrderDetail {
+  const rawItems = Array.isArray(row.order_items)
+    ? [...row.order_items].sort(
+        (a, b) => a.sequence_number - b.sequence_number
+      )
+    : [];
 
   const items: AdminOrderItemRecord[] = [];
-  for (const itemRow of (itemData ?? []) as unknown as OrderItemRow[]) {
+  for (const itemRow of rawItems) {
     if (!isJerseySize(itemRow.size)) continue;
     items.push({
       id: itemRow.id,
@@ -425,6 +403,69 @@ export async function getAdminOrderDetailByOrderId(
       typeof row.slip_file_id === "string" &&
       isBlobSlipReference(row.slip_file_id),
     items
+  };
+}
+
+export async function getAdminOrderDetailByOrderId(
+  orderId: string
+): Promise<AdminOrderDetail | null> {
+  const client = getSupabaseServiceClient();
+  const { data: orderData, error: orderError } = await client
+    .from("orders")
+    .select(ORDER_DETAIL_WITH_ITEMS_SELECT)
+    .eq("order_id", orderId)
+    .maybeSingle();
+
+  if (orderError) {
+    console.error(
+      "Admin order detail query failed",
+      extractSafeDatabaseDiagnostics(orderError, "get-admin-order-detail")
+    );
+    throw new DatabaseError("Unable to load order details right now.", orderError);
+  }
+
+  if (!orderData) {
+    return null;
+  }
+
+  return mapOrderDetailWithItemsRow(
+    orderData as unknown as OrderDetailWithItemsRow
+  );
+}
+
+export async function getOrderOperationalMetaByOrderId(
+  orderId: string
+): Promise<OrderBulkCheckRow | null> {
+  const client = getSupabaseServiceClient();
+  const { data, error } = await client
+    .from("orders")
+    .select("order_id, payment_status, fulfillment_status, delivery_method")
+    .eq("order_id", orderId)
+    .maybeSingle();
+
+  if (error) {
+    console.error(
+      "Admin order meta query failed",
+      extractSafeDatabaseDiagnostics(error, "get-admin-order-meta")
+    );
+    throw new DatabaseError("Unable to load order right now.", error);
+  }
+
+  if (!data) {
+    return null;
+  }
+
+  const row = data as {
+    order_id: string;
+    payment_status: PaymentStatus;
+    fulfillment_status: FulfillmentStatus;
+    delivery_method: DeliveryMethod;
+  };
+  return {
+    orderId: row.order_id,
+    paymentStatus: row.payment_status,
+    fulfillmentStatus: row.fulfillment_status,
+    deliveryMethod: row.delivery_method
   };
 }
 
@@ -482,13 +523,14 @@ export type OrderOperationalPatch = {
 };
 
 /**
- * Updates ONLY mutable operational columns on `orders`.
+ * Updates ONLY mutable operational columns on `orders` and returns the full
+ * refreshed order detail (including embedded items) in a single round-trip.
  * Customer contact, personalization, and financial snapshots are immutable.
  */
 export async function updateOrderOperationalColumns(
   orderId: string,
   patch: OrderOperationalPatch
-): Promise<void> {
+): Promise<AdminOrderDetail | null> {
   const payload: Record<string, unknown> = {};
   if (patch.paymentStatus !== undefined) {
     payload.payment_status = patch.paymentStatus;
@@ -507,14 +549,16 @@ export async function updateOrderOperationalColumns(
   }
 
   if (Object.keys(payload).length === 0) {
-    return;
+    return getAdminOrderDetailByOrderId(orderId);
   }
 
   const client = getSupabaseServiceClient();
-  const { error } = await client
+  const { data, error } = await client
     .from("orders")
     .update(payload)
-    .eq("order_id", orderId);
+    .eq("order_id", orderId)
+    .select(ORDER_DETAIL_WITH_ITEMS_SELECT)
+    .maybeSingle();
 
   if (error) {
     console.error(
@@ -528,6 +572,12 @@ export async function updateOrderOperationalColumns(
     }
     throw new DatabaseError("Unable to update the order right now.", error);
   }
+
+  if (!data) {
+    return null;
+  }
+
+  return mapOrderDetailWithItemsRow(data as unknown as OrderDetailWithItemsRow);
 }
 
 export async function bulkUpdateEligibleOrders(

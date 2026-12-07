@@ -20,7 +20,7 @@ import { formatBangkokDateTime } from "@/lib/domain/orders";
 import { formatThb } from "@/lib/format";
 import { hasValidAdminSession } from "@/lib/server/auth/admin-session";
 import { listAdminOrdersPage } from "@/lib/server/supabase/order-admin-repository";
-import { getAdminSalesSummary } from "@/lib/server/services/sales-admin-service";
+import { getDashboardSalesOverview } from "@/lib/server/services/sales-admin-service";
 import { listAdminUniversities } from "@/lib/server/services/university-admin-service";
 
 export const dynamic = "force-dynamic";
@@ -35,12 +35,9 @@ export default async function AdminDashboardPage() {
     redirect("/admin/login");
   }
 
-  const [universities, salesSummary, recentOrdersPage] = await Promise.all([
+  const [universities, dashboardSales, recentOrdersPage] = await Promise.all([
     listAdminUniversities(),
-    getAdminSalesSummary({
-      paymentScope: "verified_only",
-      includeCancelled: false
-    }),
+    getDashboardSalesOverview(),
     listAdminOrdersPage({ page: 1, pageSize: 8, sort: "created_desc" })
   ]);
 
@@ -97,7 +94,7 @@ export default async function AdminDashboardPage() {
         <article className="admin-card">
           <p className="eyebrow">Verified Net Merchandise</p>
           <p className="admin-stat-value">
-            {formatThb(salesSummary.statusOverview.verifiedNetMerchandiseThb)}
+            {formatThb(dashboardSales.statusOverview.verifiedNetMerchandiseThb)}
           </p>
           <p className="caption flush-bottom">
             Verified, non-cancelled merchandise minus order discounts.
@@ -107,30 +104,30 @@ export default async function AdminDashboardPage() {
         <article className="admin-card">
           <p className="eyebrow">Verified Grand Total</p>
           <p className="admin-stat-value">
-            {formatThb(salesSummary.statusOverview.verifiedGrandTotalThb)}
+            {formatThb(dashboardSales.statusOverview.verifiedGrandTotalThb)}
           </p>
           <p className="caption flush-bottom">
-            {`${salesSummary.statusOverview.verifiedActiveOrders} verified orders · includes ${formatThb(salesSummary.totals.shippingFeeThb)} shipping.`}
+            {`${dashboardSales.statusOverview.verifiedActiveOrders} verified orders · includes ${formatThb(dashboardSales.verifiedShippingFeeThb)} shipping.`}
           </p>
         </article>
 
         <article className="admin-card">
           <p className="eyebrow">Pending Verification</p>
           <p className="admin-stat-value">
-            {salesSummary.statusOverview.pendingReviewOrders.toLocaleString()}
+            {dashboardSales.statusOverview.pendingReviewOrders.toLocaleString()}
           </p>
           <p className="caption flush-bottom">
-            {`${formatThb(salesSummary.statusOverview.pendingReviewTotalThb)} awaiting payment slip review.`}
+            {`${formatThb(dashboardSales.statusOverview.pendingReviewTotalThb)} awaiting payment slip review.`}
           </p>
         </article>
 
         <article className="admin-card">
           <p className="eyebrow">Verified Jerseys</p>
           <p className="admin-stat-value">
-            {salesSummary.statusOverview.verifiedActiveJerseys.toLocaleString()}
+            {dashboardSales.statusOverview.verifiedActiveJerseys.toLocaleString()}
           </p>
           <p className="caption flush-bottom">
-            {`${salesSummary.statusOverview.cancelledOrders} cancelled · ${salesSummary.statusOverview.rejectedOrders} rejected excluded.`}
+            {`${dashboardSales.statusOverview.cancelledOrders} cancelled · ${dashboardSales.statusOverview.rejectedOrders} rejected excluded.`}
           </p>
         </article>
       </section>

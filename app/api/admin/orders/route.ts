@@ -31,26 +31,32 @@ export async function GET(request: Request) {
     const pageRaw = Number(url.searchParams.get("page") ?? "1");
     const pageSizeRaw = Number(url.searchParams.get("pageSize") ?? "20");
 
-    const result = await listAdminOrdersWithFilters({
-      search: url.searchParams.get("search") ?? undefined,
-      paymentStatus: isPaymentStatus(paymentRaw) ? paymentRaw : "all",
-      fulfillmentStatus: isFulfillmentStatus(fulfillmentRaw)
-        ? fulfillmentRaw
-        : "all",
-      deliveryMethod:
-        deliveryRaw === "shipping" || deliveryRaw === "pickup"
-          ? deliveryRaw
+    const includeUniversities =
+      url.searchParams.get("includeUniversities") !== "0";
+
+    const result = await listAdminOrdersWithFilters(
+      {
+        search: url.searchParams.get("search") ?? undefined,
+        paymentStatus: isPaymentStatus(paymentRaw) ? paymentRaw : "all",
+        fulfillmentStatus: isFulfillmentStatus(fulfillmentRaw)
+          ? fulfillmentRaw
           : "all",
-      universityId: url.searchParams.get("universityId") ?? undefined,
-      dateFrom: url.searchParams.get("dateFrom") ?? undefined,
-      dateTo: url.searchParams.get("dateTo") ?? undefined,
-      sort:
-        sortRaw && VALID_SORTS.has(sortRaw as AdminOrderSort)
-          ? (sortRaw as AdminOrderSort)
-          : "created_desc",
-      page: Number.isFinite(pageRaw) ? pageRaw : 1,
-      pageSize: Number.isFinite(pageSizeRaw) ? pageSizeRaw : 20
-    });
+        deliveryMethod:
+          deliveryRaw === "shipping" || deliveryRaw === "pickup"
+            ? deliveryRaw
+            : "all",
+        universityId: url.searchParams.get("universityId") ?? undefined,
+        dateFrom: url.searchParams.get("dateFrom") ?? undefined,
+        dateTo: url.searchParams.get("dateTo") ?? undefined,
+        sort:
+          sortRaw && VALID_SORTS.has(sortRaw as AdminOrderSort)
+            ? (sortRaw as AdminOrderSort)
+            : "created_desc",
+        page: Number.isFinite(pageRaw) ? pageRaw : 1,
+        pageSize: Number.isFinite(pageSizeRaw) ? pageSizeRaw : 20
+      },
+      { includeUniversities }
+    );
 
     return NextResponse.json(result, { headers: NO_STORE_HEADERS });
   } catch (error) {

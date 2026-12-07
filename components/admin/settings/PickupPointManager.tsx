@@ -185,12 +185,24 @@ export function PickupPointManager({
         return;
       }
 
+      const savedPoint = payload.pickupPoint;
       setFormModal({ open: false });
-      await refreshAllPickupPoints(
-        formModal.mode === "create"
-          ? `Added pickup point "${payload.pickupPoint.label}".`
-          : `Updated pickup point "${payload.pickupPoint.label}".`
-      );
+      setAllPoints((prev) => {
+        const idx = prev.findIndex((p) => p.id === savedPoint.id);
+        if (idx === -1) {
+          return [...prev, savedPoint];
+        }
+        const next = [...prev];
+        next[idx] = savedPoint;
+        return next;
+      });
+      setNotice({
+        tone: "ok",
+        text:
+          formModal.mode === "create"
+            ? `Added pickup point "${savedPoint.label}".`
+            : `Updated pickup point "${savedPoint.label}".`
+      });
     } catch {
       setFormError("Network error while saving pickup point.");
     } finally {
@@ -211,6 +223,7 @@ export function PickupPointManager({
       });
       const payload = (await response.json().catch(() => ({}))) as {
         ok?: boolean;
+        pickupPoint?: PickupPoint;
         message?: string;
       };
 
@@ -222,11 +235,17 @@ export function PickupPointManager({
         return;
       }
 
-      await refreshAllPickupPoints(
-        nextActive
-          ? `Activated pickup point "${point.label}".`
-          : `Deactivated pickup point "${point.label}".`
-      );
+      const message = nextActive
+        ? `Activated pickup point "${point.label}".`
+        : `Deactivated pickup point "${point.label}".`;
+      if (payload.pickupPoint) {
+        setAllPoints((prev) =>
+          prev.map((p) => (p.id === point.id ? payload.pickupPoint! : p))
+        );
+        setNotice({ tone: "ok", text: message });
+      } else {
+        await refreshAllPickupPoints(message);
+      }
     } catch {
       setNotice({
         tone: "bad",
@@ -342,9 +361,11 @@ export function PickupPointManager({
         return;
       }
 
+      const removedId = deleteTarget.id;
       const removedLabel = deleteTarget.label;
       setDeleteTarget(null);
-      await refreshAllPickupPoints(`Deleted pickup point "${removedLabel}".`);
+      setAllPoints((prev) => prev.filter((p) => p.id !== removedId));
+      setNotice({ tone: "ok", text: `Deleted pickup point "${removedLabel}".` });
     } catch {
       setDeleteError("Network error while deleting pickup point.");
     } finally {

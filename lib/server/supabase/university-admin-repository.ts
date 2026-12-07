@@ -76,81 +76,66 @@ function handleUniversityDbError(error: unknown, operation: string): never {
   throw new DatabaseError("Unable to complete university operation right now.", error);
 }
 
+type EmbeddedCount = { count: number };
+
+type UniversityWithCountsRow = UniversityRow & {
+  collections?: Array<{
+    id: string;
+    products?: EmbeddedCount[];
+  }> | null;
+  pickup_points?: EmbeddedCount[] | null;
+};
+
 /**
  * Lists all universities in explicit sort order alongside descendant counts
- * (collections, products, pickup points) for admin display and destructive
- * delete confirmation previews.
+ * (collections, products, pickup points) in a single PostgREST query.
  */
 export async function listAdminUniversitiesWithCounts(): Promise<
   AdminUniversityRecord[]
 > {
   const client = getSupabaseServiceClient();
+  const { data, error } = await client
+    .from("universities")
+    .select("*, collections(id, products(count)), pickup_points(count)")
+    .order("sort_order", { ascending: true })
+    .order("created_at", { ascending: true });
 
-  const [universitiesRes, collectionsRes, productsRes, pickupsRes] =
-    await Promise.all([
-      client
-        .from("universities")
-        .select("*")
-        .order("sort_order", { ascending: true })
-        .order("created_at", { ascending: true }),
-      client.from("collections").select("id, university_id"),
-      client.from("products").select("id, collection_id"),
-      client.from("pickup_points").select("id, university_id")
-    ]);
-
-  if (universitiesRes.error) {
-    handleUniversityDbError(universitiesRes.error, "list-admin-universities");
-  }
-  if (collectionsRes.error) {
-    handleUniversityDbError(collectionsRes.error, "count-university-collections");
-  }
-  if (productsRes.error) {
-    handleUniversityDbError(productsRes.error, "count-university-products");
-  }
-  if (pickupsRes.error) {
-    handleUniversityDbError(pickupsRes.error, "count-university-pickups");
+  if (error) {
+    handleUniversityDbError(error, "list-admin-universities");
   }
 
-  const collectionToUniversity = new Map<string, string>();
-  const collectionCountByUni = new Map<string, number>();
-  for (const row of (collectionsRes.data ?? []) as Array<{
-    id: string;
-    university_id: string;
-  }>) {
-    collectionToUniversity.set(row.id, row.university_id);
-    collectionCountByUni.set(
-      row.university_id,
-      (collectionCountByUni.get(row.university_id) ?? 0) + 1
-    );
+  return ((data ?? []) as unknown as UniversityWithCountsRow[]).map((row) => {
+    const cols = Array.isArray(row.collections) ? row.collections : [];
+    let productCount = 0;
+    for (const col of cols) {
+      productCount += col.products?.[0]?.count ?? 0;
+    }
+    const pickupPointCount = row.pickup_points?.[0]?.count ?? 0;
+
+    return {
+      ...mapUniversityRow(row),
+      collectionCount: cols.length,
+      productCount,
+      pickupPointCount
+    };
+  });
+}
+
+export async function getFirstUniversityId(): Promise<string | null> {
+  const client = getSupabaseServiceClient();
+  const { data, error } = await client
+    .from("universities")
+    .select("id")
+    .order("sort_order", { ascending: true })
+    .order("created_at", { ascending: true })
+    .limit(1)
+    .maybeSingle();
+
+  if (error) {
+    handleUniversityDbError(error, "get-first-university-id");
   }
 
-  const productCountByUni = new Map<string, number>();
-  for (const row of (productsRes.data ?? []) as Array<{
-    id: string;
-    collection_id: string;
-  }>) {
-    const uniId = collectionToUniversity.get(row.collection_id);
-    if (!uniId) continue;
-    productCountByUni.set(uniId, (productCountByUni.get(uniId) ?? 0) + 1);
-  }
-
-  const pickupCountByUni = new Map<string, number>();
-  for (const row of (pickupsRes.data ?? []) as Array<{
-    id: string;
-    university_id: string;
-  }>) {
-    pickupCountByUni.set(
-      row.university_id,
-      (pickupCountByUni.get(row.university_id) ?? 0) + 1
-    );
-  }
-
-  return ((universitiesRes.data ?? []) as UniversityRow[]).map((row) => ({
-    ...mapUniversityRow(row),
-    collectionCount: collectionCountByUni.get(row.id) ?? 0,
-    productCount: productCountByUni.get(row.id) ?? 0,
-    pickupPointCount: pickupCountByUni.get(row.id) ?? 0
-  }));
+  return (data as { id?: string } | null)?.id ?? null;
 }
 
 export async function getNextUniversitySortOrder(): Promise<number> {
@@ -227,21 +212,34 @@ export async function updateUniversityRow(
 }
 
 export async function updateUniversitySortOrders(
-  orderedIds: readonly string[]
+  orderedIds: readonly string[],
+  currentSortOrderById?: ReadonlyMap<string, number>
 ): Promise<void> {
   const client = getSupabaseServiceClient();
+  const updates: Array<Promise<void>> = [];
 
   for (let index = 0; index < orderedIds.length; index += 1) {
     const id = orderedIds[index];
     if (!id) continue;
-    const { error } = await client
-      .from("universities")
-      .update({ sort_order: index })
-      .eq("id", id);
-
-    if (error) {
-      handleUniversityDbError(error, "reorder-universities");
+    if (currentSortOrderById && currentSortOrderById.get(id) === index) {
+      continue;
     }
+    updates.push(
+      (async () => {
+        const { error } = await client
+          .from("universities")
+          .update({ sort_order: index })
+          .eq("id", id);
+
+        if (error) {
+          handleUniversityDbError(error, "reorder-universities");
+        }
+      })()
+    );
+  }
+
+  if (updates.length > 0) {
+    await Promise.all(updates);
   }
 }
 

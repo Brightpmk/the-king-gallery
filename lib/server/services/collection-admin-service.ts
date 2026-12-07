@@ -221,13 +221,15 @@ export async function createAdminCollection(
   input: CreateCollectionInput
 ): Promise<AdminCollectionRecord> {
   assertUuid(input.universityId, "university identifier");
-  const university = await getUniversityById(input.universityId);
+  const validated = validateCollectionFields(input, true);
+  const [university, sortOrder] = await Promise.all([
+    getUniversityById(input.universityId),
+    getNextCollectionSortOrder(input.universityId)
+  ]);
   if (!university) {
     throw new NotFoundError("Parent university not found.");
   }
 
-  const validated = validateCollectionFields(input, true);
-  const sortOrder = await getNextCollectionSortOrder(university.id);
   const surcharges = validated.sizeSurcharges ?? createZeroSizeSurchargeMap();
 
   const created = await createCollectionRow({
@@ -282,27 +284,28 @@ export async function updateAdminCollection(
     throw new ValidationError("No valid collection fields were provided to update.");
   }
 
-  let updated: Collection = context.collection;
-  if (hasCollectionPatch) {
-    updated = await updateCollectionRow(collectionId, {
-      ...(validated.name !== undefined ? { name: validated.name } : {}),
-      ...(validated.slug !== undefined ? { slug: validated.slug } : {}),
-      ...(validated.description !== undefined
-        ? { description: validated.description }
-        : {}),
-      ...(validated.defaultPriceThb !== undefined
-        ? { defaultPriceThb: validated.defaultPriceThb }
-        : {}),
-      ...(hasActive ? { active: input.active } : {}),
-      ...(hasShowClosed ? { showWhenClosed: input.showWhenClosed } : {})
-    });
-  }
+  const [updated] = await Promise.all([
+    hasCollectionPatch
+      ? updateCollectionRow(collectionId, {
+          ...(validated.name !== undefined ? { name: validated.name } : {}),
+          ...(validated.slug !== undefined ? { slug: validated.slug } : {}),
+          ...(validated.description !== undefined
+            ? { description: validated.description }
+            : {}),
+          ...(validated.defaultPriceThb !== undefined
+            ? { defaultPriceThb: validated.defaultPriceThb }
+            : {}),
+          ...(hasActive ? { active: input.active } : {}),
+          ...(hasShowClosed ? { showWhenClosed: input.showWhenClosed } : {})
+        })
+      : Promise.resolve<Collection>(context.collection),
+    validated.sizeSurcharges !== undefined
+      ? upsertCollectionSizeSurcharges(collectionId, validated.sizeSurcharges)
+      : Promise.resolve()
+  ]);
 
   const finalSurcharges =
     validated.sizeSurcharges ?? context.collection.sizeSurcharges;
-  if (validated.sizeSurcharges !== undefined) {
-    await upsertCollectionSizeSurcharges(collectionId, validated.sizeSurcharges);
-  }
 
   invalidateCollectionCatalogCache({
     universitySlug: context.university.slug,
@@ -402,32 +405,40 @@ export async function reorderAdminCollections(
     );
   }
 
-  const university = await getUniversityById(universityId);
+  const [university, existing] = await Promise.all([
+    getUniversityById(universityId),
+    listAdminCollectionsByUniversity(universityId)
+  ]);
   if (!university) {
     throw new NotFoundError("University not found.");
   }
 
-  const existing = await listAdminCollectionsByUniversity(universityId);
-  const existingIds = new Set(existing.map((c) => c.id));
+  const existingById = new Map(existing.map((c) => [c.id, c]));
   const uniqueRequested = new Set(orderedIds);
 
   if (
     uniqueRequested.size !== orderedIds.length ||
-    uniqueRequested.size !== existingIds.size ||
-    orderedIds.some((id) => !existingIds.has(id))
+    uniqueRequested.size !== existingById.size ||
+    orderedIds.some((id) => !existingById.has(id))
   ) {
     throw new ValidationError(
       "Collection reorder payload must match the exact current set of collections in this university."
     );
   }
 
-  await updateCollectionSortOrders(universityId, orderedIds);
+  const currentSortOrderById = new Map(
+    existing.map((c) => [c.id, c.sortOrder])
+  );
+  await updateCollectionSortOrders(universityId, orderedIds, currentSortOrderById);
   invalidateCollectionCatalogCache({
     universitySlug: university.slug,
     collectionSlugs: existing.map((c) => c.slug)
   });
 
-  return listAdminCollectionsByUniversity(universityId);
+  return orderedIds.map((id, index) => ({
+    ...existingById.get(id)!,
+    sortOrder: index
+  }));
 }
 
 /**

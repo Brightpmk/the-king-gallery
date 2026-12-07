@@ -14,10 +14,6 @@ import {
   ValidationError,
   extractSafeDatabaseDiagnostics
 } from "@/lib/server/errors";
-import {
-  getSizeSurchargesByCollectionIds,
-  getUniversityById
-} from "@/lib/server/supabase/catalog-repository";
 import { getSupabaseServiceClient } from "@/lib/server/supabase/client";
 
 type CollectionRow = {
@@ -111,13 +107,104 @@ function handleCollectionDbError(error: unknown, operation: string): never {
   );
 }
 
+type EmbeddedSurchargeRow = {
+  size: string;
+  surcharge_thb: number;
+};
+
+type EmbeddedCountRow = {
+  count: number;
+};
+
+type EmbeddedUniversityRow = {
+  id: string;
+  slug: string;
+  name_th: string;
+  name_en: string;
+  logo_url: string | null;
+  cover_image_url: string | null;
+  active: boolean;
+  sort_order: number;
+  created_at: string;
+  updated_at: string;
+};
+
+type CollectionWithDetailsRow = CollectionRow & {
+  collection_size_surcharges?: EmbeddedSurchargeRow[] | null;
+  products?: EmbeddedCountRow[] | null;
+};
+
+type CollectionWithContextRow = CollectionWithDetailsRow & {
+  universities: EmbeddedUniversityRow | EmbeddedUniversityRow[] | null;
+};
+
+export type AdminCollectionSlugContext = {
+  collectionId: string;
+  collectionSlug: string;
+  universityId: string;
+  universitySlug: string;
+};
+
+export type AdminProductsIndexGroup = {
+  university: {
+    id: string;
+    slug: string;
+    nameTh: string;
+    nameEn: string;
+  };
+  collections: Array<{
+    id: string;
+    name: string;
+    defaultPriceThb: number;
+    productCount: number;
+  }>;
+};
+
+function mapEmbeddedSurcharges(
+  rows: EmbeddedSurchargeRow[] | null | undefined
+): SizeSurchargeMap {
+  if (!Array.isArray(rows) || rows.length === 0) {
+    return resolveSizeSurchargeMap(null);
+  }
+  const raw: Record<string, number> = {};
+  for (const row of rows) {
+    raw[row.size] = row.surcharge_thb;
+  }
+  return resolveSizeSurchargeMap(raw);
+}
+
+function mapEmbeddedUniversity(row: EmbeddedUniversityRow): University {
+  return {
+    id: row.id,
+    slug: row.slug,
+    nameTh: row.name_th,
+    nameEn: row.name_en,
+    logoUrl: row.logo_url,
+    coverImageUrl: row.cover_image_url,
+    active: row.active,
+    sortOrder: row.sort_order,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at
+  };
+}
+
+function mapCollectionWithDetailsRow(
+  row: CollectionWithDetailsRow
+): AdminCollectionRecord {
+  return {
+    ...mapCollectionRow(row),
+    sizeSurcharges: mapEmbeddedSurcharges(row.collection_size_surcharges),
+    productCount: row.products?.[0]?.count ?? 0
+  };
+}
+
 export async function listAdminCollectionsByUniversity(
   universityId: string
 ): Promise<AdminCollectionRecord[]> {
   const client = getSupabaseServiceClient();
   const { data: collectionRows, error: colErr } = await client
     .from("collections")
-    .select("*")
+    .select("*, collection_size_surcharges(size, surcharge_thb), products(count)")
     .eq("university_id", universityId)
     .order("sort_order", { ascending: true })
     .order("created_at", { ascending: true });
@@ -126,43 +213,85 @@ export async function listAdminCollectionsByUniversity(
     handleCollectionDbError(colErr, "list-admin-collections");
   }
 
-  const collections = ((collectionRows ?? []) as CollectionRow[]).map(
-    mapCollectionRow
+  return ((collectionRows ?? []) as unknown as CollectionWithDetailsRow[]).map(
+    mapCollectionWithDetailsRow
   );
-  if (collections.length === 0) {
-    return [];
+}
+
+export async function listSiblingCollectionOptions(
+  universityId: string
+): Promise<Array<{ id: string; name: string }>> {
+  const client = getSupabaseServiceClient();
+  const { data, error } = await client
+    .from("collections")
+    .select("id, name")
+    .eq("university_id", universityId)
+    .order("sort_order", { ascending: true })
+    .order("created_at", { ascending: true });
+
+  if (error) {
+    handleCollectionDbError(error, "list-sibling-collections");
   }
 
-  const collectionIds = collections.map((c) => c.id);
-  const [surchargesByCollection, productsRes] = await Promise.all([
-    getSizeSurchargesByCollectionIds(collectionIds),
-    client
-      .from("products")
-      .select("id, collection_id")
-      .in("collection_id", collectionIds)
-  ]);
+  return (data ?? []) as Array<{ id: string; name: string }>;
+}
 
-  if (productsRes.error) {
-    handleCollectionDbError(productsRes.error, "count-collection-products");
+/**
+ * Loads the `/admin/products` collection selector grouped by university in a
+ * single embedded PostgREST query (replaces N+1 per-university collection loads).
+ */
+export async function listAdminProductsIndexGrouped(): Promise<
+  AdminProductsIndexGroup[]
+> {
+  const client = getSupabaseServiceClient();
+  const { data, error } = await client
+    .from("universities")
+    .select(
+      "id, slug, name_th, name_en, sort_order, created_at, collections(id, name, default_price_thb, sort_order, created_at, products(count))"
+    )
+    .order("sort_order", { ascending: true })
+    .order("created_at", { ascending: true });
+
+  if (error) {
+    handleCollectionDbError(error, "list-admin-products-index");
   }
 
-  const productCountByCol = new Map<string, number>();
-  for (const row of (productsRes.data ?? []) as Array<{
+  type UniIndexRow = {
     id: string;
-    collection_id: string;
-  }>) {
-    productCountByCol.set(
-      row.collection_id,
-      (productCountByCol.get(row.collection_id) ?? 0) + 1
-    );
-  }
+    slug: string;
+    name_th: string;
+    name_en: string;
+    collections?: Array<{
+      id: string;
+      name: string;
+      default_price_thb: number;
+      sort_order: number;
+      created_at: string;
+      products?: EmbeddedCountRow[];
+    }> | null;
+  };
 
-  return collections.map((collection) => ({
-    ...collection,
-    sizeSurcharges:
-      surchargesByCollection.get(collection.id) ?? resolveSizeSurchargeMap(null),
-    productCount: productCountByCol.get(collection.id) ?? 0
-  }));
+  return ((data ?? []) as unknown as UniIndexRow[]).map((uni) => {
+    const cols = Array.isArray(uni.collections) ? [...uni.collections] : [];
+    cols.sort(
+      (a, b) =>
+        a.sort_order - b.sort_order || a.created_at.localeCompare(b.created_at)
+    );
+    return {
+      university: {
+        id: uni.id,
+        slug: uni.slug,
+        nameTh: uni.name_th,
+        nameEn: uni.name_en
+      },
+      collections: cols.map((col) => ({
+        id: col.id,
+        name: col.name,
+        defaultPriceThb: col.default_price_thb,
+        productCount: col.products?.[0]?.count ?? 0
+      }))
+    };
+  });
 }
 
 export async function getAdminCollectionById(
@@ -171,7 +300,7 @@ export async function getAdminCollectionById(
   const client = getSupabaseServiceClient();
   const { data, error } = await client
     .from("collections")
-    .select("*")
+    .select("*, collection_size_surcharges(size, surcharge_thb), products(count)")
     .eq("id", collectionId)
     .maybeSingle();
 
@@ -182,44 +311,144 @@ export async function getAdminCollectionById(
     return null;
   }
 
-  const collection = mapCollectionRow(data as CollectionRow);
-  const [surchargesMap, productCountRes] = await Promise.all([
-    getSizeSurchargesByCollectionIds([collection.id]),
-    client
-      .from("products")
-      .select("id", { count: "exact", head: true })
-      .eq("collection_id", collection.id)
-  ]);
-
-  if (productCountRes.error) {
-    handleCollectionDbError(
-      productCountRes.error,
-      "count-single-collection-products"
-    );
-  }
-
-  return {
-    ...collection,
-    sizeSurcharges:
-      surchargesMap.get(collection.id) ?? resolveSizeSurchargeMap(null),
-    productCount: productCountRes.count ?? 0
-  };
+  return mapCollectionWithDetailsRow(data as unknown as CollectionWithDetailsRow);
 }
 
 export async function getAdminCollectionContext(
   collectionId: string
 ): Promise<AdminCollectionContext | null> {
-  const collection = await getAdminCollectionById(collectionId);
-  if (!collection) {
+  const client = getSupabaseServiceClient();
+  const { data, error } = await client
+    .from("collections")
+    .select(
+      "*, universities!inner(*), collection_size_surcharges(size, surcharge_thb), products(count)"
+    )
+    .eq("id", collectionId)
+    .maybeSingle();
+
+  if (error) {
+    handleCollectionDbError(error, "get-admin-collection-context");
+  }
+  if (!data) {
     return null;
   }
 
-  const university = await getUniversityById(collection.universityId);
-  if (!university) {
+  const row = data as unknown as CollectionWithContextRow;
+  const uniRow = Array.isArray(row.universities)
+    ? row.universities[0]
+    : row.universities;
+  if (!uniRow) {
     return null;
   }
 
-  return { university, collection };
+  return {
+    university: mapEmbeddedUniversity(uniRow),
+    collection: mapCollectionWithDetailsRow(row)
+  };
+}
+
+export type AdminCollectionProductsContext = AdminCollectionContext & {
+  siblingCollections: Array<{ id: string; name: string }>;
+};
+
+/**
+ * Loads a collection, its parent university, and all sibling collections of
+ * that university in a single nested PostgREST query.
+ */
+export async function getAdminCollectionProductsContext(
+  collectionId: string
+): Promise<AdminCollectionProductsContext | null> {
+  const client = getSupabaseServiceClient();
+  const { data, error } = await client
+    .from("collections")
+    .select(
+      "*, collection_size_surcharges(size, surcharge_thb), products(count), universities!inner(*, collections(id, name, sort_order, created_at))"
+    )
+    .eq("id", collectionId)
+    .maybeSingle();
+
+  if (error) {
+    handleCollectionDbError(error, "get-admin-collection-products-context");
+  }
+  if (!data) {
+    return null;
+  }
+
+  type EmbeddedUniWithSiblings = EmbeddedUniversityRow & {
+    collections?: Array<{
+      id: string;
+      name: string;
+      sort_order: number;
+      created_at: string;
+    }> | null;
+  };
+  type RowWithSiblings = CollectionWithDetailsRow & {
+    universities: EmbeddedUniWithSiblings | EmbeddedUniWithSiblings[] | null;
+  };
+
+  const row = data as unknown as RowWithSiblings;
+  const uniRow = Array.isArray(row.universities)
+    ? row.universities[0]
+    : row.universities;
+  if (!uniRow) {
+    return null;
+  }
+
+  const rawSiblings = Array.isArray(uniRow.collections)
+    ? [...uniRow.collections]
+    : [];
+  rawSiblings.sort(
+    (a, b) =>
+      a.sort_order - b.sort_order || a.created_at.localeCompare(b.created_at)
+  );
+
+  return {
+    university: mapEmbeddedUniversity(uniRow),
+    collection: mapCollectionWithDetailsRow(row),
+    siblingCollections: rawSiblings.map((c) => ({ id: c.id, name: c.name }))
+  };
+}
+
+/**
+ * Lightweight single-query slug lookup for product & collection mutations that
+ * only need parent scope validation and cache invalidation slugs.
+ */
+export async function getCollectionSlugContext(
+  collectionId: string
+): Promise<AdminCollectionSlugContext | null> {
+  const client = getSupabaseServiceClient();
+  const { data, error } = await client
+    .from("collections")
+    .select("id, slug, university_id, universities!inner(id, slug)")
+    .eq("id", collectionId)
+    .maybeSingle();
+
+  if (error) {
+    handleCollectionDbError(error, "get-collection-slug-context");
+  }
+  if (!data) {
+    return null;
+  }
+
+  const row = data as unknown as {
+    id: string;
+    slug: string;
+    university_id: string;
+    universities: { id: string; slug: string } | Array<{ id: string; slug: string }> | null;
+  };
+  const uni = Array.isArray(row.universities)
+    ? row.universities[0]
+    : row.universities;
+  if (!uni) {
+    return null;
+  }
+
+  return {
+    collectionId: row.id,
+    collectionSlug: row.slug,
+    universityId: row.university_id,
+    universitySlug: uni.slug
+  };
 }
 
 export async function getNextCollectionSortOrder(
@@ -336,22 +565,35 @@ export async function upsertCollectionSizeSurcharges(
 
 export async function updateCollectionSortOrders(
   universityId: string,
-  orderedIds: readonly string[]
+  orderedIds: readonly string[],
+  currentSortOrderById?: ReadonlyMap<string, number>
 ): Promise<void> {
   const client = getSupabaseServiceClient();
+  const updates: Array<Promise<void>> = [];
 
   for (let index = 0; index < orderedIds.length; index += 1) {
     const id = orderedIds[index];
     if (!id) continue;
-    const { error } = await client
-      .from("collections")
-      .update({ sort_order: index })
-      .eq("id", id)
-      .eq("university_id", universityId);
-
-    if (error) {
-      handleCollectionDbError(error, "reorder-collections");
+    if (currentSortOrderById && currentSortOrderById.get(id) === index) {
+      continue;
     }
+    updates.push(
+      (async () => {
+        const { error } = await client
+          .from("collections")
+          .update({ sort_order: index })
+          .eq("id", id)
+          .eq("university_id", universityId);
+
+        if (error) {
+          handleCollectionDbError(error, "reorder-collections");
+        }
+      })()
+    );
+  }
+
+  if (updates.length > 0) {
+    await Promise.all(updates);
   }
 }
 

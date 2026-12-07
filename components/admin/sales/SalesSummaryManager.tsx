@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Download, RefreshCw, RotateCcw, X } from "lucide-react";
 import {
   ADMIN_FULFILLMENT_LABELS,
@@ -69,32 +69,59 @@ export function SalesSummaryManager({ initialData }: SalesSummaryManagerProps) {
     text: string;
   } | null>(null);
 
-  const loadSummary = useCallback(async (nextFilters: FilterState) => {
-    setLoading(true);
-    try {
-      const params = buildSalesParams(nextFilters);
-      const response = await fetch(`/api/admin/sales?${params.toString()}`, {
-        cache: "no-store"
-      });
-      const payload = (await response.json().catch(() => ({}))) as Partial<
-        SalesSummaryResponse & { message?: string }
-      >;
-      if (!response.ok || !payload.ok || !payload.totals) {
+  const abortRef = useRef<AbortController | null>(null);
+
+  const loadSummary = useCallback(
+    async (nextFilters: FilterState, includeOptions = false) => {
+      abortRef.current?.abort();
+      const controller = new AbortController();
+      abortRef.current = controller;
+
+      setLoading(true);
+      try {
+        const params = buildSalesParams(nextFilters);
+        if (!includeOptions) {
+          params.set("includeOptions", "0");
+        }
+        const response = await fetch(`/api/admin/sales?${params.toString()}`, {
+          cache: "no-store",
+          signal: controller.signal
+        });
+        const payload = (await response.json().catch(() => ({}))) as Partial<
+          SalesSummaryResponse & { message?: string }
+        >;
+        if (!response.ok || !payload.ok || !payload.totals) {
+          setNotice({
+            tone: "bad",
+            text: payload.message || "Unable to load sales summary."
+          });
+          return;
+        }
+        setData((prev) => ({
+          ...(payload as SalesSummaryResponse),
+          options: includeOptions
+            ? (payload.options ?? prev.options)
+            : prev.options
+        }));
+      } catch (error) {
+        if (error instanceof DOMException && error.name === "AbortError") {
+          return;
+        }
         setNotice({
           tone: "bad",
-          text: payload.message || "Unable to load sales summary."
+          text: "Network error while loading sales summary."
         });
-        return;
+      } finally {
+        if (abortRef.current === controller) {
+          setLoading(false);
+        }
       }
-      setData(payload as SalesSummaryResponse);
-    } catch {
-      setNotice({
-        tone: "bad",
-        text: "Network error while loading sales summary."
-      });
-    } finally {
-      setLoading(false);
-    }
+    },
+    []
+  );
+
+  useEffect(() => {
+    return () => abortRef.current?.abort();
   }, []);
 
   function applyPatch(patch: Partial<FilterState>) {
@@ -202,7 +229,7 @@ export function SalesSummaryManager({ initialData }: SalesSummaryManagerProps) {
           <button
             type="button"
             className="admin-btn admin-btn-sm"
-            onClick={() => void loadSummary(filters)}
+            onClick={() => void loadSummary(filters, true)}
             disabled={loading}
           >
             <RefreshCw size={14} strokeWidth={1.75} aria-hidden="true" />

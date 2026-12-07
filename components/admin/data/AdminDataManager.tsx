@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ChevronLeft,
   ChevronRight,
@@ -50,6 +50,8 @@ export function AdminDataManager({ initialData }: AdminDataManagerProps) {
     text: string;
   } | null>(null);
 
+  const abortRef = useRef<AbortController | null>(null);
+
   const loadTable = useCallback(
     async (opts: {
       table: AdminDataTableId;
@@ -58,7 +60,13 @@ export function AdminDataManager({ initialData }: AdminDataManagerProps) {
       dateTo: string;
       page: number;
       pageSize: number;
+      includeCounts?: boolean;
     }) => {
+      abortRef.current?.abort();
+      const controller = new AbortController();
+      abortRef.current = controller;
+
+      const includeCounts = opts.includeCounts ?? false;
       setLoading(true);
       try {
         const params = new URLSearchParams();
@@ -68,9 +76,13 @@ export function AdminDataManager({ initialData }: AdminDataManagerProps) {
         if (opts.dateTo) params.set("dateTo", opts.dateTo);
         params.set("page", String(opts.page));
         params.set("pageSize", String(opts.pageSize));
+        if (!includeCounts) {
+          params.set("includeCounts", "0");
+        }
 
         const response = await fetch(`/api/admin/data?${params.toString()}`, {
-          cache: "no-store"
+          cache: "no-store",
+          signal: controller.signal
         });
         const payload = (await response.json().catch(() => ({}))) as Partial<
           AdminDataPageResponse & { message?: string }
@@ -82,18 +94,30 @@ export function AdminDataManager({ initialData }: AdminDataManagerProps) {
           });
           return;
         }
-        setData(payload as AdminDataPageResponse);
-      } catch {
+        setData((prev) => ({
+          ...(payload as AdminDataPageResponse),
+          counts: includeCounts ? (payload.counts ?? prev.counts) : prev.counts
+        }));
+      } catch (error) {
+        if (error instanceof DOMException && error.name === "AbortError") {
+          return;
+        }
         setNotice({
           tone: "bad",
           text: "Network error while loading operational data."
         });
       } finally {
-        setLoading(false);
+        if (abortRef.current === controller) {
+          setLoading(false);
+        }
       }
     },
     []
   );
+
+  useEffect(() => {
+    return () => abortRef.current?.abort();
+  }, []);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -138,7 +162,8 @@ export function AdminDataManager({ initialData }: AdminDataManagerProps) {
       dateFrom: nextFrom,
       dateTo: nextTo,
       page: 1,
-      pageSize
+      pageSize,
+      includeCounts: true
     });
   }
 
@@ -222,7 +247,8 @@ export function AdminDataManager({ initialData }: AdminDataManagerProps) {
                 dateFrom,
                 dateTo,
                 page,
-                pageSize
+                pageSize,
+                includeCounts: true
               })
             }
           >

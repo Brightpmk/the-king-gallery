@@ -111,13 +111,64 @@ function handleProductDbError(error: unknown, operation: string): never {
   );
 }
 
+type ProductWithImagesRow = ProductRow & {
+  product_images?: ProductImageRow[] | null;
+};
+
+type ProductWithContextRow = ProductWithImagesRow & {
+  collections:
+    | {
+        id: string;
+        slug: string;
+        university_id: string;
+        universities:
+          | { id: string; slug: string }
+          | Array<{ id: string; slug: string }>
+          | null;
+      }
+    | Array<{
+        id: string;
+        slug: string;
+        university_id: string;
+        universities:
+          | { id: string; slug: string }
+          | Array<{ id: string; slug: string }>
+          | null;
+      }>
+    | null;
+};
+
+export type AdminProductWithSlugContext = {
+  product: AdminProductRecord;
+  collectionSlug: string;
+  universitySlug: string;
+};
+
+function mapEmbeddedProductImages(
+  rows: ProductImageRow[] | null | undefined
+): ProductImage[] {
+  if (!Array.isArray(rows) || rows.length === 0) {
+    return [];
+  }
+  return [...rows]
+    .sort(
+      (a, b) =>
+        a.sort_order - b.sort_order ||
+        a.created_at.localeCompare(b.created_at) ||
+        a.id.localeCompare(b.id)
+    )
+    .map(mapProductImageRow);
+}
+
 export async function listAdminProductsByCollection(
   collectionId: string
 ): Promise<AdminProductRecord[]> {
   const client = getSupabaseServiceClient();
   const { data: productRows, error: prodErr } = await client
     .from("products")
-    .select("*")
+    .select(
+      "*, product_images(id, product_uuid, image_url, sort_order, created_at)"
+    )
     .eq("collection_id", collectionId)
     .order("sort_order", { ascending: true })
     .order("created_at", { ascending: true });
@@ -126,35 +177,12 @@ export async function listAdminProductsByCollection(
     handleProductDbError(prodErr, "list-admin-products");
   }
 
-  const products = ((productRows ?? []) as ProductRow[]).map(mapProductRow);
-  if (products.length === 0) {
-    return [];
-  }
-
-  const productUuids = products.map((p) => p.id);
-  const { data: imageRows, error: imgErr } = await client
-    .from("product_images")
-    .select("id, product_uuid, image_url, sort_order, created_at")
-    .in("product_uuid", productUuids)
-    .order("sort_order", { ascending: true })
-    .order("created_at", { ascending: true })
-    .order("id", { ascending: true });
-
-  if (imgErr) {
-    handleProductDbError(imgErr, "list-admin-product-images");
-  }
-
-  const imagesByProduct = new Map<string, ProductImage[]>();
-  for (const row of (imageRows ?? []) as ProductImageRow[]) {
-    const list = imagesByProduct.get(row.product_uuid) ?? [];
-    list.push(mapProductImageRow(row));
-    imagesByProduct.set(row.product_uuid, list);
-  }
-
-  return products.map((product) => ({
-    ...product,
-    images: imagesByProduct.get(product.id) ?? []
-  }));
+  return ((productRows ?? []) as unknown as ProductWithImagesRow[]).map(
+    (row) => ({
+      ...mapProductRow(row),
+      images: mapEmbeddedProductImages(row.product_images)
+    })
+  );
 }
 
 export async function getAdminProductByUuid(
@@ -163,7 +191,9 @@ export async function getAdminProductByUuid(
   const client = getSupabaseServiceClient();
   const { data: row, error } = await client
     .from("products")
-    .select("*")
+    .select(
+      "*, product_images(id, product_uuid, image_url, sort_order, created_at)"
+    )
     .eq("id", productUuid)
     .maybeSingle();
 
@@ -174,22 +204,56 @@ export async function getAdminProductByUuid(
     return null;
   }
 
-  const product = mapProductRow(row as ProductRow);
-  const { data: imageRows, error: imgErr } = await client
-    .from("product_images")
-    .select("id, product_uuid, image_url, sort_order, created_at")
-    .eq("product_uuid", product.id)
-    .order("sort_order", { ascending: true })
-    .order("created_at", { ascending: true })
-    .order("id", { ascending: true });
+  const typed = row as unknown as ProductWithImagesRow;
+  return {
+    ...mapProductRow(typed),
+    images: mapEmbeddedProductImages(typed.product_images)
+  };
+}
 
-  if (imgErr) {
-    handleProductDbError(imgErr, "get-single-product-images");
+/**
+ * Loads a product alongside its ordered gallery and parent collection/university
+ * slugs in one single PostgREST query for fast mutations and cache invalidation.
+ */
+export async function getAdminProductWithSlugContext(
+  productUuid: string
+): Promise<AdminProductWithSlugContext | null> {
+  const client = getSupabaseServiceClient();
+  const { data, error } = await client
+    .from("products")
+    .select(
+      "*, product_images(id, product_uuid, image_url, sort_order, created_at), collections!inner(id, slug, university_id, universities!inner(id, slug))"
+    )
+    .eq("id", productUuid)
+    .maybeSingle();
+
+  if (error) {
+    handleProductDbError(error, "get-admin-product-with-context");
+  }
+  if (!data) {
+    return null;
+  }
+
+  const row = data as unknown as ProductWithContextRow;
+  const col = Array.isArray(row.collections)
+    ? row.collections[0]
+    : row.collections;
+  const uni = col
+    ? Array.isArray(col.universities)
+      ? col.universities[0]
+      : col.universities
+    : null;
+  if (!col || !uni) {
+    return null;
   }
 
   return {
-    ...product,
-    images: ((imageRows ?? []) as ProductImageRow[]).map(mapProductImageRow)
+    product: {
+      ...mapProductRow(row),
+      images: mapEmbeddedProductImages(row.product_images)
+    },
+    collectionSlug: col.slug,
+    universitySlug: uni.slug
   };
 }
 
@@ -284,22 +348,35 @@ export async function updateProductRow(
 
 export async function updateProductSortOrders(
   collectionId: string,
-  orderedUuids: readonly string[]
+  orderedUuids: readonly string[],
+  currentSortOrderById?: ReadonlyMap<string, number>
 ): Promise<void> {
   const client = getSupabaseServiceClient();
+  const updates: Array<Promise<void>> = [];
 
   for (let index = 0; index < orderedUuids.length; index += 1) {
     const id = orderedUuids[index];
     if (!id) continue;
-    const { error } = await client
-      .from("products")
-      .update({ sort_order: index })
-      .eq("id", id)
-      .eq("collection_id", collectionId);
-
-    if (error) {
-      handleProductDbError(error, "reorder-products");
+    if (currentSortOrderById && currentSortOrderById.get(id) === index) {
+      continue;
     }
+    updates.push(
+      (async () => {
+        const { error } = await client
+          .from("products")
+          .update({ sort_order: index })
+          .eq("id", id)
+          .eq("collection_id", collectionId);
+
+        if (error) {
+          handleProductDbError(error, "reorder-products");
+        }
+      })()
+    );
+  }
+
+  if (updates.length > 0) {
+    await Promise.all(updates);
   }
 }
 

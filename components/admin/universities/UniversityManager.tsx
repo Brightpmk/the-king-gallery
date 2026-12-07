@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { UniversityDeleteDialog } from "@/components/admin/universities/UniversityDeleteDialog";
 import { UniversityFormDialog } from "@/components/admin/universities/UniversityFormDialog";
+import type { University } from "@/lib/domain/catalog";
 import type { AdminUniversityRecord } from "@/lib/server/supabase/university-admin-repository";
 
 type UniversityManagerProps = {
@@ -71,6 +72,44 @@ export function UniversityManager({
     }
   }
 
+  async function handleSavedUniversity(
+    successMessage: string,
+    saved?: University
+  ) {
+    if (!saved) {
+      await refreshUniversities(successMessage);
+      return;
+    }
+
+    setUniversities((prev) => {
+      const idx = prev.findIndex((u) => u.id === saved.id);
+      if (idx === -1) {
+        return [
+          ...prev,
+          {
+            ...saved,
+            collectionCount: 0,
+            productCount: 0,
+            pickupPointCount: 0
+          }
+        ];
+      }
+      const existing = prev[idx];
+      if (!existing) {
+        return prev;
+      }
+      const next = [...prev];
+      next[idx] = { ...existing, ...saved };
+      return next;
+    });
+    setNotice({ tone: "ok", text: successMessage });
+  }
+
+  function handleDeletedUniversity(deletedId: string, successMessage: string) {
+    setUniversities((prev) => prev.filter((u) => u.id !== deletedId));
+    setNotice({ tone: "ok", text: successMessage });
+  }
+
   async function handleToggleActive(university: AdminUniversityRecord) {
     setBusyId(university.id);
     setNotice(null);
@@ -84,6 +123,7 @@ export function UniversityManager({
       });
       const payload = (await response.json().catch(() => ({}))) as {
         ok?: boolean;
+        university?: University;
         message?: string;
       };
 
@@ -95,11 +135,19 @@ export function UniversityManager({
         return;
       }
 
-      await refreshUniversities(
-        nextActive
-          ? `Activated "${university.nameEn}".`
-          : `Deactivated "${university.nameEn}".`
-      );
+      const message = nextActive
+        ? `Activated "${university.nameEn}".`
+        : `Deactivated "${university.nameEn}".`;
+      if (payload.university) {
+        setUniversities((prev) =>
+          prev.map((u) =>
+            u.id === university.id ? { ...u, ...payload.university } : u
+          )
+        );
+        setNotice({ tone: "ok", text: message });
+      } else {
+        await refreshUniversities(message);
+      }
     } catch {
       setNotice({
         tone: "bad",
@@ -425,7 +473,7 @@ export function UniversityManager({
           mode={formModal.mode}
           university={formModal.university}
           onClose={() => setFormModal({ open: false })}
-          onSaved={refreshUniversities}
+          onSaved={handleSavedUniversity}
         />
       ) : null}
 
@@ -433,7 +481,9 @@ export function UniversityManager({
         <UniversityDeleteDialog
           university={deleteTarget}
           onClose={() => setDeleteTarget(null)}
-          onDeleted={refreshUniversities}
+          onDeleted={async (message) => {
+            handleDeletedUniversity(deleteTarget.id, message);
+          }}
         />
       ) : null}
     </>

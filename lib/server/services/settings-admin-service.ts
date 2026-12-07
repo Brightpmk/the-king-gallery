@@ -15,7 +15,6 @@ import {
   uploadPublicMediaBuffer
 } from "@/lib/server/storage/public-blob";
 import {
-  getPickupPointById,
   getStoreSettings,
   getUniversityById,
   listPickupPointsByUniversity
@@ -375,13 +374,14 @@ export async function createAdminPickupPoint(
   input: CreatePickupPointInput
 ): Promise<PickupPoint> {
   assertUuid(input.universityId, "university identifier");
-  const university = await getUniversityById(input.universityId);
+  const validated = validatePickupPointFields(input, true);
+  const [university, sortOrder] = await Promise.all([
+    getUniversityById(input.universityId),
+    getNextPickupPointSortOrder(input.universityId)
+  ]);
   if (!university) {
     throw new NotFoundError("University not found.");
   }
-
-  const validated = validatePickupPointFields(input, true);
-  const sortOrder = await getNextPickupPointSortOrder(university.id);
 
   const created = await createPickupPointRow({
     universityId: university.id,
@@ -400,11 +400,6 @@ export async function updateAdminPickupPoint(
   input: UpdatePickupPointInput
 ): Promise<PickupPoint> {
   assertUuid(id, "pickup point identifier");
-  const existing = await getPickupPointById(id);
-  if (!existing) {
-    throw new NotFoundError("Pickup point not found.");
-  }
-
   const validated = validatePickupPointFields(input, false);
   const hasActive = typeof input.active === "boolean";
 
@@ -421,7 +416,7 @@ export async function updateAdminPickupPoint(
     ...(hasActive ? { active: input.active } : {})
   });
 
-  const university = await getUniversityById(existing.universityId);
+  const university = await getUniversityById(updated.universityId);
   invalidateStoreSettingsCache([university?.slug]);
   return updated;
 }
@@ -437,43 +432,51 @@ export async function reorderAdminPickupPoints(
     );
   }
 
-  const university = await getUniversityById(universityId);
+  const [university, existing] = await Promise.all([
+    getUniversityById(universityId),
+    listPickupPointsByUniversity(universityId)
+  ]);
   if (!university) {
     throw new NotFoundError("University not found.");
   }
 
-  const existing = await listPickupPointsByUniversity(universityId);
-  const existingIds = new Set(existing.map((p) => p.id));
+  const existingById = new Map(existing.map((p) => [p.id, p]));
   const uniqueRequested = new Set(orderedIds);
 
   if (
     uniqueRequested.size !== orderedIds.length ||
-    uniqueRequested.size !== existingIds.size ||
-    orderedIds.some((id) => !existingIds.has(id))
+    uniqueRequested.size !== existingById.size ||
+    orderedIds.some((id) => !existingById.has(id))
   ) {
     throw new ValidationError(
       "Pickup point reorder payload must match the exact current set of pickup points for this university."
     );
   }
 
-  await updatePickupPointSortOrders(universityId, orderedIds);
+  const currentSortOrderById = new Map(
+    existing.map((p) => [p.id, p.sortOrder])
+  );
+  await updatePickupPointSortOrders(
+    universityId,
+    orderedIds,
+    currentSortOrderById
+  );
   invalidateStoreSettingsCache([university.slug]);
-  return listPickupPointsByUniversity(universityId);
+
+  return orderedIds.map((id, index) => ({
+    ...existingById.get(id)!,
+    sortOrder: index
+  }));
 }
 
 export async function deleteAdminPickupPoint(id: string): Promise<PickupPoint> {
   assertUuid(id, "pickup point identifier");
-  const existing = await getPickupPointById(id);
-  if (!existing) {
-    throw new NotFoundError("Pickup point not found.");
-  }
-
   const deleted = await deletePickupPointRow(id);
   if (!deleted) {
     throw new NotFoundError("Pickup point not found.");
   }
 
-  const university = await getUniversityById(existing.universityId);
+  const university = await getUniversityById(deleted.universityId);
   invalidateStoreSettingsCache([university?.slug]);
   return deleted;
 }

@@ -3,11 +3,8 @@ import { notFound, redirect } from "next/navigation";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { ProductManager } from "@/components/admin/products/ProductManager";
 import { hasValidAdminSession } from "@/lib/server/auth/admin-session";
-import {
-  getCollectionAdminContextById,
-  listAdminCollectionsForUniversity
-} from "@/lib/server/services/collection-admin-service";
-import { listAdminProductsForCollection } from "@/lib/server/services/product-admin-service";
+import { getAdminCollectionProductsContext } from "@/lib/server/supabase/collection-admin-repository";
+import { listAdminProductsByCollection } from "@/lib/server/supabase/product-admin-repository";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -26,27 +23,26 @@ export default async function CollectionProductsPage({ params }: PageProps) {
   }
 
   const { collectionId } = await params;
-  const context = await getCollectionAdminContextById(collectionId).catch(
-    () => null
-  );
-  if (!context) {
+  const uuidPattern =
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  if (!uuidPattern.test(collectionId)) {
     notFound();
   }
 
-  const [products, siblingCollections] = await Promise.all([
-    listAdminProductsForCollection(context.collection.id),
-    listAdminCollectionsForUniversity(context.university.id)
+  const [context, products] = await Promise.all([
+    getAdminCollectionProductsContext(collectionId).catch(() => null),
+    listAdminProductsByCollection(collectionId).catch(() => [])
   ]);
+  if (!context) {
+    notFound();
+  }
 
   return (
     <AdminShell title="Products">
       <ProductManager
         university={context.university}
         collection={context.collection}
-        siblingCollections={siblingCollections.map((c) => ({
-          id: c.id,
-          name: c.name
-        }))}
+        siblingCollections={context.siblingCollections}
         initialProducts={products}
       />
     </AdminShell>

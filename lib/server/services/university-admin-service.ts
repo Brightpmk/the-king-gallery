@@ -9,7 +9,6 @@ import {
 } from "@/lib/server/services/catalog-service";
 import {
   getUniversityById,
-  listUniversities,
   type DeleteUniversityCascadeResult
 } from "@/lib/server/supabase/catalog-repository";
 import {
@@ -164,24 +163,30 @@ export async function reorderAdminUniversities(
     throw new ValidationError("Provide the complete ordered list of university IDs.");
   }
 
-  const existing = await listUniversities();
-  const existingIds = new Set(existing.map((u) => u.id));
+  const existing = await listAdminUniversitiesWithCounts();
+  const existingById = new Map(existing.map((u) => [u.id, u]));
   const uniqueRequested = new Set(orderedIds);
 
   if (
     uniqueRequested.size !== orderedIds.length ||
-    uniqueRequested.size !== existingIds.size ||
-    orderedIds.some((id) => !existingIds.has(id))
+    uniqueRequested.size !== existingById.size ||
+    orderedIds.some((id) => !existingById.has(id))
   ) {
     throw new ValidationError(
       "University reorder payload must match the exact current set of universities."
     );
   }
 
-  await updateUniversitySortOrders(orderedIds);
+  const currentSortOrderById = new Map(
+    existing.map((u) => [u.id, u.sortOrder])
+  );
+  await updateUniversitySortOrders(orderedIds, currentSortOrderById);
   invalidateUniversityCatalogCache(existing.map((u) => u.slug));
 
-  return listAdminUniversitiesWithCounts();
+  return orderedIds.map((id, index) => ({
+    ...existingById.get(id)!,
+    sortOrder: index
+  }));
 }
 
 /**

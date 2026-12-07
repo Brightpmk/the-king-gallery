@@ -17,13 +17,15 @@ export async function GET(request: Request) {
     const pageRaw = Number(url.searchParams.get("page") ?? "1");
     const pageSizeRaw = Number(url.searchParams.get("pageSize") ?? "50");
 
+    const includeCounts = url.searchParams.get("includeCounts") !== "0";
     const result = await getAdminDataPage({
       table,
       search: url.searchParams.get("search") ?? undefined,
       dateFrom: url.searchParams.get("dateFrom") ?? undefined,
       dateTo: url.searchParams.get("dateTo") ?? undefined,
       page: Number.isFinite(pageRaw) ? pageRaw : 1,
-      pageSize: Number.isFinite(pageSizeRaw) ? pageSizeRaw : 50
+      pageSize: Number.isFinite(pageSizeRaw) ? pageSizeRaw : 50,
+      includeCounts
     });
 
     return NextResponse.json(result, { headers: NO_STORE_HEADERS });

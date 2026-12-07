@@ -15,7 +15,10 @@ type ProductFormDialogProps = {
   collectionSizeSurcharges: SizeSurchargeMap;
   product: AdminProductRecord | null;
   onClose: () => void;
-  onSaved: (message: string) => Promise<void>;
+  onSaved: (
+    message: string,
+    saved?: AdminProductRecord
+  ) => void | Promise<void>;
 };
 
 const STANDARD_SIZES: readonly JerseySize[] = [
@@ -125,6 +128,7 @@ export function ProductFormDialog({
 
       const payload = (await response.json().catch(() => ({}))) as {
         ok?: boolean;
+        product?: AdminProductRecord;
         message?: string;
         fieldErrors?: Record<string, string>;
       };
@@ -140,7 +144,8 @@ export function ProductFormDialog({
       await onSaved(
         mode === "create"
           ? `Created product "${name.trim()} (${color.trim()})".`
-          : `Updated product "${name.trim()} (${color.trim()})".`
+          : `Updated product "${name.trim()} (${color.trim()})".`,
+        payload.product
       );
       onClose();
     } catch {

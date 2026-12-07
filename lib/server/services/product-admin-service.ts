@@ -20,14 +20,14 @@ import {
   reorderProductImagesAtomic,
   type DeleteProductCascadeResult
 } from "@/lib/server/supabase/catalog-repository";
-import { getAdminCollectionContext } from "@/lib/server/supabase/collection-admin-repository";
+import { getCollectionSlugContext } from "@/lib/server/supabase/collection-admin-repository";
 import {
   bulkUpdateProductsInCollection,
   createProductRow,
   deleteProductImageRow,
   getAdminProductByUuid,
+  getAdminProductWithSlugContext,
   getNextProductSortOrder,
-  getProductImageById,
   insertProductImagesRows,
   listAdminProductsByCollection,
   listExistingProductPublicIds,
@@ -190,29 +190,33 @@ export async function listAdminProductsForCollection(
   collectionId: string
 ): Promise<AdminProductRecord[]> {
   assertUuid(collectionId, "collection identifier");
-  const context = await getAdminCollectionContext(collectionId);
+  const [context, products] = await Promise.all([
+    getCollectionSlugContext(collectionId),
+    listAdminProductsByCollection(collectionId)
+  ]);
   if (!context) {
     throw new NotFoundError("Collection not found.");
   }
 
-  return listAdminProductsByCollection(collectionId);
+  return products;
 }
 
 export async function createAdminProduct(
   input: CreateProductInput
 ): Promise<AdminProductRecord> {
   assertUuid(input.collectionId, "collection identifier");
-  const context = await getAdminCollectionContext(input.collectionId);
+  const validated = validateProductFields(input, true);
+  const [context, sortOrder] = await Promise.all([
+    getCollectionSlugContext(input.collectionId),
+    getNextProductSortOrder(input.collectionId)
+  ]);
   if (!context) {
     throw new NotFoundError("Parent collection not found.");
   }
 
-  const validated = validateProductFields(input, true);
-  const sortOrder = await getNextProductSortOrder(context.collection.id);
-
   const created = await createProductRow({
     productId: validated.productId!,
-    collectionId: context.collection.id,
+    collectionId: context.collectionId,
     name: validated.name!,
     color: validated.color!,
     description: validated.description ?? null,
@@ -224,8 +228,8 @@ export async function createAdminProduct(
   });
 
   invalidateProductCatalogCache({
-    universitySlug: context.university.slug,
-    collectionSlug: context.collection.slug,
+    universitySlug: context.universitySlug,
+    collectionSlug: context.collectionSlug,
     productIds: [created.productId]
   });
 
@@ -240,16 +244,6 @@ export async function updateAdminProduct(
   input: UpdateProductInput
 ): Promise<AdminProductRecord> {
   assertUuid(productUuid, "product identifier");
-  const existing = await getAdminProductByUuid(productUuid);
-  if (!existing) {
-    throw new NotFoundError("Product not found.");
-  }
-
-  const context = await getAdminCollectionContext(existing.collectionId);
-  if (!context) {
-    throw new NotFoundError("Parent collection not found.");
-  }
-
   const validated = validateProductFields(input, false);
   const hasActive = typeof input.active === "boolean";
 
@@ -262,6 +256,11 @@ export async function updateAdminProduct(
     !hasActive
   ) {
     throw new ValidationError("No valid product fields were provided to update.");
+  }
+
+  const loaded = await getAdminProductWithSlugContext(productUuid);
+  if (!loaded) {
+    throw new NotFoundError("Product not found.");
   }
 
   const updated = await updateProductRow(productUuid, {
@@ -280,14 +279,14 @@ export async function updateAdminProduct(
   });
 
   invalidateProductCatalogCache({
-    universitySlug: context.university.slug,
-    collectionSlug: context.collection.slug,
+    universitySlug: loaded.universitySlug,
+    collectionSlug: loaded.collectionSlug,
     productIds: [updated.productId]
   });
 
   return {
     ...updated,
-    images: existing.images
+    images: loaded.product.images
   };
 }
 
@@ -320,20 +319,16 @@ export async function duplicateAdminProduct(
   productUuid: string
 ): Promise<AdminProductRecord> {
   assertUuid(productUuid, "product identifier");
-  const existing = await getAdminProductByUuid(productUuid);
-  if (!existing) {
+  const loaded = await getAdminProductWithSlugContext(productUuid);
+  if (!loaded) {
     throw new NotFoundError("Product not found.");
   }
-
-  const context = await getAdminCollectionContext(existing.collectionId);
-  if (!context) {
-    throw new NotFoundError("Parent collection not found.");
-  }
+  const existing = loaded.product;
 
   const basePrefix = existing.productId.slice(0, 54).replace(/[-_]+$/, "");
   const [existingIds, nextSortOrder] = await Promise.all([
     listExistingProductPublicIds(basePrefix),
-    getNextProductSortOrder(context.collection.id)
+    getNextProductSortOrder(existing.collectionId)
   ]);
 
   const newProductId = buildUniqueDuplicateProductId(
@@ -344,7 +339,7 @@ export async function duplicateAdminProduct(
 
   const created = await createProductRow({
     productId: newProductId,
-    collectionId: context.collection.id,
+    collectionId: existing.collectionId,
     name: newName,
     color: existing.color,
     description: existing.description,
@@ -364,8 +359,8 @@ export async function duplicateAdminProduct(
   );
 
   invalidateProductCatalogCache({
-    universitySlug: context.university.slug,
-    collectionSlug: context.collection.slug,
+    universitySlug: loaded.universitySlug,
+    collectionSlug: loaded.collectionSlug,
     productIds: [created.productId]
   });
 
@@ -384,54 +379,61 @@ export async function reorderAdminProducts(
     throw new ValidationError("Provide the complete ordered list of product IDs.");
   }
 
-  const context = await getAdminCollectionContext(collectionId);
+  const [context, existing] = await Promise.all([
+    getCollectionSlugContext(collectionId),
+    listAdminProductsByCollection(collectionId)
+  ]);
   if (!context) {
     throw new NotFoundError("Collection not found.");
   }
 
-  const existing = await listAdminProductsByCollection(collectionId);
-  const existingIds = new Set(existing.map((p) => p.id));
+  const existingById = new Map(existing.map((p) => [p.id, p]));
   const uniqueRequested = new Set(orderedIds);
 
   if (
     uniqueRequested.size !== orderedIds.length ||
-    uniqueRequested.size !== existingIds.size ||
-    orderedIds.some((id) => !existingIds.has(id))
+    uniqueRequested.size !== existingById.size ||
+    orderedIds.some((id) => !existingById.has(id))
   ) {
     throw new ValidationError(
       "Product reorder payload must match the exact current set of products in this collection."
     );
   }
 
-  await updateProductSortOrders(collectionId, orderedIds);
+  const currentSortOrderById = new Map(
+    existing.map((p) => [p.id, p.sortOrder])
+  );
+  await updateProductSortOrders(collectionId, orderedIds, currentSortOrderById);
   invalidateProductCatalogCache({
-    universitySlug: context.university.slug,
-    collectionSlug: context.collection.slug,
+    universitySlug: context.universitySlug,
+    collectionSlug: context.collectionSlug,
     productIds: existing.map((p) => p.productId)
   });
 
-  return listAdminProductsByCollection(collectionId);
+  return orderedIds.map((id, index) => ({
+    ...existingById.get(id)!,
+    sortOrder: index
+  }));
 }
 
 export async function deleteAdminProduct(
   productUuid: string
 ): Promise<DeleteProductCascadeResult & { mediaCleanup: MediaCleanupSummary }> {
   assertUuid(productUuid, "product identifier");
-  const existing = await getAdminProductByUuid(productUuid);
-  if (!existing) {
+  const loaded = await getAdminProductWithSlugContext(productUuid);
+  if (!loaded) {
     throw new NotFoundError("Product not found.");
   }
 
-  const context = await getAdminCollectionContext(existing.collectionId);
   const deleted = await deleteProductWithMediaCleanup(productUuid);
   if (!deleted) {
     throw new NotFoundError("Product not found.");
   }
 
   invalidateProductCatalogCache({
-    universitySlug: context?.university.slug,
-    collectionSlug: context?.collection.slug,
-    productIds: [existing.productId]
+    universitySlug: loaded.universitySlug,
+    collectionSlug: loaded.collectionSlug,
+    productIds: [loaded.product.productId]
   });
 
   return deleted;
@@ -479,14 +481,14 @@ export async function bulkUpdateAdminProducts(params: {
     throw new ValidationError("Unsupported bulk product action.");
   }
 
-  const context = await getAdminCollectionContext(params.collectionId);
+  const [context, collectionProducts] = await Promise.all([
+    getCollectionSlugContext(params.collectionId),
+    listAdminProductsByCollection(params.collectionId)
+  ]);
   if (!context) {
     throw new NotFoundError("Collection not found.");
   }
 
-  const collectionProducts = await listAdminProductsByCollection(
-    context.collection.id
-  );
   const validIdsInCollection = new Set(collectionProducts.map((p) => p.id));
   const invalidTargets = uniqueIds.filter((id) => !validIdsInCollection.has(id));
 
@@ -497,7 +499,7 @@ export async function bulkUpdateAdminProducts(params: {
   }
 
   const updatedRows = await bulkUpdateProductsInCollection(
-    context.collection.id,
+    context.collectionId,
     uniqueIds,
     params.action.type === "set_price"
       ? { basePriceThb: params.action.basePriceThb }
@@ -505,15 +507,24 @@ export async function bulkUpdateAdminProducts(params: {
   );
 
   invalidateProductCatalogCache({
-    universitySlug: context.university.slug,
-    collectionSlug: context.collection.slug,
+    universitySlug: context.universitySlug,
+    collectionSlug: context.collectionSlug,
     productIds: updatedRows.map((row) => row.productId)
   });
 
-  const refreshed = await listAdminProductsByCollection(context.collection.id);
+  const updatedIdSet = new Set(updatedRows.map((row) => row.id));
+  const patchedProducts = collectionProducts.map((product) => {
+    if (!updatedIdSet.has(product.id)) {
+      return product;
+    }
+    return params.action.type === "set_price"
+      ? { ...product, basePriceThb: params.action.basePriceThb }
+      : { ...product, active: params.action.active };
+  });
+
   return {
     updatedCount: updatedRows.length,
-    products: refreshed
+    products: patchedProducts
   };
 }
 
@@ -528,10 +539,11 @@ export async function uploadProductGalleryImages(params: {
     throw new ValidationError("Select at least one image to upload.");
   }
 
-  const existing = await getAdminProductByUuid(params.productUuid);
-  if (!existing) {
+  const loaded = await getAdminProductWithSlugContext(params.productUuid);
+  if (!loaded) {
     throw new NotFoundError("Product not found.");
   }
+  const existing = loaded.product;
 
   if (
     existing.images.length + params.files.length >
@@ -542,7 +554,6 @@ export async function uploadProductGalleryImages(params: {
     );
   }
 
-  const context = await getAdminCollectionContext(existing.collectionId);
   const uploadedUrls: string[] = [];
 
   try {
@@ -580,8 +591,8 @@ export async function uploadProductGalleryImages(params: {
   }
 
   invalidateProductCatalogCache({
-    universitySlug: context?.university.slug,
-    collectionSlug: context?.collection.slug,
+    universitySlug: loaded.universitySlug,
+    collectionSlug: loaded.collectionSlug,
     productIds: [existing.productId]
   });
 
@@ -597,19 +608,35 @@ export async function reorderProductGallery(params: {
   orderedImageUrls: string[];
 }): Promise<AdminProductRecord> {
   assertUuid(params.productUuid, "product identifier");
-  const existing = await getAdminProductByUuid(params.productUuid);
-  if (!existing) {
+  const loaded = await getAdminProductWithSlugContext(params.productUuid);
+  if (!loaded) {
     throw new NotFoundError("Product not found.");
   }
+  const existing = loaded.product;
 
-  const context = await getAdminCollectionContext(existing.collectionId);
   await reorderProductImagesAtomic(existing.id, params.orderedImageUrls);
 
   invalidateProductCatalogCache({
-    universitySlug: context?.university.slug,
-    collectionSlug: context?.collection.slug,
+    universitySlug: loaded.universitySlug,
+    collectionSlug: loaded.collectionSlug,
     productIds: [existing.productId]
   });
+
+  const imageByUrl = new Map(existing.images.map((img) => [img.imageUrl, img]));
+  const reorderedImages = params.orderedImageUrls
+    .map((url, idx) => {
+      const match = imageByUrl.get(url);
+      return match ? { ...match, sortOrder: idx } : null;
+    })
+    .filter((img): img is NonNullable<typeof img> => img !== null);
+
+  if (reorderedImages.length === params.orderedImageUrls.length) {
+    return {
+      ...existing,
+      coverImageUrl: reorderedImages[0]?.imageUrl ?? null,
+      images: reorderedImages
+    };
+  }
 
   const refreshed = await getAdminProductByUuid(existing.id);
   if (!refreshed) {
@@ -626,17 +653,17 @@ export async function replaceProductGalleryImage(params: {
   assertUuid(params.productUuid, "product identifier");
   assertUuid(params.imageId, "image identifier");
 
-  const existing = await getAdminProductByUuid(params.productUuid);
-  if (!existing) {
+  const loaded = await getAdminProductWithSlugContext(params.productUuid);
+  if (!loaded) {
     throw new NotFoundError("Product not found.");
   }
+  const existing = loaded.product;
 
-  const targetImage = await getProductImageById(existing.id, params.imageId);
+  const targetImage = existing.images.find((img) => img.id === params.imageId);
   if (!targetImage) {
     throw new NotFoundError("Gallery image not found.");
   }
 
-  const context = await getAdminCollectionContext(existing.collectionId);
   const optimized = await optimizeCatalogImage(params.file, "image");
   const uploaded = await uploadPublicMediaBuffer({
     namespace: "products",
@@ -671,17 +698,25 @@ export async function replaceProductGalleryImage(params: {
   }
 
   invalidateProductCatalogCache({
-    universitySlug: context?.university.slug,
-    collectionSlug: context?.collection.slug,
+    universitySlug: loaded.universitySlug,
+    collectionSlug: loaded.collectionSlug,
     productIds: [existing.productId]
   });
 
-  const refreshed = await getAdminProductByUuid(existing.id);
-  if (!refreshed) {
-    throw new NotFoundError("Product not found.");
-  }
+  const nextImages = existing.images.map((img, idx) =>
+    img.id === targetImage.id
+      ? { ...img, imageUrl: uploaded.url, sortOrder: idx }
+      : { ...img, sortOrder: idx }
+  );
 
-  return { product: refreshed, replacedMediaCleaned };
+  return {
+    product: {
+      ...existing,
+      coverImageUrl: nextImages[0]?.imageUrl ?? null,
+      images: nextImages
+    },
+    replacedMediaCleaned
+  };
 }
 
 export async function deleteProductGalleryImage(params: {
@@ -691,21 +726,24 @@ export async function deleteProductGalleryImage(params: {
   assertUuid(params.productUuid, "product identifier");
   assertUuid(params.imageId, "image identifier");
 
-  const existing = await getAdminProductByUuid(params.productUuid);
-  if (!existing) {
+  const loaded = await getAdminProductWithSlugContext(params.productUuid);
+  if (!loaded) {
     throw new NotFoundError("Product not found.");
   }
+  const existing = loaded.product;
 
-  const context = await getAdminCollectionContext(existing.collectionId);
   const deletedRow = await deleteProductImageRow(existing.id, params.imageId);
   if (!deletedRow) {
     throw new NotFoundError("Gallery image not found.");
   }
 
-  const remainingUrls = existing.images
+  const remainingImages = existing.images
     .filter((img) => img.id !== deletedRow.id)
-    .map((img) => img.imageUrl);
-  await reorderProductImagesAtomic(existing.id, remainingUrls);
+    .map((img, idx) => ({ ...img, sortOrder: idx }));
+  await reorderProductImagesAtomic(
+    existing.id,
+    remainingImages.map((img) => img.imageUrl)
+  );
 
   let mediaCleaned = false;
   const safeToDelete = await filterUnreferencedMediaUrls([deletedRow.imageUrl]);
@@ -717,15 +755,17 @@ export async function deleteProductGalleryImage(params: {
   }
 
   invalidateProductCatalogCache({
-    universitySlug: context?.university.slug,
-    collectionSlug: context?.collection.slug,
+    universitySlug: loaded.universitySlug,
+    collectionSlug: loaded.collectionSlug,
     productIds: [existing.productId]
   });
 
-  const refreshed = await getAdminProductByUuid(existing.id);
-  if (!refreshed) {
-    throw new NotFoundError("Product not found.");
-  }
-
-  return { product: refreshed, mediaCleaned };
+  return {
+    product: {
+      ...existing,
+      coverImageUrl: remainingImages[0]?.imageUrl ?? null,
+      images: remainingImages
+    },
+    mediaCleaned
+  };
 }

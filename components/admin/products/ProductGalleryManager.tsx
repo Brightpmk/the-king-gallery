@@ -13,13 +13,17 @@ import {
 } from "lucide-react";
 import type { ProductImage } from "@/lib/domain/catalog";
 import { optimizeAdminImageForUpload } from "@/lib/media/client-image-optimizer";
+import type { AdminProductRecord } from "@/lib/server/supabase/product-admin-repository";
 
 type ProductGalleryManagerProps = {
   productUuid: string;
   productName: string;
   images: ProductImage[];
   disabled?: boolean;
-  onUpdated: (message: string) => Promise<void>;
+  onUpdated: (
+    message: string,
+    updated?: AdminProductRecord
+  ) => void | Promise<void>;
 };
 
 export function ProductGalleryManager({
@@ -48,6 +52,7 @@ export function ProductGalleryManager({
     setError("");
     const failures: string[] = [];
     let uploadedCount = 0;
+    let latestProduct: AdminProductRecord | undefined;
 
     try {
       for (let idx = 0; idx < selected.length; idx += 1) {
@@ -70,6 +75,7 @@ export function ProductGalleryManager({
         });
         const payload = (await response.json().catch(() => ({}))) as {
           ok?: boolean;
+          product?: AdminProductRecord;
           message?: string;
         };
 
@@ -80,12 +86,16 @@ export function ProductGalleryManager({
           continue;
         }
 
+        if (payload.product) {
+          latestProduct = payload.product;
+        }
         uploadedCount += 1;
       }
 
       if (uploadedCount > 0) {
         await onUpdated(
-          `Uploaded ${uploadedCount} image${uploadedCount > 1 ? "s" : ""} to "${productName}".`
+          `Uploaded ${uploadedCount} image${uploadedCount > 1 ? "s" : ""} to "${productName}".`,
+          latestProduct
         );
       }
 
@@ -129,6 +139,7 @@ export function ProductGalleryManager({
       );
       const payload = (await response.json().catch(() => ({}))) as {
         ok?: boolean;
+        product?: AdminProductRecord;
         message?: string;
       };
 
@@ -137,7 +148,10 @@ export function ProductGalleryManager({
         return;
       }
 
-      await onUpdated(`Replaced gallery image for "${productName}".`);
+      await onUpdated(
+        `Replaced gallery image for "${productName}".`,
+        payload.product
+      );
     } catch {
       setError("Network error while replacing gallery image.");
     } finally {
@@ -156,6 +170,7 @@ export function ProductGalleryManager({
       );
       const payload = (await response.json().catch(() => ({}))) as {
         ok?: boolean;
+        product?: AdminProductRecord;
         message?: string;
       };
 
@@ -164,7 +179,10 @@ export function ProductGalleryManager({
         return;
       }
 
-      await onUpdated(`Removed gallery image from "${productName}".`);
+      await onUpdated(
+        `Removed gallery image from "${productName}".`,
+        payload.product
+      );
     } catch {
       setError("Network error while removing gallery image.");
     } finally {
@@ -187,6 +205,7 @@ export function ProductGalleryManager({
       );
       const payload = (await response.json().catch(() => ({}))) as {
         ok?: boolean;
+        product?: AdminProductRecord;
         message?: string;
       };
 
@@ -195,7 +214,7 @@ export function ProductGalleryManager({
         return;
       }
 
-      await onUpdated(message);
+      await onUpdated(message, payload.product);
     } catch {
       setError("Network error while updating gallery order.");
     } finally {

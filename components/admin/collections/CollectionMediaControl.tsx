@@ -5,6 +5,7 @@ import { useRef, useState, type ChangeEvent } from "react";
 import { ImageIcon, Trash2, Upload } from "lucide-react";
 import { optimizeAdminImageForUpload } from "@/lib/media/client-image-optimizer";
 import { validatePublicImageClientFile } from "@/lib/media/limits";
+import type { AdminCollectionRecord } from "@/lib/server/supabase/collection-admin-repository";
 
 type CollectionMediaSlot = "cover" | "size_chart";
 
@@ -14,7 +15,10 @@ type CollectionMediaControlProps = {
   slot: CollectionMediaSlot;
   currentUrl: string | null;
   disabled?: boolean;
-  onUpdated: (message: string) => Promise<void>;
+  onUpdated: (
+    message: string,
+    updated?: AdminCollectionRecord
+  ) => void | Promise<void>;
 };
 
 export function CollectionMediaControl({
@@ -74,6 +78,7 @@ export function CollectionMediaControl({
 
       const payload = (await response.json().catch(() => ({}))) as {
         ok?: boolean;
+        collection?: AdminCollectionRecord;
         message?: string;
       };
 
@@ -82,7 +87,10 @@ export function CollectionMediaControl({
         return;
       }
 
-      await onUpdated(`Updated ${label.toLowerCase()} for "${collectionName}".`);
+      await onUpdated(
+        `Updated ${label.toLowerCase()} for "${collectionName}".`,
+        payload.collection
+      );
     } catch {
       setError("Network error while uploading collection media.");
     } finally {
@@ -101,6 +109,7 @@ export function CollectionMediaControl({
       );
       const payload = (await response.json().catch(() => ({}))) as {
         ok?: boolean;
+        collection?: AdminCollectionRecord;
         message?: string;
       };
 
@@ -109,7 +118,10 @@ export function CollectionMediaControl({
         return;
       }
 
-      await onUpdated(`Removed ${label.toLowerCase()} for "${collectionName}".`);
+      await onUpdated(
+        `Removed ${label.toLowerCase()} for "${collectionName}".`,
+        payload.collection
+      );
     } catch {
       setError("Network error while removing collection media.");
     } finally {

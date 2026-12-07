@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Ban,
   ChevronLeft,
@@ -89,62 +89,88 @@ export function OrderListManager({ initialData }: OrderListManagerProps) {
     text: string;
   } | null>(null);
 
-  const fetchOrders = useCallback(async (nextFilters: FilterState) => {
-    setLoading(true);
-    try {
-      const params = new URLSearchParams();
-      if (nextFilters.search.trim()) {
-        params.set("search", nextFilters.search.trim());
-      }
-      if (nextFilters.paymentStatus !== "all") {
-        params.set("paymentStatus", nextFilters.paymentStatus);
-      }
-      if (nextFilters.fulfillmentStatus !== "all") {
-        params.set("fulfillmentStatus", nextFilters.fulfillmentStatus);
-      }
-      if (nextFilters.deliveryMethod !== "all") {
-        params.set("deliveryMethod", nextFilters.deliveryMethod);
-      }
-      if (nextFilters.universityId !== "all") {
-        params.set("universityId", nextFilters.universityId);
-      }
-      if (nextFilters.dateFrom) params.set("dateFrom", nextFilters.dateFrom);
-      if (nextFilters.dateTo) params.set("dateTo", nextFilters.dateTo);
-      params.set("sort", nextFilters.sort);
-      params.set("page", String(nextFilters.page));
-      params.set("pageSize", String(nextFilters.pageSize));
+  const abortRef = useRef<AbortController | null>(null);
 
-      const response = await fetch(`/api/admin/orders?${params.toString()}`, {
-        cache: "no-store"
-      });
-      const payload = (await response.json().catch(() => ({}))) as Partial<
-        AdminOrderListResponse & { message?: string }
-      >;
+  const fetchOrders = useCallback(
+    async (nextFilters: FilterState, includeUniversities = false) => {
+      abortRef.current?.abort();
+      const controller = new AbortController();
+      abortRef.current = controller;
 
-      if (!response.ok || !payload.ok || !Array.isArray(payload.orders)) {
+      setLoading(true);
+      try {
+        const params = new URLSearchParams();
+        if (nextFilters.search.trim()) {
+          params.set("search", nextFilters.search.trim());
+        }
+        if (nextFilters.paymentStatus !== "all") {
+          params.set("paymentStatus", nextFilters.paymentStatus);
+        }
+        if (nextFilters.fulfillmentStatus !== "all") {
+          params.set("fulfillmentStatus", nextFilters.fulfillmentStatus);
+        }
+        if (nextFilters.deliveryMethod !== "all") {
+          params.set("deliveryMethod", nextFilters.deliveryMethod);
+        }
+        if (nextFilters.universityId !== "all") {
+          params.set("universityId", nextFilters.universityId);
+        }
+        if (nextFilters.dateFrom) params.set("dateFrom", nextFilters.dateFrom);
+        if (nextFilters.dateTo) params.set("dateTo", nextFilters.dateTo);
+        params.set("sort", nextFilters.sort);
+        params.set("page", String(nextFilters.page));
+        params.set("pageSize", String(nextFilters.pageSize));
+        if (!includeUniversities) {
+          params.set("includeUniversities", "0");
+        }
+
+        const response = await fetch(`/api/admin/orders?${params.toString()}`, {
+          cache: "no-store",
+          signal: controller.signal
+        });
+        const payload = (await response.json().catch(() => ({}))) as Partial<
+          AdminOrderListResponse & { message?: string }
+        >;
+
+        if (!response.ok || !payload.ok || !Array.isArray(payload.orders)) {
+          setNotice({
+            tone: "bad",
+            text: payload.message || "Unable to load orders list."
+          });
+          return;
+        }
+
+        setOrders(payload.orders);
+        setTotalCount(payload.totalCount ?? 0);
+        setTotalPages(payload.totalPages ?? 1);
+        if (
+          includeUniversities &&
+          Array.isArray(payload.universities) &&
+          payload.universities.length > 0
+        ) {
+          setUniversities(payload.universities);
+        }
+        setSelectedOrderIds([]);
+        setConfirmCancelId(null);
+      } catch (error) {
+        if (error instanceof DOMException && error.name === "AbortError") {
+          return;
+        }
         setNotice({
           tone: "bad",
-          text: payload.message || "Unable to load orders list."
+          text: "Network error while loading orders."
         });
-        return;
+      } finally {
+        if (abortRef.current === controller) {
+          setLoading(false);
+        }
       }
+    },
+    []
+  );
 
-      setOrders(payload.orders);
-      setTotalCount(payload.totalCount ?? 0);
-      setTotalPages(payload.totalPages ?? 1);
-      if (Array.isArray(payload.universities)) {
-        setUniversities(payload.universities);
-      }
-      setSelectedOrderIds([]);
-      setConfirmCancelId(null);
-    } catch {
-      setNotice({
-        tone: "bad",
-        text: "Network error while loading orders."
-      });
-    } finally {
-      setLoading(false);
-    }
+  useEffect(() => {
+    return () => abortRef.current?.abort();
   }, []);
 
   // Debounce free-text search slightly while syncing with filters.
@@ -218,6 +244,7 @@ export function OrderListManager({ initialData }: OrderListManagerProps) {
       );
       const payload = (await response.json().catch(() => ({}))) as {
         ok?: boolean;
+        order?: AdminOrderListItem;
         message?: string;
       };
       if (!response.ok || !payload.ok) {
@@ -229,7 +256,21 @@ export function OrderListManager({ initialData }: OrderListManagerProps) {
       }
 
       setConfirmCancelId(null);
-      await fetchOrders(filters);
+      if (
+        filters.fulfillmentStatus !== "all" &&
+        filters.fulfillmentStatus !== "cancelled"
+      ) {
+        setOrders((prev) => prev.filter((o) => o.orderId !== order.orderId));
+        setTotalCount((prev) => Math.max(0, prev - 1));
+      } else if (payload.order) {
+        setOrders((prev) =>
+          prev.map((o) =>
+            o.orderId === order.orderId ? { ...o, ...payload.order } : o
+          )
+        );
+      } else {
+        await fetchOrders(filters, false);
+      }
       setNotice({
         tone: "ok",
         text: `Cancelled order ${order.orderId}. Historical snapshot preserved.`
@@ -267,7 +308,7 @@ export function OrderListManager({ initialData }: OrderListManagerProps) {
           <button
             type="button"
             className="admin-btn admin-btn-sm"
-            onClick={() => void fetchOrders(filters)}
+            onClick={() => void fetchOrders(filters, true)}
             disabled={loading}
           >
             <RefreshCw size={14} strokeWidth={1.75} aria-hidden="true" />

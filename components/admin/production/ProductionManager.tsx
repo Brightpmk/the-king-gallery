@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ChevronLeft,
   ChevronRight,
@@ -93,39 +93,62 @@ export function ProductionManager({ initialData }: ProductionManagerProps) {
     text: string;
   } | null>(null);
 
-  const fetchRows = useCallback(async (nextFilters: FilterState) => {
-    setLoading(true);
-    try {
-      const params = buildQueryParams(nextFilters);
-      const response = await fetch(
-        `/api/admin/production?${params.toString()}`,
-        { cache: "no-store" }
-      );
-      const payload = (await response.json().catch(() => ({}))) as Partial<
-        ProductionListResponse & { message?: string }
-      >;
+  const abortRef = useRef<AbortController | null>(null);
 
-      if (!response.ok || !payload.ok || !Array.isArray(payload.rows)) {
+  const fetchRows = useCallback(
+    async (nextFilters: FilterState, includeOptions = false) => {
+      abortRef.current?.abort();
+      const controller = new AbortController();
+      abortRef.current = controller;
+
+      setLoading(true);
+      try {
+        const params = buildQueryParams(nextFilters);
+        if (!includeOptions) {
+          params.set("includeOptions", "0");
+        }
+        const response = await fetch(
+          `/api/admin/production?${params.toString()}`,
+          { cache: "no-store", signal: controller.signal }
+        );
+        const payload = (await response.json().catch(() => ({}))) as Partial<
+          ProductionListResponse & { message?: string }
+        >;
+
+        if (!response.ok || !payload.ok || !Array.isArray(payload.rows)) {
+          setNotice({
+            tone: "bad",
+            text: payload.message || "Unable to load production jerseys."
+          });
+          return;
+        }
+
+        setRows(payload.rows);
+        setTotalCount(payload.totalCount ?? 0);
+        setTotalPages(payload.totalPages ?? 1);
+        setOrderCount(payload.orderCount ?? 0);
+        if (includeOptions && payload.options) {
+          setOptions(payload.options);
+        }
+      } catch (error) {
+        if (error instanceof DOMException && error.name === "AbortError") {
+          return;
+        }
         setNotice({
           tone: "bad",
-          text: payload.message || "Unable to load production jerseys."
+          text: "Network error while loading production data."
         });
-        return;
+      } finally {
+        if (abortRef.current === controller) {
+          setLoading(false);
+        }
       }
+    },
+    []
+  );
 
-      setRows(payload.rows);
-      setTotalCount(payload.totalCount ?? 0);
-      setTotalPages(payload.totalPages ?? 1);
-      setOrderCount(payload.orderCount ?? 0);
-      if (payload.options) setOptions(payload.options);
-    } catch {
-      setNotice({
-        tone: "bad",
-        text: "Network error while loading production data."
-      });
-    } finally {
-      setLoading(false);
-    }
+  useEffect(() => {
+    return () => abortRef.current?.abort();
   }, []);
 
   useEffect(() => {
@@ -261,7 +284,7 @@ export function ProductionManager({ initialData }: ProductionManagerProps) {
           <button
             type="button"
             className="admin-btn admin-btn-sm"
-            onClick={() => void fetchRows(filters)}
+            onClick={() => void fetchRows(filters, true)}
             disabled={loading}
           >
             <RefreshCw size={14} strokeWidth={1.75} aria-hidden="true" />

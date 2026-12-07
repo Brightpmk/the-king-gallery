@@ -1,5 +1,6 @@
 import "server-only";
 
+import { cache } from "react";
 import { compare } from "bcryptjs";
 import {
   getIronSession,
@@ -37,12 +38,14 @@ export function getAdminSessionOptions(
   };
 }
 
-export async function getAdminSession(): Promise<IronSession<AdminSessionData>> {
-  return getIronSession<AdminSessionData>(
-    await cookies(),
-    getAdminSessionOptions()
-  );
-}
+export const getAdminSession = cache(
+  async (): Promise<IronSession<AdminSessionData>> => {
+    return getIronSession<AdminSessionData>(
+      await cookies(),
+      getAdminSessionOptions()
+    );
+  }
+);
 
 export function isAdminPasswordConfigured(hash?: string): boolean {
   const raw = hash ?? process.env.ADMIN_PASSWORD_HASH ?? "";

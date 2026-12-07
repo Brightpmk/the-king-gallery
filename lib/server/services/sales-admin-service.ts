@@ -1,6 +1,5 @@
 import "server-only";
 
-import ExcelJS from "exceljs";
 import type {
   SalesCollectionRow,
   SalesPaymentScope,
@@ -160,43 +159,59 @@ async function fetchItemsForOrders(
   const client = getSupabaseServiceClient();
   const rows: SalesItemRow[] = [];
   const UUID_BATCH = 150;
-
+  const CONCURRENCY = 4;
+  const slices: string[][] = [];
   for (let i = 0; i < orderUuids.length; i += UUID_BATCH) {
-    const slice = orderUuids.slice(i, i + UUID_BATCH);
-    let offset = 0;
-    while (rows.length < MAX_REPORT_ROWS) {
-      const { data, error } = await client
-        .from("order_items")
-        .select(
-          [
-            "order_uuid",
-            "university_id_snapshot",
-            "university_name_en_snapshot",
-            "university_name_th_snapshot",
-            "collection_id_snapshot",
-            "collection_name_snapshot",
-            "product_id_snapshot",
-            "product_name_snapshot",
-            "color_snapshot",
-            "size",
-            "line_total_thb"
-          ].join(", ")
-        )
-        .in("order_uuid", slice)
-        .range(offset, offset + CHUNK_SIZE - 1);
+    slices.push(orderUuids.slice(i, i + UUID_BATCH));
+  }
 
-      if (error) {
-        console.error(
-          "Sales order items query failed",
-          extractSafeDatabaseDiagnostics(error, "sales-items")
-        );
-        throw new DatabaseError("Unable to load sales items.", error);
-      }
+  for (let s = 0; s < slices.length; s += CONCURRENCY) {
+    if (rows.length >= MAX_REPORT_ROWS) break;
+    const group = slices.slice(s, s + CONCURRENCY);
+    const groupResults = await Promise.all(
+      group.map(async (slice) => {
+        const batchRows: SalesItemRow[] = [];
+        let offset = 0;
+        while (batchRows.length < MAX_REPORT_ROWS) {
+          const { data, error } = await client
+            .from("order_items")
+            .select(
+              [
+                "order_uuid",
+                "university_id_snapshot",
+                "university_name_en_snapshot",
+                "university_name_th_snapshot",
+                "collection_id_snapshot",
+                "collection_name_snapshot",
+                "product_id_snapshot",
+                "product_name_snapshot",
+                "color_snapshot",
+                "size",
+                "line_total_thb"
+              ].join(", ")
+            )
+            .in("order_uuid", slice)
+            .range(offset, offset + CHUNK_SIZE - 1);
 
-      const batch = (data ?? []) as unknown as SalesItemRow[];
-      rows.push(...batch);
-      if (batch.length < CHUNK_SIZE) break;
-      offset += CHUNK_SIZE;
+          if (error) {
+            console.error(
+              "Sales order items query failed",
+              extractSafeDatabaseDiagnostics(error, "sales-items")
+            );
+            throw new DatabaseError("Unable to load sales items.", error);
+          }
+
+          const batch = (data ?? []) as unknown as SalesItemRow[];
+          batchRows.push(...batch);
+          if (batch.length < CHUNK_SIZE) break;
+          offset += CHUNK_SIZE;
+        }
+        return batchRows;
+      })
+    );
+
+    for (const part of groupResults) {
+      rows.push(...part);
     }
   }
 
@@ -296,15 +311,95 @@ function matchesPaymentScope(
   return true;
 }
 
+/**
+ * Lightweight dashboard-only order metrics query. Reads only the 6 numeric/status
+ * columns from `orders` — never scanning `order_items` or dropdown filter snapshots.
+ */
+export async function getDashboardSalesOverview(): Promise<{
+  statusOverview: SalesStatusOverview;
+  verifiedShippingFeeThb: number;
+}> {
+  const client = getSupabaseServiceClient();
+  const statusOverview: SalesStatusOverview = {
+    verifiedActiveOrders: 0,
+    verifiedActiveJerseys: 0,
+    verifiedNetMerchandiseThb: 0,
+    verifiedGrandTotalThb: 0,
+    pendingReviewOrders: 0,
+    pendingReviewTotalThb: 0,
+    rejectedOrders: 0,
+    cancelledOrders: 0
+  };
+  let verifiedShippingFeeThb = 0;
+  let offset = 0;
+
+  while (offset < MAX_REPORT_ROWS) {
+    const { data, error } = await client
+      .from("orders")
+      .select(
+        "item_count, net_merchandise_thb, shipping_fee_thb, total_thb, payment_status, fulfillment_status"
+      )
+      .range(offset, offset + CHUNK_SIZE - 1);
+
+    if (error) {
+      console.error(
+        "Dashboard sales overview query failed",
+        extractSafeDatabaseDiagnostics(error, "dashboard-sales-overview")
+      );
+      throw new DatabaseError("Unable to load dashboard sales metrics.", error);
+    }
+
+    const batch = (data ?? []) as Array<{
+      item_count: number;
+      net_merchandise_thb: number;
+      shipping_fee_thb: number;
+      total_thb: number;
+      payment_status: PaymentStatus;
+      fulfillment_status: FulfillmentStatus;
+    }>;
+
+    for (const order of batch) {
+      if (order.fulfillment_status === "cancelled") {
+        statusOverview.cancelledOrders += 1;
+        continue;
+      }
+      if (order.payment_status === "verified") {
+        statusOverview.verifiedActiveOrders += 1;
+        statusOverview.verifiedActiveJerseys += order.item_count;
+        statusOverview.verifiedNetMerchandiseThb += order.net_merchandise_thb;
+        statusOverview.verifiedGrandTotalThb += order.total_thb;
+        verifiedShippingFeeThb += order.shipping_fee_thb;
+      } else if (
+        order.payment_status === "pending" ||
+        order.payment_status === "review_required"
+      ) {
+        statusOverview.pendingReviewOrders += 1;
+        statusOverview.pendingReviewTotalThb += order.total_thb;
+      } else if (order.payment_status === "rejected") {
+        statusOverview.rejectedOrders += 1;
+      }
+    }
+
+    if (batch.length < CHUNK_SIZE) break;
+    offset += CHUNK_SIZE;
+  }
+
+  return { statusOverview, verifiedShippingFeeThb };
+}
+
 export async function getAdminSalesSummary(
-  filters: SalesSummaryFilters = {}
+  filters: SalesSummaryFilters = {},
+  opts: { includeOptions?: boolean } = {}
 ): Promise<SalesSummaryResponse> {
   const paymentScope = filters.paymentScope ?? "verified_only";
   const includeCancelled = filters.includeCancelled ?? false;
+  const includeOptions = opts.includeOptions ?? true;
 
   const [allDateUniOrders, options] = await Promise.all([
     fetchScopedOrders(filters),
-    loadSnapshotFilterOptions()
+    includeOptions
+      ? loadSnapshotFilterOptions()
+      : Promise.resolve({ universities: [], collections: [], products: [] })
   ]);
 
   // Always compute clear status overview across the date/university window
@@ -583,7 +678,10 @@ export async function getAdminSalesSummary(
 export async function generateSalesSummaryExcelBuffer(
   filters: SalesSummaryFilters = {}
 ): Promise<{ buffer: Buffer; filename: string }> {
-  const summary = await getAdminSalesSummary(filters);
+  const [summary, { default: ExcelJS }] = await Promise.all([
+    getAdminSalesSummary(filters),
+    import("exceljs")
+  ]);
   const workbook = new ExcelJS.Workbook();
   workbook.creator = "The King-Gallery";
   workbook.created = new Date(summary.loadedAt);

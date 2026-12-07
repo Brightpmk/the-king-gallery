@@ -617,7 +617,6 @@ export function OrderDetailManager({ initialOrder }: OrderDetailManagerProps) {
           onClose={() => setDeleteDialogOpen(false)}
           onDeleted={() => {
             router.replace("/admin/orders");
-            router.refresh();
           }}
         />
       ) : null}

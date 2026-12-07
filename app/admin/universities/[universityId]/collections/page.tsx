@@ -7,7 +7,7 @@ import {
   buildNewCollectionDefaults,
   getAuthoritativeStoreSettings
 } from "@/lib/server/services/catalog-service";
-import { listAdminCollectionsForUniversity } from "@/lib/server/services/collection-admin-service";
+import { listAdminCollectionsByUniversity } from "@/lib/server/supabase/collection-admin-repository";
 import { listUniversities } from "@/lib/server/supabase/catalog-repository";
 
 export const dynamic = "force-dynamic";
@@ -27,16 +27,22 @@ export default async function UniversityCollectionsPage({ params }: PageProps) {
   }
 
   const { universityId } = await params;
-  const allUniversities = await listUniversities();
+  const uuidPattern =
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  if (!uuidPattern.test(universityId)) {
+    notFound();
+  }
+
+  const [allUniversities, collections, settings] = await Promise.all([
+    listUniversities(),
+    listAdminCollectionsByUniversity(universityId),
+    getAuthoritativeStoreSettings()
+  ]);
   const university = allUniversities.find((u) => u.id === universityId);
   if (!university) {
     notFound();
   }
 
-  const [collections, settings] = await Promise.all([
-    listAdminCollectionsForUniversity(university.id),
-    getAuthoritativeStoreSettings()
-  ]);
   const defaults = buildNewCollectionDefaults(settings);
 
   return (

@@ -1,6 +1,5 @@
 import "server-only";
 
-import ExcelJS from "exceljs";
 import type {
   ProductionFilterOptions,
   ProductionFilters,
@@ -170,63 +169,83 @@ async function fetchItemsForOrderUuids(
   const client = getSupabaseServiceClient();
   const rows: ItemProductionRow[] = [];
 
-  // Batch UUID filters to keep PostgREST URL length safely bounded.
+  // Batch UUID filters to keep PostgREST URL length safely bounded and execute
+  // batches with bounded concurrency instead of serial round-trips.
   const UUID_BATCH_SIZE = 150;
+  const CONCURRENCY = 4;
+  const slices: string[][] = [];
   for (let i = 0; i < orderUuids.length; i += UUID_BATCH_SIZE) {
-    const slice = orderUuids.slice(i, i + UUID_BATCH_SIZE);
-    let offset = 0;
+    slices.push(orderUuids.slice(i, i + UUID_BATCH_SIZE));
+  }
 
-    while (rows.length < MAX_PRODUCTION_ROWS) {
-      let query = client
-        .from("order_items")
-        .select(
-          [
-            "order_uuid",
-            "order_id",
-            "item_id",
-            "sequence_number",
-            "university_id_snapshot",
-            "university_name_en_snapshot",
-            "university_name_th_snapshot",
-            "collection_id_snapshot",
-            "collection_name_snapshot",
-            "product_id_snapshot",
-            "product_name_snapshot",
-            "color_snapshot",
-            "size",
-            "printed_name",
-            "printed_number"
-          ].join(", ")
-        )
-        .in("order_uuid", slice)
-        .order("order_id", { ascending: true })
-        .order("sequence_number", { ascending: true });
+  for (let s = 0; s < slices.length; s += CONCURRENCY) {
+    if (rows.length >= MAX_PRODUCTION_ROWS) break;
+    const group = slices.slice(s, s + CONCURRENCY);
+    const groupResults = await Promise.all(
+      group.map(async (slice) => {
+        const batchRows: ItemProductionRow[] = [];
+        let offset = 0;
+        while (batchRows.length < MAX_PRODUCTION_ROWS) {
+          let query = client
+            .from("order_items")
+            .select(
+              [
+                "order_uuid",
+                "order_id",
+                "item_id",
+                "sequence_number",
+                "university_id_snapshot",
+                "university_name_en_snapshot",
+                "university_name_th_snapshot",
+                "collection_id_snapshot",
+                "collection_name_snapshot",
+                "product_id_snapshot",
+                "product_name_snapshot",
+                "color_snapshot",
+                "size",
+                "printed_name",
+                "printed_number"
+              ].join(", ")
+            )
+            .in("order_uuid", slice)
+            .order("order_id", { ascending: true })
+            .order("sequence_number", { ascending: true });
 
-      if (filters.collectionId && filters.collectionId !== "all") {
-        query = query.eq("collection_id_snapshot", filters.collectionId);
-      }
-      if (filters.productId && filters.productId !== "all") {
-        query = query.eq("product_id_snapshot", filters.productId);
-      }
-      if (filters.size && filters.size !== "all") {
-        query = query.eq("size", filters.size);
-      }
+          if (filters.collectionId && filters.collectionId !== "all") {
+            query = query.eq("collection_id_snapshot", filters.collectionId);
+          }
+          if (filters.productId && filters.productId !== "all") {
+            query = query.eq("product_id_snapshot", filters.productId);
+          }
+          if (filters.size && filters.size !== "all") {
+            query = query.eq("size", filters.size);
+          }
 
-      const { data, error } = await query.range(offset, offset + CHUNK_SIZE - 1);
-      if (error) {
-        console.error(
-          "Production order items query failed",
-          extractSafeDatabaseDiagnostics(error, "production-items")
-        );
-        throw new DatabaseError("Unable to load production items.", error);
-      }
+          const { data, error } = await query.range(
+            offset,
+            offset + CHUNK_SIZE - 1
+          );
+          if (error) {
+            console.error(
+              "Production order items query failed",
+              extractSafeDatabaseDiagnostics(error, "production-items")
+            );
+            throw new DatabaseError("Unable to load production items.", error);
+          }
 
-      const batch = (data ?? []) as unknown as ItemProductionRow[];
-      rows.push(...batch);
-      if (batch.length < CHUNK_SIZE) {
-        break;
-      }
-      offset += CHUNK_SIZE;
+          const batch = (data ?? []) as unknown as ItemProductionRow[];
+          batchRows.push(...batch);
+          if (batch.length < CHUNK_SIZE) {
+            break;
+          }
+          offset += CHUNK_SIZE;
+        }
+        return batchRows;
+      })
+    );
+
+    for (const part of groupResults) {
+      rows.push(...part);
     }
   }
 
@@ -391,14 +410,22 @@ async function resolveFilteredProductionRows(
 }
 
 export async function listProductionJerseys(
-  filters: ProductionFilters = {}
+  filters: ProductionFilters = {},
+  opts: { includeOptions?: boolean } = {}
 ): Promise<ProductionListResponse> {
   const page = Math.max(1, Math.floor(filters.page ?? 1));
   const pageSize = Math.min(100, Math.max(10, Math.floor(filters.pageSize ?? 50)));
+  const includeOptions = opts.includeOptions ?? true;
 
   const [allRows, options] = await Promise.all([
     resolveFilteredProductionRows(filters),
-    loadProductionFilterOptions()
+    includeOptions
+      ? loadProductionFilterOptions()
+      : Promise.resolve<ProductionFilterOptions>({
+          universities: [],
+          collections: [],
+          products: []
+        })
   ]);
 
   const totalCount = allRows.length;
@@ -431,7 +458,10 @@ export async function listProductionJerseys(
 export async function generateProductionExcelBuffer(
   filters: ProductionFilters = {}
 ): Promise<{ buffer: Buffer; filename: string; rowCount: number }> {
-  const rows = await resolveFilteredProductionRows(filters);
+  const [rows, { default: ExcelJS }] = await Promise.all([
+    resolveFilteredProductionRows(filters),
+    import("exceljs")
+  ]);
   const workbook = new ExcelJS.Workbook();
   workbook.creator = "The King-Gallery";
   workbook.created = new Date();

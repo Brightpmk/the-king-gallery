@@ -14,7 +14,10 @@ type CollectionFormDialogProps = {
   defaultPriceThb: number | null;
   defaultSizeSurcharges: SizeSurchargeMap;
   onClose: () => void;
-  onSaved: (message: string) => Promise<void>;
+  onSaved: (
+    message: string,
+    saved?: AdminCollectionRecord
+  ) => void | Promise<void>;
 };
 
 function suggestSlug(value: string): string {
@@ -117,6 +120,7 @@ export function CollectionFormDialog({
 
       const payload = (await response.json().catch(() => ({}))) as {
         ok?: boolean;
+        collection?: AdminCollectionRecord;
         message?: string;
         fieldErrors?: Record<string, string>;
       };
@@ -132,7 +136,8 @@ export function CollectionFormDialog({
       await onSaved(
         mode === "create"
           ? `Created collection "${name.trim()}".`
-          : `Updated collection "${name.trim()}".`
+          : `Updated collection "${name.trim()}".`,
+        payload.collection
       );
       onClose();
     } catch {

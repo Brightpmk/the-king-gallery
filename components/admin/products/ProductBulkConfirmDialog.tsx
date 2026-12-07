@@ -13,7 +13,10 @@ type ProductBulkConfirmDialogProps = {
   mode: BulkProductDialogMode;
   targetProducts: AdminProductRecord[];
   onClose: () => void;
-  onApplied: (message: string) => Promise<void>;
+  onApplied: (
+    message: string,
+    products?: AdminProductRecord[]
+  ) => void | Promise<void>;
 };
 
 export function ProductBulkConfirmDialog({
@@ -93,6 +96,7 @@ export function ProductBulkConfirmDialog({
       const payload = (await response.json().catch(() => ({}))) as {
         ok?: boolean;
         updatedCount?: number;
+        products?: AdminProductRecord[];
         message?: string;
         fieldErrors?: Record<string, string>;
       };
@@ -115,7 +119,7 @@ export function ProductBulkConfirmDialog({
             ? `Activated ${updatedCount} ${updatedNoun} in "${collectionName}".`
             : `Deactivated ${updatedCount} ${updatedNoun} in "${collectionName}".`;
 
-      await onApplied(successMessage);
+      await onApplied(successMessage, payload.products);
       onClose();
     } catch {
       setError("Network error while applying bulk product update.");

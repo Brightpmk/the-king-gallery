@@ -283,22 +283,35 @@ export async function updatePickupPointRow(
 
 export async function updatePickupPointSortOrders(
   universityId: string,
-  orderedIds: readonly string[]
+  orderedIds: readonly string[],
+  currentSortOrderById?: ReadonlyMap<string, number>
 ): Promise<void> {
   const client = getSupabaseServiceClient();
+  const updates: Array<Promise<void>> = [];
 
   for (let index = 0; index < orderedIds.length; index += 1) {
     const id = orderedIds[index];
     if (!id) continue;
-    const { error } = await client
-      .from("pickup_points")
-      .update({ sort_order: index })
-      .eq("id", id)
-      .eq("university_id", universityId);
-
-    if (error) {
-      handleSettingsDbError(error, "reorder-pickup-points");
+    if (currentSortOrderById && currentSortOrderById.get(id) === index) {
+      continue;
     }
+    updates.push(
+      (async () => {
+        const { error } = await client
+          .from("pickup_points")
+          .update({ sort_order: index })
+          .eq("id", id)
+          .eq("university_id", universityId);
+
+        if (error) {
+          handleSettingsDbError(error, "reorder-pickup-points");
+        }
+      })()
+    );
+  }
+
+  if (updates.length > 0) {
+    await Promise.all(updates);
   }
 }
 
