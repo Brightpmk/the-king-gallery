@@ -20,6 +20,7 @@ type KgProductCardProps = {
   purchasable: boolean;
   /** Small line above the name, used where cards from several campuses mix. */
   context?: string;
+  headingLevel?: "h2" | "h3";
   priority?: boolean;
   sizes?: string;
 };
@@ -32,6 +33,7 @@ export function KgProductCard({
   fromPriceThb,
   purchasable,
   context,
+  headingLevel = "h3",
   priority = false,
   sizes = "(min-width: 1500px) 24vw, (min-width: 720px) 31vw, 48vw"
 }: KgProductCardProps) {
@@ -46,6 +48,7 @@ export function KgProductCard({
 
   const enabled = new Set<JerseySize>(product.availableSizes);
   const title = displayTitle(product.name);
+  const TitleTag = headingLevel;
 
   useEffect(() => {
     if (state === "open") {
@@ -204,9 +207,9 @@ export function KgProductCard({
       <div className="kg-card-label">
         <div className="kg-card-label-main">
           {context ? <p className="kg-card-context">{context}</p> : null}
-          <h3 className="kg-card-title">
+          <TitleTag className="kg-card-title">
             <Link href={href}>{title}</Link>
-          </h3>
+          </TitleTag>
           <p className="kg-card-colour">{displayTitle(product.color)}</p>
         </div>
         <p className="kg-card-price">{formatThb(fromPriceThb)}</p>

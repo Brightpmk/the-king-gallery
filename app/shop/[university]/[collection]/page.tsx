@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import {
   CampusIntro,
-  CollectionSection
+  CollectionSection,
+  orderCollectionsForShop
 } from "@/components/flagship/CampusSections";
 import { FlagshipFrame } from "@/components/flagship/FlagshipFrame";
 import { KgFooter } from "@/components/flagship/KgFooter";
@@ -45,6 +46,8 @@ export default async function CollectionPage({ params }: PageProps) {
     notFound();
   }
 
+  const orderedCollections = orderCollectionsForShop(campus.collections);
+
   return (
     <FlagshipFrame>
       <KgHeader activeSlug={view.university.slug} />
@@ -52,7 +55,8 @@ export default async function CollectionPage({ params }: PageProps) {
       <main id="main-content" className="kg-main">
         <CampusIntro
           university={view.university}
-          collections={campus.collections}
+          collections={orderedCollections}
+          rules={rules}
           current={view}
         />
         <CollectionSection
