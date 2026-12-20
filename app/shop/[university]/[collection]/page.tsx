@@ -1,8 +1,13 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { SiteFooter } from "@/components/SiteFooter";
-import { SiteHeader } from "@/components/SiteHeader";
-import { CollectionShopView } from "@/components/storefront/CollectionShopView";
+import {
+  CampusIntro,
+  CollectionSection
+} from "@/components/flagship/CampusSections";
+import { FlagshipFrame } from "@/components/flagship/FlagshipFrame";
+import { KgFooter } from "@/components/flagship/KgFooter";
+import { KgHeader } from "@/components/flagship/KgHeader";
+import { getFlagshipCampus } from "@/lib/server/services/flagship-service";
 import {
   getStoreCollection,
   getStoreOrderRules
@@ -30,29 +35,35 @@ export async function generateMetadata({
 
 export default async function CollectionPage({ params }: PageProps) {
   const { university: uniSlug, collection: colSlug } = await params;
-  const [view, rules] = await Promise.all([
+  const [view, campus, rules] = await Promise.all([
     getStoreCollection(uniSlug, colSlug),
+    getFlagshipCampus(uniSlug),
     getStoreOrderRules()
   ]);
 
-  if (!view) {
+  if (!view || !campus) {
     notFound();
   }
 
   return (
-    <>
-      <SiteHeader
-        universityLabel={view.university.nameEn}
-        universityTitle={`${view.university.nameEn} (${view.university.nameTh})`}
-      />
+    <FlagshipFrame>
+      <KgHeader activeSlug={view.university.slug} />
 
-      <main id="main-content" className="site-main">
-        <div className="content-container">
-          <CollectionShopView view={view} rules={rules} />
-        </div>
+      <main id="main-content" className="kg-main">
+        <CampusIntro
+          university={view.university}
+          collections={campus.collections}
+          current={view}
+        />
+        <CollectionSection
+          view={view}
+          rules={rules}
+          showTitle={false}
+          priorityCount={3}
+        />
       </main>
 
-      <SiteFooter />
-    </>
+      <KgFooter />
+    </FlagshipFrame>
   );
 }
