@@ -47,11 +47,12 @@ Only introduce automated tests if the project owner explicitly requests them.
 
 ## Storefront & Admin Design Standards
 
-- **Storefront Design System (Minimal Luxury × Luxury Fashion):** The customer-facing storefront uses an art-directed, permanent Light Mode monochrome gallery design system (`styles/storefront.css`, pure Gallery Alabaster `#FFFFFF`, Cool Limestone plinths `#F5F5F3`, Obsidian ink `#0A0A0A`, crisp hairline rules `#E6E6E3`, zero generic rounded SaaS cards or drop shadows). The previous Tripleo storefront visual design requirement is superseded.
-- **Storefront Typography & Motion:** Load `Bodoni Moda` (echoing the Didone `K` monogram in the official logo) for editorial headlines paired with `Anuphan` for bilingual Thai/Latin UI via `next/font/google` (`app/layout.tsx`). Use Motion (`motion/react` via `StorefrontMotionProvider` with `reducedMotion="user"`) purposefully for transitions (sliding collection/tracking tab indicators, modal/lightbox `AnimatePresence`, and Order Success SVG checkmark path-draw) without decorative clutter.
+- **Storefront Design System (Minimal Luxury × High-End Fashion — Architectural Gallery Atelier):** The customer-facing storefront uses an art-directed, permanent Light Mode monochrome gallery system (`styles/storefront.css` using `--kg-*` tokens: Gallery Alabaster `#FFFFFF`, Architectural Limestone `#F7F6F3`, Travertine `#EFECE6`, Deep Carbon ink `#0D0D0C`, `1px` hairlines `#E7E5E0`, zero generic rounded SaaS cards or drop shadows; documented in `DESIGN.md`). Previous Tripleo and cold-directory storefront requirements are superseded.
+- **Storefront Architecture & UX:** Balanced 3-column luxury header (`Shop All` + dynamic `Universities` menu / centered official logo / `Track Order` + slide-over `BagDrawer`); campus-aware collection-grouped homepage leading with real collection campaign photography and minimal fashion product grids (with optional corner `QuickAddModal` instead of bloated per-card size matrices); consolidated Atelier Product Detail page (`/products/[productId]`) with instant client-side Colorway switching, in-PDP University Edition switcher, enabled-only size grid + `Size Guide` modal, and factual expandable accordions; focused 4-step Checkout Progress bar (`Personalize → Details → Payment → Review`) shown exclusively during checkout.
+- **Storefront Typography & Motion:** Load `Bodoni Moda` (upright Roman editorial display echoing the Didone `K` monogram in the official logo) paired with `Anuphan` (`300–600`) for bilingual Thai/Latin UI via `next/font/google` (`app/layout.tsx`). Use Motion (`motion/react` via `StorefrontMotionProvider` with `reducedMotion="user"`) purposefully for transitions (`layoutId` campus/collection/tracking indicators, `BagDrawer`/navigation drawer/modals/lightbox `AnimatePresence`, colorway crossfades, and Order Success SVG checkmark path-draw) without decorative clutter.
 - **Minimal Order Success Page (`/checkout/success`):** Displays only the animated checkmark, `"ORDER placed."`, Thai confirmation message, closing thank-you note, and two primary actions (`Track Order` and `Continue Shopping`), omitting visible order ID, status cards, delivery details, jersey summaries, and price breakdown while preserving all underlying order persistence and public tracking behavior.
 - Do not introduce unnecessary marketing copy, promotional sections, or decorative elements.
-- Preserve the current The King-Gallery Admin Dashboard design and UX/UI (`styles/admin.css` and `styles/tokens.css`). Do not redesign the Admin Dashboard when iterating on the storefront.
+- Preserve the current The King-Gallery Admin Dashboard design and UX/UI (`styles/admin.css`, `styles/tokens.css`, `styles/base.css`, `styles/typography.css`, `styles/layout.css`). Do not redesign or indirectly alter the Admin Dashboard when iterating on the storefront.
 - Keep universities text-only in both storefront and admin UI (no university logo/cover upload controls; retain database columns for compatibility) and use simple two-step button confirmations for destructive admin deletions rather than typed slug/ID inputs.
 - Preserve configurable per-collection cover/product image aspect ratios and fit settings (including `Auto`), keep product detail galleries and fullscreen lightboxes always uncropped (`contain`), and preserve all existing architecture, business logic, security controls, permanent Light Mode, and official store branding.
 - Apply these design standards to all future development phases.
@@ -80,3 +81,21 @@ Only introduce automated tests if the project owner explicitly requests them.
 - Do not request confirmation for routine commits and pushes.
 - If a push fails or a merge conflict occurs, report the issue rather than performing destructive recovery.
 - Include the commit message, commit hash, and push status in the final implementation report.
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+## This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->

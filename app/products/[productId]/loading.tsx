@@ -9,36 +9,36 @@ export default function ProductDetailLoading() {
       <main id="main-content" className="site-main" aria-busy="true">
         <span className="sr-only">กำลังโหลดรายละเอียดสินค้า...</span>
         <div className="content-container">
-          <section className="step-section detail-section">
+          <section className="pdp-section">
             <div
               className="skeleton-block"
-              style={{ width: "160px", height: "16px", marginBottom: "24px" }}
+              style={{ width: "220px", height: "14px", marginBottom: "28px" }}
             />
-            <div className="detail-split">
+            <div className="pdp-split">
               <div
                 className="skeleton-block"
-                style={{ aspectRatio: "1 / 1", width: "100%" }}
+                style={{ aspectRatio: "4 / 5", width: "100%" }}
               />
-              <div style={{ display: "grid", gap: "16px" }}>
+              <div style={{ display: "grid", gap: "20px", alignContent: "start" }}>
                 <div
                   className="skeleton-block"
-                  style={{ width: "70%", height: "38px" }}
+                  style={{ width: "75%", height: "42px" }}
                 />
                 <div
                   className="skeleton-block"
-                  style={{ width: "45%", height: "18px" }}
+                  style={{ width: "120px", height: "28px" }}
                 />
                 <div
                   className="skeleton-block"
-                  style={{ width: "110px", height: "28px" }}
+                  style={{ width: "100%", height: "72px" }}
                 />
                 <div
                   className="skeleton-block"
-                  style={{ width: "100%", height: "96px" }}
+                  style={{ width: "100%", height: "92px" }}
                 />
                 <div
                   className="skeleton-block"
-                  style={{ width: "100%", height: "48px" }}
+                  style={{ width: "100%", height: "50px" }}
                 />
               </div>
             </div>

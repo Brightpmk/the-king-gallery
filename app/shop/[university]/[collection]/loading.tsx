@@ -9,20 +9,32 @@ export default function CollectionCatalogLoading() {
       <main id="main-content" className="site-main" aria-busy="true">
         <span className="sr-only">กำลังโหลดคอลเลกชัน...</span>
         <div className="content-container">
-          <section className="step-section">
-            <div style={{ display: "grid", gap: "10px", marginBottom: "24px" }}>
-              <div className="skeleton-block" style={{ width: "120px", height: "12px" }} />
-              <div className="skeleton-block" style={{ width: "min(320px, 80%)", height: "36px" }} />
+          <section className="catalog-page-section">
+            <div style={{ display: "grid", gap: "12px", marginBottom: "32px" }}>
+              <div
+                className="skeleton-block"
+                style={{ width: "140px", height: "14px" }}
+              />
+              <div
+                className="skeleton-block"
+                style={{ width: "min(320px, 80%)", height: "48px" }}
+              />
             </div>
-            <div className="product-grid">
+            <div className="atelier-grid">
               {[0, 1, 2].map((key) => (
-                <div key={key} style={{ display: "grid", gap: "10px" }}>
+                <div key={key} style={{ display: "grid", gap: "12px" }}>
                   <div
                     className="skeleton-block"
-                    style={{ aspectRatio: "4 / 3", width: "100%" }}
+                    style={{ aspectRatio: "4 / 5", width: "100%" }}
                   />
-                  <div className="skeleton-block" style={{ width: "60%", height: "18px" }} />
-                  <div className="skeleton-block" style={{ width: "35%", height: "16px" }} />
+                  <div
+                    className="skeleton-block"
+                    style={{ width: "65%", height: "18px" }}
+                  />
+                  <div
+                    className="skeleton-block"
+                    style={{ width: "35%", height: "16px" }}
+                  />
                 </div>
               ))}
             </div>

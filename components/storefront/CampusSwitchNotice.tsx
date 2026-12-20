@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { useCart } from "@/components/CartProvider";
 import { UniversitySwitchModal } from "@/components/storefront/UniversitySwitchModal";
+import { formatEditorialTitle } from "@/lib/storefront/color-swatch";
 import type { StoreUniversity } from "@/lib/storefront/types";
 
 export function CampusSwitchNotice({
@@ -23,40 +24,37 @@ export function CampusSwitchNotice({
     return null;
   }
 
+  const cartUniLabel = formatEditorialTitle(cart.university.nameEn);
+  const viewingUniLabel = formatEditorialTitle(viewingUniversity.nameEn);
+
   return (
     <>
-      <div
-        className="form-notice"
-        role="status"
-        style={{ marginBottom: "24px" }}
-      >
-        <div style={{ display: "grid", gap: "12px", flex: 1 }}>
-          <p className="flush-bottom" style={{ margin: 0 }}>
-            คุณมีสินค้าของ <strong>{cart.university.nameEn}</strong> ({totalQuantity}{" "}
-            ตัว) อยู่ในตะกร้า
-          </p>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: "10px" }}>
-            <Link
-              href={`/shop/${cart.university.slug}`}
-              className="btn btn-secondary btn-sm is-thai"
-            >
-              กลับไปที่ {cart.university.nameEn}
-            </Link>
-            <button
-              type="button"
-              className="btn btn-quiet btn-sm is-thai"
-              onClick={() => setConfirmOpen(true)}
-            >
-              ล้างตะกร้าเดิมเพื่อสั่ง {viewingUniversity.nameEn}
-            </button>
-          </div>
+      <div className="campus-notice-bar" role="status">
+        <p className="campus-notice-text">
+          ในตะกร้ามีสินค้าของ <strong>{cartUniLabel}</strong> ({totalQuantity}{" "}
+          ตัว) — แต่ละคำสั่งซื้อสั่งได้ครั้งละ 1 มหาวิทยาลัย
+        </p>
+        <div className="campus-notice-actions">
+          <Link
+            href={`/shop/${cart.university.slug}`}
+            className="btn btn-secondary btn-sm is-thai"
+          >
+            กลับไปที่ {cartUniLabel}
+          </Link>
+          <button
+            type="button"
+            className="btn btn-quiet btn-sm is-thai"
+            onClick={() => setConfirmOpen(true)}
+          >
+            ล้างตะกร้าเพื่อสั่ง {viewingUniLabel}
+          </button>
         </div>
       </div>
 
       {confirmOpen ? (
         <UniversitySwitchModal
-          currentUniversityName={`${cart.university.nameEn} (${cart.university.nameTh})`}
-          targetUniversityName={`${viewingUniversity.nameEn} (${viewingUniversity.nameTh})`}
+          currentUniversityName={`${cartUniLabel} (${cart.university.nameTh})`}
+          targetUniversityName={`${viewingUniLabel} (${viewingUniversity.nameTh})`}
           confirmLabel="ยืนยันล้างตะกร้าเดิม"
           onCancel={() => setConfirmOpen(false)}
           onConfirm={() => {

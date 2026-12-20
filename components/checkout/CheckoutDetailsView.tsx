@@ -16,6 +16,7 @@ import {
   calculateShippingFeeThb
 } from "@/lib/domain/pricing";
 import { formatThb } from "@/lib/format";
+import { formatEditorialTitle } from "@/lib/storefront/color-swatch";
 import type {
   StoreCheckoutContextResponse,
   StoreOrderRules,
@@ -264,7 +265,7 @@ export function CheckoutDetailsView({
         <div className="section-head-text">
           <h1 className="sf-heading">Order Details</h1>
           <p className="sf-lede">
-            กรอกข้อมูลสำหรับติดต่อและวิธีรับสินค้า ({cart.university.nameEn} — {cart.university.nameTh})
+            กรอกข้อมูลสำหรับติดต่อและวิธีรับสินค้า ({formatEditorialTitle(cart.university.nameEn)} — {cart.university.nameTh})
           </p>
         </div>
       </div>
@@ -565,7 +566,7 @@ export function CheckoutDetailsView({
 
         <aside className="checkout-aside" aria-label="สรุปยอดคำสั่งซื้อ">
           <div className="summary">
-            <h2 className="summary-title">Order summary</h2>
+            <h2 className="summary-title">Order Summary</h2>
             <dl className="summary-list">
               <div className="summary-row">
                 <dt>{`Items (${totalQuantity})`}</dt>
@@ -592,11 +593,27 @@ export function CheckoutDetailsView({
                 <dd>{formatThb(grandTotalThb)}</dd>
               </div>
             </dl>
+            <div className="checkout-aside-cta">
+              <button
+                type="submit"
+                form="checkout-details-form"
+                className="btn btn-primary btn-block is-thai"
+                disabled={loadingContext}
+              >
+                ถัดไป: ชำระเงิน
+              </button>
+              <Link
+                href="/checkout/customize"
+                className="btn btn-secondary btn-block is-thai"
+              >
+                ย้อนกลับไปหน้าสกรีน
+              </Link>
+            </div>
           </div>
         </aside>
       </div>
 
-      <div className="action-bar">
+      <div className="action-bar checkout-mobile-action-bar">
         <div className="action-bar-inner">
           <dl className="action-bar-total">
             <dt>ยอดรวมทั้งหมด</dt>

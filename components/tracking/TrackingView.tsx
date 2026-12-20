@@ -21,6 +21,7 @@ import {
   type TrackingSearchMode
 } from "@/lib/domain/tracking";
 import { formatThb } from "@/lib/format";
+import { formatEditorialTitle } from "@/lib/storefront/color-swatch";
 
 type TrackingApiResponse =
   | {
@@ -379,7 +380,7 @@ function TrackedOrderCard({ order }: { order: PublicTrackingOrderDto }) {
           </span>
         </div>
         <span className="track-card-uni">
-          {`${order.universityNameEn} (${order.universityNameTh})`}
+          {`${formatEditorialTitle(order.universityNameEn)} (${order.universityNameTh})`}
         </span>
       </header>
 
@@ -443,7 +444,7 @@ function TrackedOrderCard({ order }: { order: PublicTrackingOrderDto }) {
               <li className="track-item" key={item.itemId}>
                 <div className="track-item-main">
                   <span className="track-item-name">
-                    {`#${item.sequenceNumber} ${item.productName} (${item.color})`}
+                    {`#${item.sequenceNumber} ${formatEditorialTitle(item.productName)} (${formatEditorialTitle(item.color)})`}
                   </span>
                   <span className="line-item-meta">
                     {`${item.collectionName} — ไซส์ ${item.size}`}

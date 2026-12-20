@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { SiteFooter } from "@/components/SiteFooter";
-import { SiteHeader } from "@/components/SiteHeader";
 import { CollectionShopView } from "@/components/storefront/CollectionShopView";
+import { StorefrontShell } from "@/components/storefront/StorefrontShell";
 import {
   getStoreCollection,
   getStoreOrderRules
@@ -40,20 +39,10 @@ export default async function CollectionPage({ params }: PageProps) {
   }
 
   return (
-    <>
-      <SiteHeader
-        universityLabel={view.university.nameEn}
-        universitySlug={view.university.slug}
-        universityTitle={`${view.university.nameEn} (${view.university.nameTh})`}
-      />
-
-      <main id="main-content" className="site-main">
-        <div className="content-container">
-          <CollectionShopView view={view} rules={rules} />
-        </div>
-      </main>
-
-      <SiteFooter />
-    </>
+    <StorefrontShell activeUniversitySlug={view.university.slug}>
+      <div className="content-container">
+        <CollectionShopView view={view} rules={rules} />
+      </div>
+    </StorefrontShell>
   );
 }

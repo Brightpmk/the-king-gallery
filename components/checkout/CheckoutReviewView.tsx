@@ -23,6 +23,7 @@ import {
   calculateShippingFeeThb
 } from "@/lib/domain/pricing";
 import { formatThb } from "@/lib/format";
+import { formatEditorialTitle } from "@/lib/storefront/color-swatch";
 import type {
   StoreCartProductStatus,
   StoreCartValidationResponse,
@@ -583,12 +584,12 @@ export function CheckoutReviewView({ initialRules }: CheckoutReviewViewProps) {
   }
 
   return (
-    <>
+    <div className="checkout-narrow-flow">
       <div className="section-head">
         <div className="section-head-text">
           <h1 className="sf-heading">Order Review</h1>
           <p className="sf-lede">
-            ตรวจสอบรายการเสื้อ ชื่อและหมายเลขสกรีน ข้อมูลจัดส่ง และยอดรวมก่อนยืนยัน ({cart.university.nameEn})
+            ตรวจสอบรายการเสื้อ ชื่อและหมายเลขสกรีน ข้อมูลจัดส่ง และยอดรวมก่อนยืนยัน ({formatEditorialTitle(cart.university.nameEn)})
           </p>
         </div>
       </div>
@@ -658,7 +659,7 @@ export function CheckoutReviewView({ initialRules }: CheckoutReviewViewProps) {
             <div className="line-item" key={item.instanceId}>
               <div className="line-item-text">
                 <div className="line-item-name">
-                  {`#${item.sequenceNumber} ${item.productName} (${item.color})`}
+                  {`#${item.sequenceNumber} ${formatEditorialTitle(item.productName)} (${formatEditorialTitle(item.color)})`}
                 </div>
                 <div className="line-item-meta">
                   {`${item.collectionName} — ไซส์ ${item.size}`}
@@ -708,7 +709,7 @@ export function CheckoutReviewView({ initialRules }: CheckoutReviewViewProps) {
           ) : null}
           <div className="kv">
             <dt>มหาวิทยาลัย</dt>
-            <dd>{`${cart.university.nameEn} (${cart.university.nameTh})`}</dd>
+            <dd>{`${formatEditorialTitle(cart.university.nameEn)} (${cart.university.nameTh})`}</dd>
           </div>
           <div className="kv">
             <dt>วิธีรับสินค้า</dt>
@@ -859,47 +860,45 @@ export function CheckoutReviewView({ initialRules }: CheckoutReviewViewProps) {
         </div>
       ) : null}
 
-      <div className="action-bar">
-        <div className="action-bar-inner">
-          <dl className="action-bar-total">
-            <dt>ยอดรวมทั้งหมด</dt>
-            <dd>{formatThb(displayTotalThb)}</dd>
-          </dl>
+      <div className="checkout-footer-bar">
+        <dl className="action-bar-total">
+          <dt>ยอดรวมทั้งหมด</dt>
+          <dd>{formatThb(displayTotalThb)}</dd>
+        </dl>
 
-          <div className="action-bar-row">
-            <Link
-              href="/checkout/payment"
-              className="btn btn-secondary is-thai"
-              aria-disabled={isSubmitting ? "true" : undefined}
-            >
-              ย้อนกลับ
-            </Link>
-            <button
-              className="btn btn-primary is-thai"
-              type="button"
-              disabled={
-                isSubmitting ||
-                hasCatalogBlocker ||
-                !capCheck.ok ||
-                pickupMissingAfterSync
-              }
-              aria-busy={isSubmitting}
-              onClick={handleConfirmOrder}
-            >
-              {isSubmitting ? (
-                <>
-                  <span className="spinner" aria-hidden="true" />
-                  กำลังดำเนินการ
-                </>
-              ) : quoteChangeAlert ? (
-                "ยืนยันคำสั่งซื้อตามยอดล่าสุด"
-              ) : (
-                "ยืนยันคำสั่งซื้อ"
-              )}
-            </button>
-          </div>
+        <div className="action-bar-row">
+          <Link
+            href="/checkout/payment"
+            className="btn btn-secondary is-thai"
+            aria-disabled={isSubmitting ? "true" : undefined}
+          >
+            ย้อนกลับ
+          </Link>
+          <button
+            className="btn btn-primary is-thai"
+            type="button"
+            disabled={
+              isSubmitting ||
+              hasCatalogBlocker ||
+              !capCheck.ok ||
+              pickupMissingAfterSync
+            }
+            aria-busy={isSubmitting}
+            onClick={handleConfirmOrder}
+          >
+            {isSubmitting ? (
+              <>
+                <span className="spinner" aria-hidden="true" />
+                กำลังดำเนินการ
+              </>
+            ) : quoteChangeAlert ? (
+              "ยืนยันคำสั่งซื้อตามยอดล่าสุด"
+            ) : (
+              "ยืนยันคำสั่งซื้อ"
+            )}
+          </button>
         </div>
       </div>
-    </>
+    </div>
   );
 }

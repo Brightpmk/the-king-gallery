@@ -19,6 +19,7 @@ import {
 } from "@/lib/domain/customization";
 import { calculateQuantityDiscountThb } from "@/lib/domain/pricing";
 import { formatThb } from "@/lib/format";
+import { formatEditorialTitle } from "@/lib/storefront/color-swatch";
 import type {
   StoreCartProductStatus,
   StoreCartValidationResponse,
@@ -242,7 +243,7 @@ export function JerseyCustomizationView({
         <div className="section-head-text">
           <h1 className="sf-heading">Personalize Jerseys</h1>
           <p className="sf-lede">
-            กรอกชื่อและหมายเลขสกรีนสำหรับเสื้อทั้ง {instances.length} ตัว ({cart.university.nameEn}) — บันทึกอัตโนมัติ
+            กรอกชื่อและหมายเลขสกรีนสำหรับเสื้อทั้ง {instances.length} ตัว ({formatEditorialTitle(cart.university.nameEn)}) — บันทึกอัตโนมัติ
           </p>
         </div>
 
@@ -313,10 +314,10 @@ export function JerseyCustomizationView({
                       className="cart-row-name"
                       style={{ margin: "6px 0 2px" }}
                     >
-                      {item.productName}
+                      {formatEditorialTitle(item.productName)}
                     </p>
                     <p className="cart-row-meta flush-bottom">
-                      {item.collectionName} — {item.color}, Size{" "}
+                      {item.collectionName} — {formatEditorialTitle(item.color)}, Size{" "}
                       <strong>{item.size}</strong>
                     </p>
                   </div>
@@ -460,11 +461,29 @@ export function JerseyCustomizationView({
             <p className="summary-note">
               การแก้ไขตะกร้าจะไม่สลับชื่อหรือหมายเลขที่กรอกไว้ไปยังเสื้อตัวอื่น
             </p>
+            <div className="checkout-aside-cta">
+              <button
+                type="submit"
+                className="btn btn-primary btn-block is-thai"
+                disabled={
+                  hasCatalogBlocker ||
+                  !capCheck.ok ||
+                  Boolean(activeValidationError)
+                }
+              >
+                {allDraftsValid
+                  ? "ถัดไป: ข้อมูลผู้สั่งซื้อ"
+                  : `กรอกข้อมูลให้ครบ (${completedCount}/${instances.length})`}
+              </button>
+              <Link href="/cart" className="btn btn-secondary btn-block is-thai">
+                ย้อนกลับไปตะกร้า
+              </Link>
+            </div>
           </div>
         </aside>
       </div>
 
-      <div className="action-bar">
+      <div className="action-bar checkout-mobile-action-bar">
         <div className="action-bar-inner">
           <dl className="action-bar-total">
             <dt>

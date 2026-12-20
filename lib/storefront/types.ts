@@ -65,6 +65,27 @@ export type StoreProductDetail = {
   images: string[];
 };
 
+/**
+ * Sibling colorway inside the same collection, preloaded with full imagery and
+ * sizes so shoppers can switch colorways instantaneously on the PDP.
+ */
+export type StoreProductColorway = StoreProductDetail & {
+  coverImageUrl: string | null;
+};
+
+/**
+ * Counterpart edition of the same collection under another active university,
+ * enabling direct campus switching right from Product Details.
+ */
+export type StoreProductUniversityEdition = {
+  university: StoreUniversity;
+  collectionSlug: string;
+  collectionName: string;
+  purchasable: boolean;
+  targetProductId: string;
+  isCurrent: boolean;
+};
+
 export type StoreOrderRules = {
   /** Optional admin business cap; `null` means unlimited. */
   maxOrderQuantity: number | null;
@@ -74,17 +95,53 @@ export type StoreOrderRules = {
   quantityDiscount: QuantityDiscountConfig;
 };
 
+export type StoreNavCollection = {
+  slug: string;
+  name: string;
+  purchasable: boolean;
+};
+
+export type StoreNavUniversity = {
+  id: string;
+  slug: string;
+  nameTh: string;
+  nameEn: string;
+  collections: StoreNavCollection[];
+};
+
+export type StoreNavigationData = {
+  universities: StoreNavUniversity[];
+};
+
+export type StoreHomeCollectionGroup = StoreCollectionDetail & {
+  sizeSurcharges: SizeSurchargeMap;
+  products: StoreProductSummary[];
+};
+
+export type StoreHomeUniversityCatalog = {
+  university: StoreUniversity;
+  collections: StoreHomeCollectionGroup[];
+};
+
 export type StoreHomeView = {
   universities: StoreUniversity[];
 };
 
+export type StoreHomeCatalogView = {
+  universities: StoreHomeUniversityCatalog[];
+  rules: StoreOrderRules;
+};
+
 export type StoreUniversityView = {
   university: StoreUniversity;
-  collections: StoreCollectionSummary[];
+  allUniversities: StoreUniversity[];
+  collections: StoreHomeCollectionGroup[];
+  rules: StoreOrderRules;
 };
 
 export type StoreCollectionView = {
   university: StoreUniversity;
+  allUniversities: StoreUniversity[];
   collection: StoreCollectionDetail;
   siblings: Array<Pick<StoreCollectionSummary, "slug" | "name" | "purchasable">>;
   sizeSurcharges: SizeSurchargeMap;
@@ -95,6 +152,15 @@ export type StoreProductView = {
   university: StoreUniversity;
   collection: StoreCollectionDetail;
   product: StoreProductDetail;
+  colorways: StoreProductColorway[];
+  universityEditions: StoreProductUniversityEdition[];
+  otherCollections: Array<
+    Pick<
+      StoreCollectionSummary,
+      "slug" | "name" | "coverImageUrl" | "purchasable"
+    >
+  >;
+  pickupPoints: StorePickupPoint[];
   sizeSurcharges: SizeSurchargeMap;
   purchasable: boolean;
 };

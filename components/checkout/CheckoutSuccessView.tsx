@@ -68,7 +68,7 @@ export function CheckoutSuccessView() {
       <div className="order-success-note">
         <p>Thank you for your trust.</p>
         <p>We hope this piece becomes one of your favorites.</p>
-        <p className="order-success-signoff">Until we meet again. 🤍</p>
+        <p className="order-success-signoff">Until we meet again.</p>
       </div>
 
       <div className="order-success-actions">

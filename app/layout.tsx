@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import { Anuphan, Bodoni_Moda } from "next/font/google";
+import { BagDrawerProvider } from "@/components/BagDrawerProvider";
 import { CartProvider } from "@/components/CartProvider";
+import { BagDrawer } from "@/components/storefront/BagDrawer";
 import { StorefrontMotionProvider } from "@/components/storefront/StorefrontMotion";
 import { BRAND } from "@/lib/domain/brand";
 import "./globals.css";
@@ -15,7 +17,7 @@ const bodoniModa = Bodoni_Moda({
 
 const anuphan = Anuphan({
   subsets: ["thai", "latin"],
-  weight: ["400", "500", "600", "700"],
+  weight: ["300", "400", "500", "600"],
   display: "swap",
   variable: "--sf-font-sans-loaded"
 });
@@ -48,10 +50,13 @@ export default function RootLayout({
       <body>
         <StorefrontMotionProvider>
           <CartProvider>
-            <a href="#main-content" className="skip-link th-cta">
-              ข้ามไปยังเนื้อหาหลัก
-            </a>
-            <div className="app-shell">{children}</div>
+            <BagDrawerProvider>
+              <a href="#main-content" className="skip-link th-cta">
+                ข้ามไปยังเนื้อหาหลัก
+              </a>
+              <div className="app-shell">{children}</div>
+              <BagDrawer />
+            </BagDrawerProvider>
           </CartProvider>
         </StorefrontMotionProvider>
       </body>

@@ -2,127 +2,99 @@
 
 import Link from "next/link";
 import { useEffect, useRef } from "react";
-import { useCart } from "@/components/CartProvider";
+import { Check } from "lucide-react";
 
-export type StoreFlowStep =
-  | "collection"
-  | "shop"
-  | "cart"
-  | "customize"
-  | "details"
-  | "payment"
-  | "review";
+export type StoreFlowStep = "customize" | "details" | "payment" | "review";
 
-type RailStepId =
-  | "university"
-  | "collection"
-  | "shop"
-  | "cart"
-  | "customize"
-  | "details"
-  | "payment"
-  | "review";
-
-const RAIL_STEPS: ReadonlyArray<{ id: RailStepId; num: string; label: string }> =
-  [
-    { id: "university", num: "01", label: "University" },
-    { id: "collection", num: "02", label: "Collection" },
-    { id: "shop", num: "03", label: "Shop" },
-    { id: "cart", num: "04", label: "Bag" },
-    { id: "customize", num: "05", label: "Personalize" },
-    { id: "details", num: "06", label: "Details" },
-    { id: "payment", num: "07", label: "Payment" },
-    { id: "review", num: "08", label: "Review" }
-  ];
+const CHECKOUT_STEPS: ReadonlyArray<{
+  id: StoreFlowStep;
+  label: string;
+  labelTh: string;
+  href: string;
+}> = [
+  {
+    id: "customize",
+    label: "Personalize",
+    labelTh: "สกรีนชื่อ & เบอร์",
+    href: "/checkout/customize"
+  },
+  {
+    id: "details",
+    label: "Details",
+    labelTh: "ผู้สั่งซื้อ & จัดส่ง",
+    href: "/checkout/details"
+  },
+  {
+    id: "payment",
+    label: "Payment",
+    labelTh: "ชำระเงิน",
+    href: "/checkout/payment"
+  },
+  {
+    id: "review",
+    label: "Review",
+    labelTh: "ยืนยันคำสั่งซื้อ",
+    href: "/checkout/review"
+  }
+];
 
 type StoreStepProgressProps = {
   current: StoreFlowStep;
-  universitySlug?: string;
-  collectionSlug?: string;
 };
 
-export function StoreStepProgress({
-  current,
-  universitySlug,
-  collectionSlug
-}: StoreStepProgressProps) {
+export function StoreStepProgress({ current }: StoreStepProgressProps) {
   const railRef = useRef<HTMLDivElement | null>(null);
-  const { hydrated, cart, totalQuantity } = useCart();
-
-  const effectiveUniSlug =
-    universitySlug ?? (hydrated ? cart.university?.slug : undefined);
-  const effectiveColSlug =
-    collectionSlug ?? (hydrated ? cart.lines[0]?.collectionSlug : undefined);
-  const hasCartItems = hydrated && totalQuantity > 0;
-
   const currentIndex = Math.max(
     0,
-    RAIL_STEPS.findIndex((step) => step.id === current)
+    CHECKOUT_STEPS.findIndex((step) => step.id === current)
   );
 
   useEffect(() => {
     const rail = railRef.current;
     const active = rail?.querySelector<HTMLElement>('[aria-current="step"]');
-    if (!rail || !active) {
-      return;
-    }
+    if (!rail || !active) return;
 
-    // Center the active step horizontally inside the rail without triggering
-    // vertical document scroll (which could pull top content under the sticky header).
     const targetLeft =
       active.offsetLeft - (rail.clientWidth - active.offsetWidth) / 2;
     rail.scrollTo({ left: Math.max(0, targetLeft), behavior: "auto" });
   }, [current]);
 
-  function resolveHref(id: RailStepId, index: number): string | null {
-    if (id === current) return null;
-    if (id === "university") return "/";
-    if (id === "collection") {
-      return effectiveUniSlug ? `/shop/${effectiveUniSlug}` : null;
-    }
-    if (id === "shop") {
-      if (effectiveUniSlug && effectiveColSlug) {
-        return `/shop/${effectiveUniSlug}/${effectiveColSlug}`;
-      }
-      return effectiveUniSlug ? `/shop/${effectiveUniSlug}` : null;
-    }
-    if (id === "cart") {
-      return hasCartItems || index < currentIndex ? "/cart" : null;
-    }
-    if (id === "customize") {
-      return hasCartItems || index < currentIndex
-        ? "/checkout/customize"
-        : null;
-    }
-    if (id === "details") {
-      return index < currentIndex ? "/checkout/details" : null;
-    }
-    if (id === "payment") {
-      return index < currentIndex ? "/checkout/payment" : null;
-    }
-    return null;
-  }
-
   return (
-    <nav className="progress" aria-label="Order progress">
+    <nav className="progress" aria-label="Checkout progress">
       <div className="progress-rail" ref={railRef}>
-        {RAIL_STEPS.map((step, index) => {
+        {CHECKOUT_STEPS.map((step, index) => {
           const isCurrent = step.id === current;
           const isPast = index < currentIndex;
-          const href = resolveHref(step.id, index);
 
-          if (href) {
+          const inner = (
+            <>
+              <span
+                className="progress-step-badge"
+                data-state={isCurrent ? "current" : isPast ? "past" : "upcoming"}
+                aria-hidden="true"
+              >
+                {isPast ? (
+                  <Check size={11} strokeWidth={2} />
+                ) : (
+                  index + 1
+                )}
+              </span>
+              <span className="progress-step-copy">
+                <span className="progress-step-en">{step.label}</span>
+                <span className="progress-step-th">{step.labelTh}</span>
+              </span>
+            </>
+          );
+
+          if (isPast) {
             return (
               <Link
                 key={step.id}
-                href={href}
+                href={step.href}
                 className="progress-step"
-                data-past={isPast ? "true" : "false"}
+                data-past="true"
               >
-                <span className="progress-step-num" aria-hidden="true">
-                  {step.num}
-                </span>
-                <span>{step.label}</span>
+                {inner}
               </Link>
             );
           }
@@ -134,10 +106,7 @@ export function StoreStepProgress({
               aria-current={isCurrent ? "step" : undefined}
               aria-disabled={!isCurrent ? "true" : undefined}
             >
-              <span className="progress-step-num" aria-hidden="true">
-                {step.num}
-              </span>
-              <span>{step.label}</span>
+              {inner}
             </span>
           );
         })}
@@ -147,7 +116,7 @@ export function StoreStepProgress({
         <span
           className="progress-fill"
           style={{
-            width: `${((currentIndex + 1) / RAIL_STEPS.length) * 100}%`
+            width: `${((currentIndex + 1) / CHECKOUT_STEPS.length) * 100}%`
           }}
         />
       </div>

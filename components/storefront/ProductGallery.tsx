@@ -5,17 +5,23 @@ import { AnimatePresence, motion } from "motion/react";
 import { ChevronLeft, ChevronRight, Maximize2, X } from "lucide-react";
 import { StoreImage } from "@/components/StoreImage";
 import { LUXURY_EASE } from "@/components/storefront/StorefrontMotion";
+import {
+  formatEditorialTitle,
+  resolveGarmentSwatch
+} from "@/lib/storefront/color-swatch";
 
 type ProductGalleryProps = {
   images: string[];
   productName: string;
   color: string;
+  transitionKey: string;
 };
 
 export function ProductGallery({
   images,
   productName,
-  color
+  color,
+  transitionKey
 }: ProductGalleryProps) {
   const slides = images.length > 0 ? images : [null];
   const [index, setIndex] = useState(0);
@@ -23,8 +29,10 @@ export function ProductGallery({
   const trackRef = useRef<HTMLDivElement | null>(null);
   const triggerRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
-  const altBase = `${productName} — ${color}`;
+  const displayName = formatEditorialTitle(productName);
+  const altBase = `${displayName} — ${formatEditorialTitle(color)}`;
   const canZoom = images.length > 0;
+  const swatch = resolveGarmentSwatch(color, productName, { preferName: true });
 
   const scrollTo = useCallback(
     (next: number) => {
@@ -53,133 +61,177 @@ export function ProductGallery({
   return (
     <>
       <section
-        className="gallery"
+        className="pdp-gallery"
         aria-roledescription="carousel"
         aria-label={`Product images for ${altBase}`}
       >
-        <div className="gallery-stage">
-          <div
-            className="gallery-track"
-            ref={trackRef}
-            onScroll={onScroll}
-            tabIndex={0}
-            role="group"
-            aria-label={`Image ${index + 1} of ${slides.length}`}
-            onKeyDown={(event) => {
-              if (event.key === "ArrowRight") {
-                event.preventDefault();
-                scrollTo(index + 1);
-              } else if (event.key === "ArrowLeft") {
-                event.preventDefault();
-                scrollTo(index - 1);
-              }
-            }}
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={transitionKey}
+            initial={{ opacity: 0.35 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0.35 }}
+            transition={{ duration: 0.22, ease: LUXURY_EASE }}
           >
-            {slides.map((src, position) => (
-              <button
-                key={`${src ?? "placeholder"}-${position}`}
-                ref={(el) => {
-                  triggerRefs.current[position] = el;
-                }}
-                className="gallery-slide"
-                type="button"
-                disabled={!canZoom}
-                onClick={() => {
-                  if (canZoom) {
-                    setLightboxOpen(true);
-                  }
-                }}
-                aria-label={
-                  canZoom
-                    ? `View image ${position + 1} of ${slides.length} full screen`
-                    : altBase
-                }
-              >
-                <StoreImage
-                  src={src}
-                  alt={`${altBase} — image ${position + 1} of ${slides.length}`}
-                  sizes="(min-width: 960px) 760px, 100vw"
-                  priority={position === 0}
-                  fit="contain"
-                  placeholderLabel={productName}
-                />
-              </button>
-            ))}
-          </div>
-
-          {slides.length > 1 ? (
-            <>
-              <button
-                type="button"
-                className="gallery-nav-btn gallery-nav-prev"
-                aria-label="Previous image"
-                disabled={index === 0}
-                onClick={() => scrollTo(index - 1)}
-              >
-                <ChevronLeft size={18} strokeWidth={1.5} aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                className="gallery-nav-btn gallery-nav-next"
-                aria-label="Next image"
-                disabled={index >= slides.length - 1}
-                onClick={() => scrollTo(index + 1)}
-              >
-                <ChevronRight size={18} strokeWidth={1.5} aria-hidden="true" />
-              </button>
-            </>
-          ) : null}
-
-          {canZoom ? (
-            <span className="gallery-zoom-hint" aria-hidden="true">
-              <Maximize2 size={13} strokeWidth={1.5} />
-              <span>Zoom</span>
-            </span>
-          ) : null}
-        </div>
-
-        {slides.length > 1 ? (
-          <>
-            <div className="gallery-footer">
-              <p className="gallery-counter" aria-hidden="true">
-                {String(index + 1).padStart(2, "0")} /{" "}
-                {String(slides.length).padStart(2, "0")}
-              </p>
-
-              <div
-                className="gallery-dots"
-                role="tablist"
-                aria-label="Choose image"
-              >
-                {slides.map((src, position) => (
-                  <button
-                    key={`dot-${src ?? "placeholder"}-${position}`}
-                    type="button"
-                    role="tab"
-                    aria-selected={position === index}
-                    aria-label={`Show image ${position + 1}`}
-                    className={`gallery-dot${position === index ? " is-active" : ""}`}
-                    onClick={() => scrollTo(position)}
-                  />
-                ))}
-              </div>
-            </div>
-
-            <div className="gallery-thumbs">
-              {images.map((src, position) => (
+            {/* Desktop editorial stack (uncropped contain frames) */}
+            <div className="pdp-gallery-stack">
+              {slides.map((src, position) => (
                 <button
-                  key={`thumb-${src}-${position}`}
+                  key={`desk-${src ?? "placeholder"}-${position}`}
+                  ref={(el) => {
+                    triggerRefs.current[position] = el;
+                  }}
                   type="button"
-                  className={`gallery-thumb${position === index ? " is-active" : ""}`}
-                  onClick={() => scrollTo(position)}
-                  aria-label={`Show image ${position + 1}`}
+                  disabled={!canZoom}
+                  className="pdp-gallery-frame"
+                  data-has-image={src ? "true" : "false"}
+                  onClick={() => {
+                    if (canZoom) {
+                      setIndex(position);
+                      setLightboxOpen(true);
+                    }
+                  }}
+                  aria-label={
+                    canZoom
+                      ? `Zoom image ${position + 1} of ${slides.length} for ${displayName}`
+                      : altBase
+                  }
                 >
-                  <StoreImage src={src} alt="" sizes="88px" fit="contain" />
+                  {src ? (
+                    <>
+                      <StoreImage
+                        src={src}
+                        alt={`${altBase} — image ${position + 1} of ${slides.length}`}
+                        sizes="(min-width: 960px) 760px, 100vw"
+                        priority={position === 0}
+                        fit="contain"
+                      />
+                      <span className="pdp-zoom-pill" aria-hidden="true">
+                        <Maximize2 size={13} strokeWidth={1.5} />
+                        <span>Zoom</span>
+                      </span>
+                    </>
+                  ) : (
+                    <div className="atelier-card-spec-placeholder is-pdp">
+                      <span
+                        className="swatch-disc is-2xl"
+                        style={{ backgroundColor: swatch.hex }}
+                        data-light={swatch.isLight ? "true" : "false"}
+                        aria-hidden="true"
+                      />
+                      <span className="atelier-card-spec-title">
+                        {displayName}
+                      </span>
+                      <span className="atelier-card-spec-sub">
+                        กำลังอัปเดตภาพสินค้าสำหรับมหาวิทยาลัยนี้
+                      </span>
+                    </div>
+                  )}
                 </button>
               ))}
             </div>
-          </>
-        ) : null}
+
+            {/* Mobile horizontal swipe carousel */}
+            <div className="pdp-gallery-mobile">
+              <div className="pdp-mobile-stage">
+                <div
+                  className="pdp-mobile-track"
+                  ref={trackRef}
+                  onScroll={onScroll}
+                  tabIndex={0}
+                  role="group"
+                  aria-label={`Image ${index + 1} of ${slides.length}`}
+                  onKeyDown={(event) => {
+                    if (event.key === "ArrowRight") {
+                      event.preventDefault();
+                      scrollTo(index + 1);
+                    } else if (event.key === "ArrowLeft") {
+                      event.preventDefault();
+                      scrollTo(index - 1);
+                    }
+                  }}
+                >
+                  {slides.map((src, position) => (
+                    <button
+                      key={`mob-${src ?? "placeholder"}-${position}`}
+                      type="button"
+                      disabled={!canZoom}
+                      className="pdp-mobile-slide"
+                      onClick={() => {
+                        if (canZoom) {
+                          setIndex(position);
+                          setLightboxOpen(true);
+                        }
+                      }}
+                      aria-label={
+                        canZoom
+                          ? `View image ${position + 1} full screen`
+                          : altBase
+                      }
+                    >
+                      {src ? (
+                        <StoreImage
+                          src={src}
+                          alt={`${altBase} — image ${position + 1} of ${slides.length}`}
+                          sizes="100vw"
+                          priority={position === 0}
+                          fit="contain"
+                        />
+                      ) : (
+                        <div className="atelier-card-spec-placeholder is-pdp">
+                          <span
+                            className="swatch-disc is-2xl"
+                            style={{ backgroundColor: swatch.hex }}
+                            data-light={swatch.isLight ? "true" : "false"}
+                            aria-hidden="true"
+                          />
+                          <span className="atelier-card-spec-title">
+                            {displayName}
+                          </span>
+                          <span className="atelier-card-spec-sub">
+                            กำลังอัปเดตภาพสินค้า
+                          </span>
+                        </div>
+                      )}
+                    </button>
+                  ))}
+                </div>
+
+                {canZoom ? (
+                  <span className="pdp-zoom-pill" aria-hidden="true">
+                    <Maximize2 size={13} strokeWidth={1.5} />
+                  </span>
+                ) : null}
+              </div>
+
+              {slides.length > 1 ? (
+                <div className="gallery-footer">
+                  <p className="gallery-counter" aria-hidden="true">
+                    {String(index + 1).padStart(2, "0")} /{" "}
+                    {String(slides.length).padStart(2, "0")}
+                  </p>
+                  <div
+                    className="gallery-dots"
+                    role="tablist"
+                    aria-label="Choose image"
+                  >
+                    {slides.map((src, position) => (
+                      <button
+                        key={`dot-${src ?? "placeholder"}-${position}`}
+                        type="button"
+                        role="tab"
+                        aria-selected={position === index}
+                        aria-label={`Show image ${position + 1}`}
+                        className={`gallery-dot${position === index ? " is-active" : ""}`}
+                        onClick={() => scrollTo(position)}
+                      />
+                    ))}
+                  </div>
+                </div>
+              ) : null}
+            </div>
+          </motion.div>
+        </AnimatePresence>
       </section>
 
       <AnimatePresence>

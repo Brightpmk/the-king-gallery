@@ -317,6 +317,47 @@ export async function listCollectionsByUniversity(
   return ((data ?? []) as CollectionRow[]).map(mapCollection);
 }
 
+export async function listCollectionsByUniversityIds(
+  universityIds: readonly string[]
+): Promise<Collection[]> {
+  const uniqueIds = Array.from(new Set(universityIds));
+  if (uniqueIds.length === 0) {
+    return [];
+  }
+
+  const client = getSupabaseServiceClient();
+  const { data, error } = await client
+    .from("collections")
+    .select("*")
+    .in("university_id", uniqueIds)
+    .order("sort_order", { ascending: true })
+    .order("created_at", { ascending: true });
+
+  if (error) {
+    throwCatalogDbError(error, "list-collections-by-university-ids");
+  }
+
+  return ((data ?? []) as CollectionRow[]).map(mapCollection);
+}
+
+export async function listCollectionsBySlug(
+  collectionSlug: string
+): Promise<Collection[]> {
+  const client = getSupabaseServiceClient();
+  const { data, error } = await client
+    .from("collections")
+    .select("*")
+    .eq("slug", collectionSlug)
+    .order("sort_order", { ascending: true })
+    .order("created_at", { ascending: true });
+
+  if (error) {
+    throwCatalogDbError(error, "list-collections-by-slug");
+  }
+
+  return ((data ?? []) as CollectionRow[]).map(mapCollection);
+}
+
 export async function getCollectionBySlug(
   universityId: string,
   collectionSlug: string
@@ -418,6 +459,67 @@ export async function listProductsByCollection(
   }
 
   return ((data ?? []) as ProductRow[]).map(mapProduct);
+}
+
+export async function listProductsByCollectionIds(
+  collectionIds: readonly string[],
+  options: { activeOnly?: boolean } = {}
+): Promise<Product[]> {
+  const uniqueIds = Array.from(new Set(collectionIds));
+  if (uniqueIds.length === 0) {
+    return [];
+  }
+
+  const client = getSupabaseServiceClient();
+  let query = client
+    .from("products")
+    .select("*")
+    .in("collection_id", uniqueIds)
+    .order("sort_order", { ascending: true })
+    .order("created_at", { ascending: true });
+
+  if (options.activeOnly) {
+    query = query.eq("active", true);
+  }
+
+  const { data, error } = await query;
+  if (error) {
+    throwCatalogDbError(error, "list-products-by-collection-ids");
+  }
+
+  return ((data ?? []) as ProductRow[]).map(mapProduct);
+}
+
+export async function listProductImagesByProductUuids(
+  productUuids: readonly string[]
+): Promise<Map<string, ProductImage[]>> {
+  const uniqueIds = Array.from(new Set(productUuids));
+  const result = new Map<string, ProductImage[]>();
+  if (uniqueIds.length === 0) {
+    return result;
+  }
+
+  const client = getSupabaseServiceClient();
+  const { data, error } = await client
+    .from("product_images")
+    .select("id, product_uuid, image_url, sort_order, created_at")
+    .in("product_uuid", uniqueIds)
+    .order("sort_order", { ascending: true })
+    .order("created_at", { ascending: true })
+    .order("id", { ascending: true });
+
+  if (error) {
+    throwCatalogDbError(error, "list-product-images-by-product-uuids");
+  }
+
+  for (const row of (data ?? []) as ProductImageRow[]) {
+    const mapped = mapProductImage(row);
+    const list = result.get(mapped.productUuid) ?? [];
+    list.push(mapped);
+    result.set(mapped.productUuid, list);
+  }
+
+  return result;
 }
 
 export async function getProductByPublicId(

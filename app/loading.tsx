@@ -7,43 +7,31 @@ export default function RootLoading() {
       <SiteHeader />
 
       <main id="main-content" className="site-main" aria-busy="true">
-        <span className="sr-only">กำลังโหลดข้อมูล...</span>
-        <section className="landing">
-          <div className="landing-inner">
-            <div className="landing-head">
-              <div
-                className="skeleton-block"
-                style={{ width: "min(380px, 85%)", height: "58px" }}
-              />
-              <div
-                className="skeleton-block"
-                style={{ width: "min(440px, 95%)", height: "20px" }}
-              />
-            </div>
-            <div className="landing-bar">
-              <div
-                className="skeleton-block"
-                style={{ width: "100px", height: "14px" }}
-              />
-            </div>
-            <div className="uni-index">
-              {[0, 1, 2].map((key) => (
+        <span className="sr-only">กำลังโหลดแคตตาล็อก...</span>
+        <div className="content-container">
+          <section className="catalog-page-section">
+            <div className="home-hero-inner" style={{ padding: "32px 0" }}>
+              <div style={{ display: "grid", gap: "16px", alignContent: "center" }}>
                 <div
-                  key={key}
-                  style={{
-                    padding: "24px 0",
-                    borderBottom: "1px solid var(--sf-rule)"
-                  }}
-                >
-                  <div
-                    className="skeleton-block"
-                    style={{ width: "min(320px, 72%)", height: "34px" }}
-                  />
-                </div>
-              ))}
+                  className="skeleton-block"
+                  style={{ width: "min(340px, 85%)", height: "54px" }}
+                />
+                <div
+                  className="skeleton-block"
+                  style={{ width: "min(420px, 95%)", height: "20px" }}
+                />
+                <div
+                  className="skeleton-block"
+                  style={{ width: "180px", height: "46px", marginTop: "8px" }}
+                />
+              </div>
+              <div
+                className="skeleton-block"
+                style={{ aspectRatio: "4 / 5", width: "100%" }}
+              />
             </div>
-          </div>
-        </section>
+          </section>
+        </div>
       </main>
 
       <SiteFooter />

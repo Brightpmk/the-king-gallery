@@ -250,7 +250,7 @@ export function CheckoutPaymentView({
     .join(" — ");
 
   return (
-    <form onSubmit={handleContinue} noValidate>
+    <form className="checkout-narrow-flow" onSubmit={handleContinue} noValidate>
       <div className="section-head">
         <div className="section-head-text">
           <h1 className="sf-heading">Payment</h1>
@@ -460,27 +460,25 @@ export function CheckoutPaymentView({
         </section>
       </div>
 
-      <div className="action-bar">
-        <div className="action-bar-inner">
-          <dl className="action-bar-total">
-            <dt>ยอดที่ต้องชำระ</dt>
-            <dd>{formatThb(payableTotalThb)}</dd>
-          </dl>
+      <div className="checkout-footer-bar">
+        <dl className="action-bar-total">
+          <dt>ยอดที่ต้องชำระ</dt>
+          <dd>{formatThb(payableTotalThb)}</dd>
+        </dl>
 
-          <div className="action-bar-row">
-            <Link
-              href="/checkout/details"
-              className="btn btn-secondary is-thai"
-            >
-              ย้อนกลับ
-            </Link>
-            <button
-              className="btn btn-primary is-thai"
-              type="submit"
-            >
-              ตรวจสอบคำสั่งซื้อ
-            </button>
-          </div>
+        <div className="action-bar-row">
+          <Link
+            href="/checkout/details"
+            className="btn btn-secondary is-thai"
+          >
+            ย้อนกลับ
+          </Link>
+          <button
+            className="btn btn-primary is-thai"
+            type="submit"
+          >
+            ตรวจสอบคำสั่งซื้อ
+          </button>
         </div>
       </div>
     </form>

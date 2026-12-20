@@ -15,6 +15,7 @@ import {
 } from "@/lib/domain/pricing";
 import { isJerseySize, type JerseySize } from "@/lib/domain/sizes";
 import { formatThb } from "@/lib/format";
+import { formatEditorialTitle } from "@/lib/storefront/color-swatch";
 import type {
   StoreCartProductStatus,
   StoreCartValidationResponse,
@@ -261,8 +262,8 @@ export function CartView({ initialRules }: CartViewProps) {
         <div className="section-head-text">
           <h1 className="sf-heading">Shopping Bag</h1>
           <p className="sf-lede">
-            {cart.university.nameEn} — {cart.university.nameTh} ({totalQuantity}{" "}
-            ตัว)
+            {formatEditorialTitle(cart.university.nameEn)} —{" "}
+            {cart.university.nameTh} ({totalQuantity} ตัว)
           </p>
         </div>
 
@@ -381,10 +382,10 @@ export function CartView({ initialRules }: CartViewProps) {
                       href={`/products/${encodeURIComponent(line.productId)}`}
                       className="cart-row-name"
                     >
-                      {line.productName}
+                      {formatEditorialTitle(line.productName)}
                     </Link>
                     <span className="cart-row-meta">
-                      {line.collectionName} — {line.color}, Size {line.size}
+                      {line.collectionName} — {formatEditorialTitle(line.color)}, Size {line.size}
                     </span>
                     <span className="cart-row-unit">
                       <span>{formatThb(line.unitPriceThb)} each</span>

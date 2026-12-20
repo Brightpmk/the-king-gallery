@@ -1,0 +1,53 @@
+# Design System — The King-Gallery Storefront
+
+## Direction
+
+**Minimal Luxury × High-End Fashion (Architectural Gallery Atelier)** on permanent Light Mode (`color-scheme: light`).
+
+The customer-facing storefront treats every jersey collection as a framed exhibition inside a sunlit Bangkok fashion house: real campaign and garment photography leads from the first viewport, while chrome recedes into crisp hairline architecture and unhurried bilingual typography.
+
+> **Strict Boundary:** All storefront tokens (`--kg-*`) and styles live in `styles/storefront.css`, scoped strictly to customer routes via `:has(.site-header)` and storefront components. Shared base files (`styles/tokens.css`, `styles/base.css`, `styles/typography.css`, `styles/layout.css`) and `styles/admin.css` remain completely untouched so the Admin Dashboard stays visually and functionally unchanged.
+
+## Color System
+
+Permanent Light Mode monochrome palette paired with restrained mineral semantic tones (all text pairings meet WCAG 2.1 AA+):
+
+| Token | Value | Role |
+| --- | --- | --- |
+| `--kg-canvas` | `#FFFFFF` | Pure Gallery Alabaster page ground |
+| `--kg-surface` | `#F7F6F3` | Architectural Limestone media plinths, summary surfaces, drawer footers |
+| `--kg-surface-raised` | `#EFECE6` | Travertine tonal hover, skeleton shimmer, disabled primary surface |
+| `--kg-ink` | `#0D0D0C` | Deep Carbon primary headings, active controls, obsidian CTAs |
+| `--kg-ink-2` | `#52514E` | Architectural Slate secondary copy and metadata (7.8:1 on `#FFFFFF`) |
+| `--kg-ink-3` | `#61605B` | Quiet Stone captions, helpers, disabled text (5.6:1+ on `#F7F6F3`) |
+| `--kg-hairline` | `#E7E5E0` | Primary `1px` architectural partition rule |
+| `--kg-hairline-strong` | `#C9C6BE` | Interactive input, size tile, and secondary button borders |
+| `--kg-ok` / `--kg-ok-bg` | `#195937` / `#F2F7F4` | Verified / Added confirmation tone |
+| `--kg-warn` / `--kg-warn-bg` | `#7A4B0C` / `#FBF7EE` | Closed collection / notice tone |
+| `--kg-bad` / `--kg-bad-bg` | `#99221C` / `#FCF3F2` | Validation error / rejected tone |
+
+## Typography
+
+Loaded via `next/font/google` in `app/layout.tsx`:
+
+- **Display (`--kg-font-display`):** `Bodoni Moda` (`400`, upright Roman, `-0.02em` to `-0.026em` tracking, `text-wrap: balance`), echoing the Didone `K` monogram in the official owner-supplied logo. Never accented with mid-sentence single-word italics or tracked-out all-caps eyebrows.
+- **UI & Bilingual Thai/Latin (`--kg-font-sans`):** `Anuphan` (`300`, `400`, `500`, `600`) — contemporary Thai neo-grotesque providing crisp Thai diacritic legibility and restrained fashion weights.
+- **Numerals:** `font-variant-numeric: tabular-nums` enforced across all prices, quantities, surcharge tags, and counters.
+- **Display Formatting:** `formatEditorialTitle()` converts shouting uppercase DB names (e.g., `JET BLACK JERSEY`, `BANGMOD`) into calm editorial title case (`Jet Black Jersey`, `Bangmod`) for display while preserving exact raw strings for order persistence.
+
+## Layout & Component Grammar
+
+- **Balanced 3-Column Header (`SiteHeader`):** Left = `Shop All` + dynamic `Universities` gallery popover (and active campus collections on wide viewports; slide-in mobile drawer `< 960px`); Center = official `BrandLogo` (`public/brand/king-gallery-logo.png`, original `306×162` proportions); Right = `Track Order` + live `Bag` drawer trigger. Checkout routes use a calm distraction-free header (`minimalCheckout`).
+- **Campus-Aware Collection-Grouped Home (`/`):** Top `Campus Edition` tab bar (dynamic active universities with Motion `layoutId` underline) → Asymmetric Atelier Opening (`[Campus] Edition` headline, factual pricing/personalization summary, uncropped `4:5` real collection campaign frame) → Collection-grouped jersey grids (`2` cols mobile, `3` cols tablet/desktop) → 3-column factual service strip.
+- **Minimal Fashion Product Cards (`ProductCard`):** Media plinth strictly obeying each collection's admin-configured `productImageAspectRatio` and `productImageFit` (with architectural textile-swatch placeholders when photography is not yet uploaded), subtle corner Quick-Add trigger (`QuickAddModal`), and clean title/price/swatch metadata without inline 9-button size grids.
+- **Atelier Product Detail (`/products/[productId]`):** Desktop split (`58%` stacked uncropped `contain` gallery + fullscreen monochrome lightbox | `42%` sticky purchase rail); mobile swipeable carousel + inline Quantity & full-width obsidian `Add to Bag`. Features **0ms instant Colorway switching** (preloaded sibling variants with framed thumbnail swatches and `history.replaceState` URL sync), **in-PDP University Edition switcher**, enabled-only Size grid with surcharge markers & `Size Guide` modal, and factual expandable detail accordions.
+- **Slide-Over Bag Drawer (`BagDrawer`):** Opens immediately on `Add to Bag` or header `Bag` click across browsing routes with inline size/quantity controls, live merchandise total, optional quantity discount prompt (only when enabled in settings), and direct path into personalization or full `/cart`.
+- **Checkout Flow (`/checkout/*`):** Focused 4-step progress bar (`Personalize → Details → Payment → Review`) visible exclusively during checkout; sticky desktop summary CTAs on `Cart`, `Personalize`, and `Details`; centered `920px` flows with clean non-overlapping in-flow footer bars on `Payment` and `Review`; serene minimal `/checkout/success` confirmation.
+
+## Motion Grammar
+
+Wrapped in `StorefrontMotionProvider` (`MotionConfig reducedMotion="user"`) using `LUXURY_EASE = [0.22, 1, 0.36, 1]`:
+
+- Shared `layoutId` hairline indicators on Campus tabs, Collection tabs, and Tracking mode switcher.
+- Smooth `AnimatePresence` transitions for Slide-Over Bag Drawer, Mobile Navigation Drawer, Quick Add / Size Guide / University Switch modals, Lightbox, PDP colorway gallery crossfades, and Order Success SVG checkmark path-draw.
+- Zero scattered scroll-reveal animations; subtle `1.025` image zoom on `@media (hover: hover)` only.

@@ -24,9 +24,13 @@ import {
   getStoreSettings,
   getUniversityById,
   getUniversityBySlug,
+  listCollectionsBySlug,
   listCollectionsByUniversity,
+  listCollectionsByUniversityIds,
   listPickupPointsByUniversity,
+  listProductImagesByProductUuids,
   listProductsByCollection,
+  listProductsByCollectionIds,
   listUniversities
 } from "@/lib/server/supabase/catalog-repository";
 import type {
@@ -34,11 +38,16 @@ import type {
   StoreCollectionDetail,
   StoreCollectionSummary,
   StoreCollectionView,
+  StoreHomeCatalogView,
+  StoreHomeCollectionGroup,
   StoreHomeView,
+  StoreNavigationData,
   StoreOrderRules,
   StorePaymentInfo,
   StorePickupPoint,
+  StoreProductColorway,
   StoreProductSummary,
+  StoreProductUniversityEdition,
   StoreProductView,
   StoreUniversity,
   StoreUniversityView
@@ -113,7 +122,117 @@ function toProductSummary(
   };
 }
 
-// ── Homepage ────────────────────────────────────────────────────────────────
+function normalizeMatchTokens(value: string): Set<string> {
+  const cleaned = value
+    .toLowerCase()
+    .replace(/jers[ae]?y/g, " ")
+    .replace(/[^a-z0-9\u0e00-\u0e7f]+/g, " ")
+    .trim();
+  return new Set(cleaned.split(/\s+/).filter(Boolean));
+}
+
+function findBestMatchingProduct(
+  source: Product,
+  candidates: readonly Product[]
+): Product | null {
+  if (candidates.length === 0) return null;
+
+  const sourceColorTokens = normalizeMatchTokens(source.color);
+  const sourceNameTokens = normalizeMatchTokens(source.name);
+
+  let best: Product | null = null;
+  let bestScore = -1;
+
+  for (const candidate of candidates) {
+    let score = 0;
+    const candColorTokens = normalizeMatchTokens(candidate.color);
+    const candNameTokens = normalizeMatchTokens(candidate.name);
+
+    // Exact normalized name or color match carries highest signal.
+    if (
+      source.name.trim().toLowerCase() === candidate.name.trim().toLowerCase()
+    ) {
+      score += 12;
+    }
+    if (
+      source.color.trim().toLowerCase() ===
+      candidate.color.trim().toLowerCase()
+    ) {
+      score += 8;
+    }
+
+    // Token overlap across both name and color handles typos like JERSY/JERSEY
+    // or copy-pasted color fields cleanly.
+    for (const token of sourceNameTokens) {
+      if (candNameTokens.has(token)) score += 4;
+      if (candColorTokens.has(token)) score += 3;
+    }
+    for (const token of sourceColorTokens) {
+      if (candColorTokens.has(token)) score += 3;
+      if (candNameTokens.has(token)) score += 2;
+    }
+
+    if (candidate.sortOrder === source.sortOrder) {
+      score += 1;
+    }
+
+    if (score > bestScore) {
+      bestScore = score;
+      best = candidate;
+    }
+  }
+
+  return best ?? candidates[0] ?? null;
+}
+
+// ── Shared Storefront Navigation ────────────────────────────────────────────
+
+const loadStoreNavigationData = unstable_cache(
+  async (): Promise<StoreNavigationData> => {
+    const universities = await listUniversities({ activeOnly: true });
+    if (universities.length === 0) {
+      return { universities: [] };
+    }
+
+    const allCollections = await listCollectionsByUniversityIds(
+      universities.map((u) => u.id)
+    );
+    const colsByUni = new Map<string, Collection[]>();
+    for (const col of allCollections) {
+      const list = colsByUni.get(col.universityId) ?? [];
+      list.push(col);
+      colsByUni.set(col.universityId, list);
+    }
+
+    return {
+      universities: universities.map((uni) => {
+        const visible = (colsByUni.get(uni.id) ?? []).filter((col) =>
+          isCollectionVisibleOnStorefront(uni, col)
+        );
+        return {
+          id: uni.id,
+          slug: uni.slug,
+          nameTh: uni.nameTh,
+          nameEn: uni.nameEn,
+          collections: visible.map((col) => ({
+            slug: col.slug,
+            name: col.name,
+            purchasable: uni.active && col.active
+          }))
+        };
+      })
+    };
+  },
+  ["store-navigation-v1"],
+  {
+    tags: [CATALOG_CACHE_TAGS.all, CATALOG_CACHE_TAGS.universities],
+    revalidate: STORE_REVALIDATE_SECONDS
+  }
+);
+
+export const getStoreNavigationData = cache(() => loadStoreNavigationData());
+
+// ── Homepage (legacy lightweight + full collection-grouped catalog) ─────────
 
 const loadStoreHome = unstable_cache(
   async (): Promise<StoreHomeView> => {
@@ -129,7 +248,87 @@ const loadStoreHome = unstable_cache(
 
 export const getStoreHome = cache(() => loadStoreHome());
 
-// ── University (collection selector) ────────────────────────────────────────
+const loadStoreHomeCatalog = unstable_cache(
+  async (): Promise<StoreHomeCatalogView> => {
+    const [universities, settings] = await Promise.all([
+      listUniversities({ activeOnly: true }),
+      getStoreSettings()
+    ]);
+
+    const rules: StoreOrderRules = {
+      maxOrderQuantity: settings.maxOrderQuantity,
+      serverMaxJerseys: SERVER_MAX_JERSEYS_PER_ORDER_CEILING,
+      shippingRates: settings.shippingRates,
+      quantityDiscount: settings.quantityDiscount
+    };
+
+    if (universities.length === 0) {
+      return { universities: [], rules };
+    }
+
+    const uniById = new Map(universities.map((u) => [u.id, u]));
+    const allCollections = await listCollectionsByUniversityIds(
+      universities.map((u) => u.id)
+    );
+    const visibleCollections = allCollections.filter((col) => {
+      const uni = uniById.get(col.universityId);
+      return uni ? isCollectionVisibleOnStorefront(uni, col) : false;
+    });
+
+    const visibleCollectionIds = visibleCollections.map((c) => c.id);
+    const [allProducts, surchargeMap] = await Promise.all([
+      listProductsByCollectionIds(visibleCollectionIds, { activeOnly: true }),
+      getSizeSurchargesByCollectionIds(visibleCollectionIds)
+    ]);
+
+    const productsByCollection = new Map<string, Product[]>();
+    for (const prod of allProducts) {
+      const list = productsByCollection.get(prod.collectionId) ?? [];
+      list.push(prod);
+      productsByCollection.set(prod.collectionId, list);
+    }
+
+    const collectionsByUni = new Map<string, StoreHomeCollectionGroup[]>();
+    for (const col of visibleCollections) {
+      const uni = uniById.get(col.universityId);
+      if (!uni) continue;
+      const surcharges =
+        surchargeMap.get(col.id) ?? resolveSizeSurchargeMap(null);
+      const colProducts = (productsByCollection.get(col.id) ?? []).map((p) =>
+        toProductSummary(p, surcharges)
+      );
+      const group: StoreHomeCollectionGroup = {
+        ...toCollectionDetail(uni, col),
+        sizeSurcharges: surcharges,
+        products: colProducts
+      };
+      const list = collectionsByUni.get(uni.id) ?? [];
+      list.push(group);
+      collectionsByUni.set(uni.id, list);
+    }
+
+    return {
+      universities: universities.map((uni) => ({
+        university: toStoreUniversity(uni),
+        collections: collectionsByUni.get(uni.id) ?? []
+      })),
+      rules
+    };
+  },
+  ["store-home-catalog-v2"],
+  {
+    tags: [
+      CATALOG_CACHE_TAGS.all,
+      CATALOG_CACHE_TAGS.universities,
+      CATALOG_CACHE_TAGS.settings
+    ],
+    revalidate: STORE_REVALIDATE_SECONDS
+  }
+);
+
+export const getStoreHomeCatalog = cache(() => loadStoreHomeCatalog());
+
+// ── University (collection-grouped lookbook & catalog) ──────────────────────
 
 export const getStoreUniversity = cache(
   async (universitySlug: string): Promise<StoreUniversityView | null> => {
@@ -139,24 +338,62 @@ export const getStoreUniversity = cache(
 
     return unstable_cache(
       async (): Promise<StoreUniversityView | null> => {
-        const university = await getUniversityBySlug(universitySlug);
+        const [university, allActiveUniversities, settings] = await Promise.all(
+          [
+            getUniversityBySlug(universitySlug),
+            listUniversities({ activeOnly: true }),
+            getStoreSettings()
+          ]
+        );
         if (!university || !university.active) {
           return null;
         }
 
         const collections = await listCollectionsByUniversity(university.id);
+        const visible = collections.filter((c) =>
+          isCollectionVisibleOnStorefront(university, c)
+        );
+        const visibleIds = visible.map((c) => c.id);
+        const [products, surchargeMap] = await Promise.all([
+          listProductsByCollectionIds(visibleIds, { activeOnly: true }),
+          getSizeSurchargesByCollectionIds(visibleIds)
+        ]);
+
+        const productsByCol = new Map<string, Product[]>();
+        for (const prod of products) {
+          const list = productsByCol.get(prod.collectionId) ?? [];
+          list.push(prod);
+          productsByCol.set(prod.collectionId, list);
+        }
+
         return {
           university: toStoreUniversity(university),
-          collections: collections
-            .filter((c) => isCollectionVisibleOnStorefront(university, c))
-            .map((c) => toCollectionSummary(university, c))
+          allUniversities: allActiveUniversities.map(toStoreUniversity),
+          collections: visible.map((col) => {
+            const surcharges =
+              surchargeMap.get(col.id) ?? resolveSizeSurchargeMap(null);
+            return {
+              ...toCollectionDetail(university, col),
+              sizeSurcharges: surcharges,
+              products: (productsByCol.get(col.id) ?? []).map((p) =>
+                toProductSummary(p, surcharges)
+              )
+            };
+          }),
+          rules: {
+            maxOrderQuantity: settings.maxOrderQuantity,
+            serverMaxJerseys: SERVER_MAX_JERSEYS_PER_ORDER_CEILING,
+            shippingRates: settings.shippingRates,
+            quantityDiscount: settings.quantityDiscount
+          }
         };
       },
-      ["store-university-v1", universitySlug],
+      ["store-university-v2", universitySlug],
       {
         tags: [
           CATALOG_CACHE_TAGS.all,
-          CATALOG_CACHE_TAGS.university(universitySlug)
+          CATALOG_CACHE_TAGS.university(universitySlug),
+          CATALOG_CACHE_TAGS.settings
         ],
         revalidate: STORE_REVALIDATE_SECONDS
       }
@@ -177,7 +414,10 @@ export const getStoreCollection = cache(
 
     return unstable_cache(
       async (): Promise<StoreCollectionView | null> => {
-        const university = await getUniversityBySlug(universitySlug);
+        const [university, allActiveUniversities] = await Promise.all([
+          getUniversityBySlug(universitySlug),
+          listUniversities({ activeOnly: true })
+        ]);
         if (!university || !university.active) {
           return null;
         }
@@ -186,7 +426,10 @@ export const getStoreCollection = cache(
           getCollectionBySlug(university.id, collectionSlug),
           listCollectionsByUniversity(university.id)
         ]);
-        if (!collection || !isCollectionVisibleOnStorefront(university, collection)) {
+        if (
+          !collection ||
+          !isCollectionVisibleOnStorefront(university, collection)
+        ) {
           return null;
         }
 
@@ -199,6 +442,7 @@ export const getStoreCollection = cache(
 
         return {
           university: toStoreUniversity(university),
+          allUniversities: allActiveUniversities.map(toStoreUniversity),
           collection: toCollectionDetail(university, collection),
           siblings: allCollections
             .filter((c) => isCollectionVisibleOnStorefront(university, c))
@@ -211,7 +455,7 @@ export const getStoreCollection = cache(
           products: products.map((p) => toProductSummary(p, sizeSurcharges))
         };
       },
-      ["store-collection-v1", universitySlug, collectionSlug],
+      ["store-collection-v2", universitySlug, collectionSlug],
       {
         tags: [
           CATALOG_CACHE_TAGS.all,
@@ -224,7 +468,7 @@ export const getStoreCollection = cache(
   }
 );
 
-// ── Product detail ──────────────────────────────────────────────────────────
+// ── Product detail (with sibling colorways + cross-university editions) ─────
 
 export const getStoreProduct = cache(
   async (productId: string): Promise<StoreProductView | null> => {
@@ -239,9 +483,9 @@ export const getStoreProduct = cache(
           return null;
         }
 
-        const collection = (await getCollectionsByIds([product.collectionId])).get(
-          product.collectionId
-        );
+        const collection = (
+          await getCollectionsByIds([product.collectionId])
+        ).get(product.collectionId);
         if (!collection) {
           return null;
         }
@@ -255,7 +499,107 @@ export const getStoreProduct = cache(
           return null;
         }
 
-        const surchargeMap = await getSizeSurchargesByCollectionIds([collection.id]);
+        const [
+          surchargeMap,
+          siblingProducts,
+          sameSlugCollections,
+          allActiveUniversities,
+          universityCollections,
+          pickupPointRows
+        ] = await Promise.all([
+          getSizeSurchargesByCollectionIds([collection.id]),
+          listProductsByCollection(collection.id, { activeOnly: true }),
+          listCollectionsBySlug(collection.slug),
+          listUniversities({ activeOnly: true }),
+          listCollectionsByUniversity(university.id),
+          listPickupPointsByUniversity(university.id, { activeOnly: true })
+        ]);
+
+        // Load full gallery URLs for every sibling colorway in one batch query.
+        const siblingImagesMap = await listProductImagesByProductUuids(
+          siblingProducts.map((p) => p.id)
+        );
+
+        const colorways: StoreProductColorway[] = siblingProducts.map((sib) => {
+          const galleryUrls = (siblingImagesMap.get(sib.id) ?? []).map(
+            (img) => img.imageUrl
+          );
+          const resolvedImages =
+            galleryUrls.length > 0
+              ? galleryUrls
+              : sib.coverImageUrl
+                ? [sib.coverImageUrl]
+                : [];
+          return {
+            productId: sib.productId,
+            name: sib.name,
+            color: sib.color,
+            description: sib.description,
+            basePriceThb: sib.basePriceThb,
+            availableSizes: sib.availableSizes,
+            images: resolvedImages,
+            coverImageUrl: sib.coverImageUrl ?? resolvedImages[0] ?? null
+          };
+        });
+
+        // Resolve cross-university editions carrying this collection slug.
+        const activeUniById = new Map(
+          allActiveUniversities.map((u) => [u.id, u])
+        );
+        const visibleCounterpartCollections = sameSlugCollections.filter(
+          (col) => {
+            const uni = activeUniById.get(col.universityId);
+            return uni ? isCollectionVisibleOnStorefront(uni, col) : false;
+          }
+        );
+
+        const counterpartProducts = await listProductsByCollectionIds(
+          visibleCounterpartCollections.map((c) => c.id),
+          { activeOnly: true }
+        );
+        const productsByCounterpartCol = new Map<string, Product[]>();
+        for (const p of counterpartProducts) {
+          const list = productsByCounterpartCol.get(p.collectionId) ?? [];
+          list.push(p);
+          productsByCounterpartCol.set(p.collectionId, list);
+        }
+
+        const counterpartColByUniId = new Map(
+          visibleCounterpartCollections.map((c) => [c.universityId, c])
+        );
+
+        const universityEditions: StoreProductUniversityEdition[] = [];
+        for (const activeUni of allActiveUniversities) {
+          const counterpartCol = counterpartColByUniId.get(activeUni.id);
+          if (!counterpartCol) continue;
+
+          if (activeUni.id === university.id) {
+            universityEditions.push({
+              university: toStoreUniversity(activeUni),
+              collectionSlug: counterpartCol.slug,
+              collectionName: counterpartCol.name,
+              purchasable: activeUni.active && counterpartCol.active,
+              targetProductId: product.productId,
+              isCurrent: true
+            });
+            continue;
+          }
+
+          const candidates =
+            productsByCounterpartCol.get(counterpartCol.id) ?? [];
+          const match = findBestMatchingProduct(product, candidates);
+          if (!match) continue;
+
+          universityEditions.push({
+            university: toStoreUniversity(activeUni),
+            collectionSlug: counterpartCol.slug,
+            collectionName: counterpartCol.name,
+            purchasable: activeUni.active && counterpartCol.active,
+            targetProductId: match.productId,
+            isCurrent: false
+          });
+        }
+
         const galleryUrls = product.images.map((image) => image.imageUrl);
         const images =
           galleryUrls.length > 0
@@ -263,6 +607,19 @@ export const getStoreProduct = cache(
             : product.coverImageUrl
               ? [product.coverImageUrl]
               : [];
+
+        const otherCollections = universityCollections
+          .filter(
+            (c) =>
+              c.id !== collection.id &&
+              isCollectionVisibleOnStorefront(university, c)
+          )
+          .map((c) => ({
+            slug: c.slug,
+            name: c.name,
+            coverImageUrl: c.coverImageUrl,
+            purchasable: university.active && c.active
+          }));
 
         return {
           university: toStoreUniversity(university),
@@ -276,12 +633,20 @@ export const getStoreProduct = cache(
             availableSizes: product.availableSizes,
             images
           },
+          colorways,
+          universityEditions,
+          otherCollections,
+          pickupPoints: pickupPointRows.map((pt) => ({
+            id: pt.id,
+            label: pt.label,
+            locationInstructions: pt.locationInstructions
+          })),
           sizeSurcharges:
             surchargeMap.get(collection.id) ?? resolveSizeSurchargeMap(null),
           purchasable: isProductPurchasable(university, collection, product)
         };
       },
-      ["store-product-v1", productId],
+      ["store-product-v2", productId],
       {
         tags: [CATALOG_CACHE_TAGS.all, CATALOG_CACHE_TAGS.product(productId)],
         revalidate: STORE_REVALIDATE_SECONDS
