@@ -3,6 +3,13 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import {
+  ExternalLink,
+  FileText,
+  Shirt,
+  ShoppingBag,
+  Upload
+} from "lucide-react";
 import { useCart } from "@/components/CartProvider";
 import { useCheckout } from "@/components/checkout/CheckoutProvider";
 import { expandCartToJerseyInstances } from "@/lib/domain/cart";
@@ -188,7 +195,7 @@ export function CheckoutPaymentView({
     return (
       <div className="state">
         <span className="state-mark" aria-hidden="true">
-          ◇
+          <ShoppingBag size={20} strokeWidth={1.5} />
         </span>
         <h2>ตะกร้าสินค้ายังว่างอยู่</h2>
         <p>กรุณาเลือกสินค้าและไซส์ลงในตะกร้าก่อนชำระเงิน</p>
@@ -203,7 +210,7 @@ export function CheckoutPaymentView({
     return (
       <div className="state">
         <span className="state-mark" aria-hidden="true">
-          ◇
+          <Shirt size={20} strokeWidth={1.5} />
         </span>
         <h2>กรุณากรอกข้อมูลสกรีนให้ครบก่อน</h2>
         <p>กรุณาระบุชื่อและหมายเลขสกรีนสำหรับเสื้อทุกตัวก่อนชำระเงิน</p>
@@ -221,7 +228,7 @@ export function CheckoutPaymentView({
     return (
       <div className="state">
         <span className="state-mark" aria-hidden="true">
-          ◇
+          <FileText size={20} strokeWidth={1.5} />
         </span>
         <h2>กรุณากรอกข้อมูลผู้สั่งซื้อและจัดส่งก่อน</h2>
         <p>กรุณากรอกชื่อ เบอร์โทรศัพท์ และวิธีรับสินค้าให้ครบถ้วนก่อนชำระเงิน</p>
@@ -240,17 +247,14 @@ export function CheckoutPaymentView({
     merchantPayment.accountLabel
   ]
     .filter((part): part is string => Boolean(part && part.trim()))
-    .join(" · ");
+    .join(" — ");
 
   return (
     <form onSubmit={handleContinue} noValidate>
       <div className="section-head">
         <div className="section-head-text">
-          <p className="eyebrow">Payment</p>
-          <h1 className="display-lg">
-            Transfer &amp; <span className="serif-accent">upload</span>
-          </h1>
-          <p className="body-sm flush-bottom">
+          <h1 className="sf-heading">Payment</h1>
+          <p className="sf-lede">
             โอนเงินตามยอดด้านล่าง กรอกวันเวลาโอน และอัปโหลดสลิปเพื่อยืนยัน
           </p>
         </div>
@@ -287,7 +291,8 @@ export function CheckoutPaymentView({
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                เปิดรูปขนาดเต็มเพื่อบันทึก
+                <span>เปิดรูปขนาดเต็มเพื่อบันทึก</span>
+                <ExternalLink size={13} strokeWidth={1.5} aria-hidden="true" />
               </a>
 
               <p className="qr-note">
@@ -335,14 +340,7 @@ export function CheckoutPaymentView({
         </div>
       </div>
 
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "minmax(0, 1fr)",
-          gap: "var(--s-5)",
-          minWidth: 0
-        }}
-      >
+      <div className="pay-forms-stack">
         <section className="form-block" aria-label="วันและเวลาที่โอนเงิน">
           <h2 className="form-block-title">วันและเวลาที่โอนเงิน (Asia/Bangkok)</h2>
 
@@ -413,21 +411,21 @@ export function CheckoutPaymentView({
                 </span>
                 <span className="upload-meta">
                   <span className="upload-filename">
-                    {`เลือกสลิปเรียบร้อยแล้ว · ${payment.slipFile.name}`}
+                    {`เลือกสลิปเรียบร้อยแล้ว — ${payment.slipFile.name}`}
                   </span>
                   <span className="upload-sub">
-                    {`${formatBytes(payment.slipFile.size)} · แตะเพื่อเปลี่ยนสลิป`}
+                    {`${formatBytes(payment.slipFile.size)} — แตะเพื่อเปลี่ยนสลิป`}
                   </span>
                 </span>
               </>
             ) : (
               <>
                 <span className="upload-mark" aria-hidden="true">
-                  ↑
+                  <Upload size={18} strokeWidth={1.5} />
                 </span>
                 <span className="upload-title">อัปโหลดสลิปการชำระเงิน</span>
                 <span className="upload-hint">
-                  แตะเพื่อเลือกรูปสลิป · JPG, PNG หรือ WEBP · ไม่เกิน 4 MB
+                  แตะเพื่อเลือกรูปสลิป (JPG, PNG หรือ WEBP ไม่เกิน 4 MB)
                 </span>
               </>
             )}

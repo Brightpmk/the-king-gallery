@@ -43,6 +43,7 @@ export default async function CollectionPage({ params }: PageProps) {
     <>
       <SiteHeader
         universityLabel={view.university.nameEn}
+        universitySlug={view.university.slug}
         universityTitle={`${view.university.nameEn} (${view.university.nameTh})`}
       />
 

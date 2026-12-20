@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ArrowUpRight, Shirt } from "lucide-react";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { StoreImage } from "@/components/StoreImage";
@@ -40,6 +41,7 @@ export default async function UniversityPage({ params }: PageProps) {
     <>
       <SiteHeader
         universityLabel={university.nameEn}
+        universitySlug={university.slug}
         universityTitle={`${university.nameEn} (${university.nameTh})`}
       />
 
@@ -55,22 +57,21 @@ export default async function UniversityPage({ params }: PageProps) {
 
             <div className="section-head">
               <div className="section-head-text">
-                <p className="eyebrow">{university.nameEn}</p>
-                <h1 id="uni-heading" className="display-lg">
-                  Select a <span className="serif-accent">collection</span>
+                <h1 id="uni-heading" className="sf-heading">
+                  {university.nameEn}
                 </h1>
-                <p className="body-sm flush-bottom">{university.nameTh}</p>
+                <p className="sf-lede">{university.nameTh}</p>
               </div>
-              <p className="eyebrow">
+              <p className="sf-count">
                 {collections.length}{" "}
-                {collections.length === 1 ? "collection" : "collections"}
+                {collections.length === 1 ? "Collection" : "Collections"}
               </p>
             </div>
 
             {collections.length === 0 ? (
               <div className="state">
                 <span className="state-mark" aria-hidden="true">
-                  ◇
+                  <Shirt size={20} strokeWidth={1.5} />
                 </span>
                 <h2>ยังไม่มีคอลเลกชันที่เปิดแสดง</h2>
                 <p>
@@ -82,7 +83,10 @@ export default async function UniversityPage({ params }: PageProps) {
                 </Link>
               </div>
             ) : (
-              <div className="collection-grid">
+              <div
+                className="collection-grid"
+                data-count={collections.length >= 3 ? "many" : "few"}
+              >
                 {collections.map((col, index) => {
                   const isAutoCover = col.coverImageAspectRatio === "auto";
                   const coverCssRatio = getCssAspectRatio(
@@ -105,13 +109,18 @@ export default async function UniversityPage({ params }: PageProps) {
                             : undefined
                         }
                       >
-                        <span className="product-tag">
-                          {col.purchasable ? "Open" : "ปิดรับพรีออเดอร์"}
+                        <span
+                          className="product-tag"
+                          data-status={col.purchasable ? "open" : "closed"}
+                        >
+                          {col.purchasable
+                            ? "Pre-order Open"
+                            : "ปิดรับพรีออเดอร์"}
                         </span>
                         <StoreImage
                           src={col.coverImageUrl}
                           alt={col.name}
-                          sizes="(min-width: 1024px) 360px, (min-width: 640px) 50vw, 100vw"
+                          sizes="(min-width: 1200px) 440px, (min-width: 720px) 48vw, 100vw"
                           priority={index < 2}
                           fit={col.coverImageFit}
                           autoAspect={isAutoCover}
@@ -121,15 +130,23 @@ export default async function UniversityPage({ params }: PageProps) {
 
                       <div className="collection-card-info">
                         <div className="collection-card-copy">
-                          <h2 className="product-card-name">{col.name}</h2>
+                          <h2 className="collection-card-title">
+                            <span
+                              className="collection-card-index"
+                              aria-hidden="true"
+                            >
+                              {String(index + 1).padStart(2, "0")}
+                            </span>
+                            <span>{col.name}</span>
+                          </h2>
                           {col.description ? (
-                            <p className="product-card-color">
+                            <p className="collection-card-desc">
                               {col.description}
                             </p>
                           ) : null}
                         </div>
-                        <span className="uni-card-go" aria-hidden="true">
-                          →
+                        <span className="collection-card-go" aria-hidden="true">
+                          <ArrowUpRight size={19} strokeWidth={1.5} />
                         </span>
                       </div>
                     </Link>

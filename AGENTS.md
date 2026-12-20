@@ -47,15 +47,13 @@ Only introduce automated tests if the project owner explicitly requests them.
 
 ## Storefront & Admin Design Standards
 
-- Treat The King-Gallery storefront as an extended version of Tripleo's storefront, with additional pages and functionality rather than a redesigned website.
-- Reuse Tripleo's existing storefront UX/UI and presentation code as closely as possible across all current and future customer-facing pages (including storefront browsing, cart, customization, checkout, and public order tracking).
-- **Explicit page-specific exception (`/checkout/success`):** The Order Success page intentionally departs from Tripleo's receipt layout to present a minimal, premium monochrome fashion-brand confirmation (animated checkmark, `"ORDER placed."`, Thai confirmation message, closing thank-you note, and only two actions: `Track Order` and `Continue Shopping`, with no visible order ID, status cards, delivery details, jersey summaries, or price breakdown). All underlying order persistence and public tracking behavior remain unchanged.
-- Introduce new UI elements only when required by The King-Gallery's additional functionality.
-- Ensure all new customer-facing pages and states feel like native extensions of Tripleo's existing design.
+- **Storefront Design System (Minimal Luxury × Luxury Fashion):** The customer-facing storefront uses an art-directed, permanent Light Mode monochrome gallery design system (`styles/storefront.css`, pure Gallery Alabaster `#FFFFFF`, Cool Limestone plinths `#F5F5F3`, Obsidian ink `#0A0A0A`, crisp hairline rules `#E6E6E3`, zero generic rounded SaaS cards or drop shadows). The previous Tripleo storefront visual design requirement is superseded.
+- **Storefront Typography & Motion:** Load `Bodoni Moda` (echoing the Didone `K` monogram in the official logo) for editorial headlines paired with `Anuphan` for bilingual Thai/Latin UI via `next/font/google` (`app/layout.tsx`). Use Motion (`motion/react` via `StorefrontMotionProvider` with `reducedMotion="user"`) purposefully for transitions (sliding collection/tracking tab indicators, modal/lightbox `AnimatePresence`, and Order Success SVG checkmark path-draw) without decorative clutter.
+- **Minimal Order Success Page (`/checkout/success`):** Displays only the animated checkmark, `"ORDER placed."`, Thai confirmation message, closing thank-you note, and two primary actions (`Track Order` and `Continue Shopping`), omitting visible order ID, status cards, delivery details, jersey summaries, and price breakdown while preserving all underlying order persistence and public tracking behavior.
 - Do not introduce unnecessary marketing copy, promotional sections, or decorative elements.
-- Preserve the current The King-Gallery Admin Dashboard design and UX/UI. Do not replace it with Tripleo's admin design.
+- Preserve the current The King-Gallery Admin Dashboard design and UX/UI (`styles/admin.css` and `styles/tokens.css`). Do not redesign the Admin Dashboard when iterating on the storefront.
 - Keep universities text-only in both storefront and admin UI (no university logo/cover upload controls; retain database columns for compatibility) and use simple two-step button confirmations for destructive admin deletions rather than typed slug/ID inputs.
-- Preserve the existing architecture, business logic, security controls, permanent Light Mode semantic tokens, and official store branding.
+- Preserve configurable per-collection cover/product image aspect ratios and fit settings (including `Auto`), keep product detail galleries and fullscreen lightboxes always uncropped (`contain`), and preserve all existing architecture, business logic, security controls, permanent Light Mode, and official store branding.
 - Apply these design standards to all future development phases.
 
 ## Development Workflow

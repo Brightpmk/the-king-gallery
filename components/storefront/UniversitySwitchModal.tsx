@@ -1,6 +1,9 @@
 "use client";
 
 import { useEffect } from "react";
+import { motion } from "motion/react";
+import { X } from "lucide-react";
+import { LUXURY_EASE } from "@/components/storefront/StorefrontMotion";
 
 type UniversitySwitchModalProps = {
   currentUniversityName: string;
@@ -34,22 +37,30 @@ export function UniversitySwitchModal({
   }, [onCancel]);
 
   return (
-    <div
+    <motion.div
       className="store-dialog-backdrop"
       role="dialog"
       aria-modal="true"
       aria-labelledby="uni-switch-title"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: 0.18, ease: LUXURY_EASE }}
       onClick={(event) => {
         if (event.target === event.currentTarget) {
           onCancel();
         }
       }}
     >
-      <div className="size-chart-dialog confirm-dialog">
+      <motion.div
+        className="size-chart-dialog confirm-dialog"
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.24, ease: LUXURY_EASE }}
+      >
         <header className="size-chart-header">
           <div>
-            <p className="eyebrow">Switch university</p>
             <h2 id="uni-switch-title">ต้องการเปลี่ยนมหาวิทยาลัยหรือไม่?</h2>
+            <p className="size-chart-sub">Switch University</p>
           </div>
           <button
             className="size-chart-close"
@@ -57,7 +68,7 @@ export function UniversitySwitchModal({
             aria-label="Cancel"
             onClick={onCancel}
           >
-            <span aria-hidden="true">&times;</span>
+            <X size={18} strokeWidth={1.5} aria-hidden="true" />
           </button>
         </header>
 
@@ -73,7 +84,10 @@ export function UniversitySwitchModal({
           </div>
         </div>
 
-        <footer className="size-chart-footer" style={{ justifyContent: "flex-end", gap: "8px" }}>
+        <footer
+          className="size-chart-footer"
+          style={{ justifyContent: "flex-end", gap: "10px" }}
+        >
           <button
             type="button"
             className="btn btn-secondary btn-sm is-thai"
@@ -89,7 +103,7 @@ export function UniversitySwitchModal({
             {confirmLabel}
           </button>
         </footer>
-      </div>
-    </div>
+      </motion.div>
+    </motion.div>
   );
 }

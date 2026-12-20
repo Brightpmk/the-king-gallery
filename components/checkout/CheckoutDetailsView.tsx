@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { Shirt, ShoppingBag } from "lucide-react";
 import { useCart } from "@/components/CartProvider";
 import { useCheckout } from "@/components/checkout/CheckoutProvider";
 import { expandCartToJerseyInstances } from "@/lib/domain/cart";
@@ -226,7 +227,7 @@ export function CheckoutDetailsView({
     return (
       <div className="state">
         <span className="state-mark" aria-hidden="true">
-          ◇
+          <ShoppingBag size={20} strokeWidth={1.5} />
         </span>
         <h2>ตะกร้าสินค้ายังว่างอยู่</h2>
         <p>กรุณาเลือกเสื้อและไซส์ลงในตะกร้าก่อนเข้าสู่ขั้นตอนกรอกข้อมูลผู้สั่งซื้อ</p>
@@ -241,7 +242,7 @@ export function CheckoutDetailsView({
     return (
       <div className="state">
         <span className="state-mark" aria-hidden="true">
-          ◇
+          <Shirt size={20} strokeWidth={1.5} />
         </span>
         <h2>กรุณากรอกชื่อและหมายเลขสกรีนให้ครบก่อน</h2>
         <p>
@@ -261,12 +262,9 @@ export function CheckoutDetailsView({
     <>
       <div className="section-head">
         <div className="section-head-text">
-          <p className="eyebrow">{cart.university.nameEn}</p>
-          <h1 className="display-lg">
-            Your <span className="serif-accent">details</span>
-          </h1>
-          <p className="body-sm flush-bottom">
-            กรอกข้อมูลสำหรับติดต่อและวิธีรับสินค้า ({cart.university.nameTh})
+          <h1 className="sf-heading">Order Details</h1>
+          <p className="sf-lede">
+            กรอกข้อมูลสำหรับติดต่อและวิธีรับสินค้า ({cart.university.nameEn} — {cart.university.nameTh})
           </p>
         </div>
       </div>

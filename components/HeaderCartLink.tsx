@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { ShoppingBag } from "lucide-react";
 import { useCart } from "@/components/CartProvider";
 
 export function HeaderCartLink() {
@@ -14,10 +15,12 @@ export function HeaderCartLink() {
     <Link
       href="/cart"
       className="cart-btn"
+      data-has-items={count > 0 ? "true" : "false"}
       aria-current={isActive ? "page" : undefined}
-      aria-label={count === 1 ? "Cart, 1 item" : `Cart, ${count} items`}
+      aria-label={count === 1 ? "Bag, 1 item" : `Bag, ${count} items`}
     >
-      Cart
+      <ShoppingBag size={16} strokeWidth={1.5} aria-hidden="true" />
+      <span className="cart-btn-label">Bag</span>
       {count > 0 ? (
         <span className="cart-btn-count" aria-hidden="true">
           {count > 99 ? "99+" : count}

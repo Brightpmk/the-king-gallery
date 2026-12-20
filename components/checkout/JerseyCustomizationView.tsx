@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { ArrowLeft, Shirt } from "lucide-react";
 import { useCart } from "@/components/CartProvider";
 import { useCheckout } from "@/components/checkout/CheckoutProvider";
 import {
@@ -224,7 +225,7 @@ export function JerseyCustomizationView({
     return (
       <div className="state">
         <span className="state-mark" aria-hidden="true">
-          ◇
+          <Shirt size={20} strokeWidth={1.5} />
         </span>
         <h2>ยังไม่มีรายการเสื้อสำหรับระบุข้อมูลสกรีน</h2>
         <p>กรุณาเลือกเสื้อและไซส์ลงในตะกร้าก่อนเข้าสู่ขั้นตอนกรอกชื่อและหมายเลขสกรีน</p>
@@ -239,19 +240,16 @@ export function JerseyCustomizationView({
     <form onSubmit={handleValidateAll} noValidate>
       <div className="section-head">
         <div className="section-head-text">
-          <p className="eyebrow">{cart.university.nameEn}</p>
-          <h1 className="display-lg">
-            Jersey <span className="serif-accent">personalization</span>
-          </h1>
-          <p className="body-sm flush-bottom">
-            กรอกชื่อและหมายเลขสกรีนสำหรับเสื้อทั้ง {instances.length} ตัว
-            (ข้อมูลจะถูกบันทึกอัตโนมัติ)
+          <h1 className="sf-heading">Personalize Jerseys</h1>
+          <p className="sf-lede">
+            กรอกชื่อและหมายเลขสกรีนสำหรับเสื้อทั้ง {instances.length} ตัว ({cart.university.nameEn}) — บันทึกอัตโนมัติ
           </p>
         </div>
 
         <div className="section-head-actions">
           <Link href="/cart" className="btn btn-secondary btn-sm is-thai">
-            ← แก้ไขตะกร้า
+            <ArrowLeft size={15} strokeWidth={1.5} aria-hidden="true" />
+            <span>แก้ไขตะกร้า</span>
           </Link>
         </div>
       </div>
@@ -308,17 +306,17 @@ export function JerseyCustomizationView({
                     <p className="form-block-title">
                       Jersey {item.sequenceNumber} of {instances.length}
                       {item.lineQuantity > 1
-                        ? ` · #${item.lineSequenceNumber}/${item.lineQuantity}`
+                        ? ` — #${item.lineSequenceNumber}/${item.lineQuantity}`
                         : ""}
                     </p>
                     <p
                       className="cart-row-name"
-                      style={{ margin: "4px 0 2px" }}
+                      style={{ margin: "6px 0 2px" }}
                     >
                       {item.productName}
                     </p>
                     <p className="cart-row-meta flush-bottom">
-                      {item.collectionName} · {item.color} · Size{" "}
+                      {item.collectionName} — {item.color}, Size{" "}
                       <strong>{item.size}</strong>
                     </p>
                   </div>

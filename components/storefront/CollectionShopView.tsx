@@ -2,12 +2,22 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { motion } from "motion/react";
+import {
+  ArrowRight,
+  Check,
+  Maximize2,
+  Minus,
+  Plus,
+  Shirt
+} from "lucide-react";
 import { useCart } from "@/components/CartProvider";
 import { StoreImage } from "@/components/StoreImage";
 import { CampusSwitchNotice } from "@/components/storefront/CampusSwitchNotice";
 import { SizeChartModal } from "@/components/storefront/SizeChartModal";
 import { StoreStepProgress } from "@/components/storefront/StoreStepProgress";
 import { UniversitySwitchModal } from "@/components/storefront/UniversitySwitchModal";
+import { LUXURY_EASE } from "@/components/storefront/StorefrontMotion";
 import { checkOrderQuantityBounds } from "@/lib/domain/cart";
 import { getCssAspectRatio } from "@/lib/domain/catalog";
 import { calculateJerseyPrice } from "@/lib/domain/pricing";
@@ -164,7 +174,7 @@ export function CollectionShopView({ view, rules }: CollectionShopViewProps) {
     }
     addedTimerRef.current = setTimeout(() => {
       setAddedProductId((curr) => (curr === product.productId ? null : curr));
-    }, 1300);
+    }, 1400);
   }
 
   const showShopActionBar =
@@ -197,8 +207,17 @@ export function CollectionShopView({ view, rules }: CollectionShopViewProps) {
                 className="collection-tab-chip"
                 aria-current={isCurrent ? "page" : undefined}
               >
-                {sib.name}
-                {!sib.purchasable ? " · Closed" : ""}
+                <span>{sib.name}</span>
+                {!sib.purchasable ? (
+                  <span className="collection-tab-closed">Closed</span>
+                ) : null}
+                {isCurrent ? (
+                  <motion.span
+                    layoutId="collection-tab-indicator"
+                    className="collection-tab-indicator"
+                    transition={{ duration: 0.28, ease: LUXURY_EASE }}
+                  />
+                ) : null}
               </Link>
             );
           })}
@@ -209,13 +228,14 @@ export function CollectionShopView({ view, rules }: CollectionShopViewProps) {
 
       <div className="section-head">
         <div className="section-head-text">
-          <p className="eyebrow">{university.nameEn}</p>
-          <h1 id="collection-heading" className="display-lg">
+          <h1 id="collection-heading" className="sf-heading">
             {collection.name}
           </h1>
           {collection.description ? (
-            <p className="body-sm flush-bottom">{collection.description}</p>
-          ) : null}
+            <p className="sf-lede">{collection.description}</p>
+          ) : (
+            <p className="sf-lede">{university.nameTh}</p>
+          )}
         </div>
 
         <div className="section-head-actions">
@@ -231,9 +251,9 @@ export function CollectionShopView({ view, rules }: CollectionShopViewProps) {
         <div
           className="form-notice is-warn"
           role="status"
-          style={{ marginBottom: "20px" }}
+          style={{ marginBottom: "28px" }}
         >
-          <p className="th-helper flush-bottom">
+          <p className="flush-bottom" style={{ margin: 0 }}>
             คอลเลกชันนี้ปิดรับพรีออเดอร์แล้ว แสดงสินค้าเพื่อการอ้างอิงเท่านั้น
             ไม่สามารถเพิ่มลงตะกร้าได้
           </p>
@@ -243,7 +263,7 @@ export function CollectionShopView({ view, rules }: CollectionShopViewProps) {
       {products.length === 0 ? (
         <div className="state">
           <span className="state-mark" aria-hidden="true">
-            ◇
+            <Shirt size={20} strokeWidth={1.5} />
           </span>
           <h2>ยังไม่มีสินค้าในคอลเลกชันนี้</h2>
           <p>กรุณาเลือกชมคอลเลกชันอื่นของ {university.nameTh}</p>
@@ -287,35 +307,49 @@ export function CollectionShopView({ view, rules }: CollectionShopViewProps) {
                   <StoreImage
                     src={product.coverImageUrl}
                     alt={`${product.name} — ${product.color}`}
-                    sizes="(min-width: 1024px) 380px, (min-width: 640px) 48vw, 100vw"
+                    sizes="(min-width: 1024px) 410px, (min-width: 640px) 48vw, 100vw"
                     priority={index < 2}
                     fit={collection.productImageFit}
                     autoAspect={isAutoProductImage}
                     placeholderLabel={product.name}
                   />
                   {!collection.purchasable ? (
-                    <span className="product-tag">ปิดรับพรีออเดอร์</span>
+                    <span className="product-tag" data-status="closed">
+                      ปิดรับพรีออเดอร์
+                    </span>
+                  ) : null}
+                  {product.coverImageUrl ? (
+                    <span
+                      className="product-card-media-hint"
+                      aria-hidden="true"
+                    >
+                      <Maximize2 size={14} strokeWidth={1.5} />
+                    </span>
                   ) : null}
                 </Link>
 
                 <div className="product-card-info">
-                  <h2 className="product-card-name">
-                    <Link
-                      className="product-card-link"
-                      href={`/products/${encodeURIComponent(product.productId)}`}
-                    >
-                      {product.name}
-                    </Link>
-                  </h2>
-                  <p className="product-card-color">{product.color}</p>
-                  <p className="product-card-price" aria-live="polite">
-                    {formatThb(priced.unitPriceThb)}
-                  </p>
-                  {priced.sizeSurchargeThb > 0 ? (
-                    <p className="price-note">
-                      {`${formatThb(product.basePriceThb)} + ${formatThb(priced.sizeSurchargeThb)} for ${choice.size}`}
+                  <div className="product-card-headline">
+                    <h2 className="product-card-name">
+                      <Link
+                        className="product-card-link"
+                        href={`/products/${encodeURIComponent(product.productId)}`}
+                      >
+                        {product.name}
+                      </Link>
+                    </h2>
+                    <p className="product-card-price" aria-live="polite">
+                      {formatThb(priced.unitPriceThb)}
                     </p>
-                  ) : null}
+                  </div>
+                  <div className="product-card-sub">
+                    <p className="product-card-color">{product.color}</p>
+                    {priced.sizeSurchargeThb > 0 ? (
+                      <p className="price-note">
+                        {`${formatThb(product.basePriceThb)} + ${formatThb(priced.sizeSurchargeThb)} (${choice.size})`}
+                      </p>
+                    ) : null}
+                  </div>
                 </div>
 
                 <div className="product-card-sizes">
@@ -368,7 +402,7 @@ export function CollectionShopView({ view, rules }: CollectionShopViewProps) {
                     </div>
 
                     {cardError ? (
-                      <p className="field-error" role="alert" style={{ marginTop: "6px" }}>
+                      <p className="field-error" role="alert">
                         {cardError}
                       </p>
                     ) : null}
@@ -393,7 +427,7 @@ export function CollectionShopView({ view, rules }: CollectionShopViewProps) {
                           })
                         }
                       >
-                        −
+                        <Minus size={14} strokeWidth={1.5} aria-hidden="true" />
                       </button>
                       <input
                         className="qty-input"
@@ -431,7 +465,7 @@ export function CollectionShopView({ view, rules }: CollectionShopViewProps) {
                           })
                         }
                       >
-                        +
+                        <Plus size={14} strokeWidth={1.5} aria-hidden="true" />
                       </button>
                     </div>
 
@@ -442,7 +476,14 @@ export function CollectionShopView({ view, rules }: CollectionShopViewProps) {
                         commitAdd(product, choice.size, choice.quantity, false)
                       }
                     >
-                      {isAdded ? "Added ✓" : "Add to cart"}
+                      {isAdded ? (
+                        <>
+                          <Check size={15} strokeWidth={1.75} aria-hidden="true" />
+                          <span>Added</span>
+                        </>
+                      ) : (
+                        <span>Add to Bag</span>
+                      )}
                     </button>
                   </div>
                 ) : (
@@ -451,7 +492,7 @@ export function CollectionShopView({ view, rules }: CollectionShopViewProps) {
                       className="btn btn-secondary btn-sm btn-block"
                       href={`/products/${encodeURIComponent(product.productId)}`}
                     >
-                      View gallery
+                      View Gallery
                     </Link>
                   </div>
                 )}
@@ -466,14 +507,15 @@ export function CollectionShopView({ view, rules }: CollectionShopViewProps) {
           <div className="action-bar-inner">
             <dl className="action-bar-total">
               <dt>
-                {totalQuantity === 1 ? "1 item" : `${totalQuantity} items`}
+                {totalQuantity === 1 ? "1 Item in Bag" : `${totalQuantity} Items in Bag`}
               </dt>
               <dd>{formatThb(merchandiseSubtotalThb)}</dd>
             </dl>
 
             <div className="action-bar-row">
               <Link className="btn btn-primary" href="/cart">
-                View cart
+                <span>View Bag</span>
+                <ArrowRight size={15} strokeWidth={1.5} aria-hidden="true" />
               </Link>
             </div>
           </div>

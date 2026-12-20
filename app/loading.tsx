@@ -10,15 +10,36 @@ export default function RootLoading() {
         <span className="sr-only">กำลังโหลดข้อมูล...</span>
         <section className="landing">
           <div className="landing-inner">
-            <div className="landing-head" style={{ display: "grid", gap: "12px" }}>
-              <div className="skeleton-block" style={{ width: "120px", height: "12px" }} />
-              <div className="skeleton-block" style={{ width: "min(360px, 85%)", height: "54px" }} />
-              <div className="skeleton-block" style={{ width: "min(420px, 95%)", height: "18px" }} />
+            <div className="landing-head">
+              <div
+                className="skeleton-block"
+                style={{ width: "min(380px, 85%)", height: "58px" }}
+              />
+              <div
+                className="skeleton-block"
+                style={{ width: "min(440px, 95%)", height: "20px" }}
+              />
             </div>
-            <div className="landing-rule" />
-            <div className="uni-list">
+            <div className="landing-bar">
+              <div
+                className="skeleton-block"
+                style={{ width: "100px", height: "14px" }}
+              />
+            </div>
+            <div className="uni-index">
               {[0, 1, 2].map((key) => (
-                <div key={key} className="skeleton-block" style={{ height: "92px" }} />
+                <div
+                  key={key}
+                  style={{
+                    padding: "24px 0",
+                    borderBottom: "1px solid var(--sf-rule)"
+                  }}
+                >
+                  <div
+                    className="skeleton-block"
+                    style={{ width: "min(320px, 72%)", height: "34px" }}
+                  />
+                </div>
               ))}
             </div>
           </div>

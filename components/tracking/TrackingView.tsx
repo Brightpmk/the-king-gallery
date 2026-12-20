@@ -1,7 +1,9 @@
 "use client";
 
 import { useId, useRef, useState } from "react";
-import { BRAND } from "@/lib/domain/brand";
+import { motion } from "motion/react";
+import { Search } from "lucide-react";
+import { LUXURY_EASE } from "@/components/storefront/StorefrontMotion";
 import {
   formatBangkokDateTime,
   type PublicTrackingOrderDto
@@ -202,16 +204,14 @@ export function TrackingView() {
     >
       <div className="section-head">
         <div className="section-head-text">
-          <p className="eyebrow">{BRAND.name}</p>
-          <h1 id="tracking-heading" className="display-lg">
-            ติดตามคำสั่งซื้อ
+          <h1 id="tracking-heading" className="sf-heading">
+            Track Order
           </h1>
+          <p className="sf-lede">
+            กรอกเบอร์โทรศัพท์หรือชื่อ-นามสกุลที่ใช้สั่งซื้อเพื่อตรวจสอบสถานะและรายละเอียดสกรีน
+          </p>
         </div>
       </div>
-
-      <p className="lede track-lede">
-        กรอกเบอร์โทรศัพท์หรือชื่อ-นามสกุลที่คุณใช้ตอนสั่งซื้อเพื่อตรวจสอบสถานะและรายละเอียดสกรีน
-      </p>
 
       <form
         className="track-form"
@@ -228,7 +228,14 @@ export function TrackingView() {
             className={`track-mode${isPhone ? " is-selected" : ""}`}
             onClick={() => switchMode("phone")}
           >
-            เบอร์โทรศัพท์
+            <span>เบอร์โทรศัพท์</span>
+            {isPhone ? (
+              <motion.span
+                layoutId="tracking-mode-indicator"
+                className="track-mode-indicator"
+                transition={{ duration: 0.24, ease: LUXURY_EASE }}
+              />
+            ) : null}
           </button>
           <button
             type="button"
@@ -237,7 +244,14 @@ export function TrackingView() {
             className={`track-mode${!isPhone ? " is-selected" : ""}`}
             onClick={() => switchMode("full_name")}
           >
-            ชื่อ-นามสกุล
+            <span>ชื่อ-นามสกุล</span>
+            {!isPhone ? (
+              <motion.span
+                layoutId="tracking-mode-indicator"
+                className="track-mode-indicator"
+                transition={{ duration: 0.24, ease: LUXURY_EASE }}
+              />
+            ) : null}
           </button>
         </div>
 
@@ -295,7 +309,7 @@ export function TrackingView() {
         {state.kind === "results" && state.orders.length === 0 ? (
           <div className="state">
             <span className="state-mark" aria-hidden="true">
-              ?
+              <Search size={20} strokeWidth={1.5} />
             </span>
             <h2>ไม่พบคำสั่งซื้อ</h2>
             <p>
@@ -432,7 +446,7 @@ function TrackedOrderCard({ order }: { order: PublicTrackingOrderDto }) {
                     {`#${item.sequenceNumber} ${item.productName} (${item.color})`}
                   </span>
                   <span className="line-item-meta">
-                    {`${item.collectionName} · ไซส์ ${item.size}`}
+                    {`${item.collectionName} — ไซส์ ${item.size}`}
                   </span>
                   <div className="line-item-custom">
                     <span className="line-item-chip">
@@ -459,7 +473,7 @@ function TrackedOrderCard({ order }: { order: PublicTrackingOrderDto }) {
             {isShipping
               ? "จัดส่งพัสดุ"
               : order.pickupPointLabel
-                ? `รับเอง · ${order.pickupPointLabel}`
+                ? `รับเอง — ${order.pickupPointLabel}`
                 : "รับสินค้าด้วยตนเอง"}
           </span>
         </div>

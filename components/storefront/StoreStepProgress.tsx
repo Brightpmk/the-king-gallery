@@ -23,16 +23,17 @@ type RailStepId =
   | "payment"
   | "review";
 
-const RAIL_STEPS: ReadonlyArray<{ id: RailStepId; label: string }> = [
-  { id: "university", label: "University" },
-  { id: "collection", label: "Collection" },
-  { id: "shop", label: "Shop" },
-  { id: "cart", label: "Cart" },
-  { id: "customize", label: "Customize" },
-  { id: "details", label: "Details" },
-  { id: "payment", label: "Payment" },
-  { id: "review", label: "Review" }
-];
+const RAIL_STEPS: ReadonlyArray<{ id: RailStepId; num: string; label: string }> =
+  [
+    { id: "university", num: "01", label: "University" },
+    { id: "collection", num: "02", label: "Collection" },
+    { id: "shop", num: "03", label: "Shop" },
+    { id: "cart", num: "04", label: "Bag" },
+    { id: "customize", num: "05", label: "Personalize" },
+    { id: "details", num: "06", label: "Details" },
+    { id: "payment", num: "07", label: "Payment" },
+    { id: "review", num: "08", label: "Review" }
+  ];
 
 type StoreStepProgressProps = {
   current: StoreFlowStep;
@@ -58,7 +59,6 @@ export function StoreStepProgress({
     0,
     RAIL_STEPS.findIndex((step) => step.id === current)
   );
-  const currentStep = RAIL_STEPS[currentIndex] ?? RAIL_STEPS[0];
 
   useEffect(() => {
     const rail = railRef.current;
@@ -104,16 +104,25 @@ export function StoreStepProgress({
   }
 
   return (
-    <nav className="progress" aria-label="Checkout progress">
+    <nav className="progress" aria-label="Order progress">
       <div className="progress-rail" ref={railRef}>
         {RAIL_STEPS.map((step, index) => {
           const isCurrent = step.id === current;
+          const isPast = index < currentIndex;
           const href = resolveHref(step.id, index);
 
           if (href) {
             return (
-              <Link key={step.id} href={href} className="progress-step">
-                {step.label}
+              <Link
+                key={step.id}
+                href={href}
+                className="progress-step"
+                data-past={isPast ? "true" : "false"}
+              >
+                <span className="progress-step-num" aria-hidden="true">
+                  {step.num}
+                </span>
+                <span>{step.label}</span>
               </Link>
             );
           }
@@ -125,13 +134,16 @@ export function StoreStepProgress({
               aria-current={isCurrent ? "step" : undefined}
               aria-disabled={!isCurrent ? "true" : undefined}
             >
-              {step.label}
+              <span className="progress-step-num" aria-hidden="true">
+                {step.num}
+              </span>
+              <span>{step.label}</span>
             </span>
           );
         })}
       </div>
 
-      <div className="progress-track">
+      <div className="progress-track" aria-hidden="true">
         <span
           className="progress-fill"
           style={{
@@ -139,10 +151,6 @@ export function StoreStepProgress({
           }}
         />
       </div>
-
-      <p className="progress-count">
-        {`Step ${currentIndex + 1} of ${RAIL_STEPS.length} · ${currentStep?.label ?? "Shop"}`}
-      </p>
     </nav>
   );
 }

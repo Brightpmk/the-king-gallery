@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { CreditCard, FileText, Shirt, ShoppingBag } from "lucide-react";
 import { useCart } from "@/components/CartProvider";
 import { useCheckout } from "@/components/checkout/CheckoutProvider";
 import {
@@ -518,7 +519,7 @@ export function CheckoutReviewView({ initialRules }: CheckoutReviewViewProps) {
     return (
       <div className="state">
         <span className="state-mark" aria-hidden="true">
-          ◇
+          <ShoppingBag size={20} strokeWidth={1.5} />
         </span>
         <h2>ตะกร้าสินค้ายังว่างอยู่</h2>
         <p>กรุณาเลือกสินค้าลงในตะกร้าก่อนตรวจสอบคำสั่งซื้อ</p>
@@ -533,7 +534,7 @@ export function CheckoutReviewView({ initialRules }: CheckoutReviewViewProps) {
     return (
       <div className="state">
         <span className="state-mark" aria-hidden="true">
-          ◇
+          <Shirt size={20} strokeWidth={1.5} />
         </span>
         <h2>กรุณากรอกข้อมูลสกรีนให้ครบก่อน</h2>
         <Link
@@ -550,7 +551,7 @@ export function CheckoutReviewView({ initialRules }: CheckoutReviewViewProps) {
     return (
       <div className="state">
         <span className="state-mark" aria-hidden="true">
-          ◇
+          <FileText size={20} strokeWidth={1.5} />
         </span>
         <h2>กรุณากรอกข้อมูลผู้สั่งซื้อและจัดส่งก่อน</h2>
         <Link
@@ -567,7 +568,7 @@ export function CheckoutReviewView({ initialRules }: CheckoutReviewViewProps) {
     return (
       <div className="state">
         <span className="state-mark" aria-hidden="true">
-          ◇
+          <CreditCard size={20} strokeWidth={1.5} />
         </span>
         <h2>กรุณาแนบสลิปและระบุเวลาโอนเงินก่อน</h2>
         <p>กรุณากลับไปอัปโหลดสลิปและกรอกวันเวลาโอนเงินให้ครบถ้วน</p>
@@ -585,12 +586,9 @@ export function CheckoutReviewView({ initialRules }: CheckoutReviewViewProps) {
     <>
       <div className="section-head">
         <div className="section-head-text">
-          <p className="eyebrow">{cart.university.nameEn}</p>
-          <h1 className="display-lg">
-            Review <span className="serif-accent">order</span>
-          </h1>
-          <p className="body-sm flush-bottom">
-            ตรวจสอบรายการเสื้อ ชื่อ-หมายเลขสกรีน ข้อมูลจัดส่ง และยอดรวมก่อนยืนยัน
+          <h1 className="sf-heading">Order Review</h1>
+          <p className="sf-lede">
+            ตรวจสอบรายการเสื้อ ชื่อและหมายเลขสกรีน ข้อมูลจัดส่ง และยอดรวมก่อนยืนยัน ({cart.university.nameEn})
           </p>
         </div>
       </div>
@@ -641,6 +639,7 @@ export function CheckoutReviewView({ initialRules }: CheckoutReviewViewProps) {
         </div>
       ) : null}
 
+      <div className="review-stack">
       {/* Panel 1: Every individual jersey & customization */}
       <div className="panel">
         <div className="panel-head">
@@ -662,7 +661,7 @@ export function CheckoutReviewView({ initialRules }: CheckoutReviewViewProps) {
                   {`#${item.sequenceNumber} ${item.productName} (${item.color})`}
                 </div>
                 <div className="line-item-meta">
-                  {`${item.collectionName} · ไซส์ ${item.size}`}
+                  {`${item.collectionName} — ไซส์ ${item.size}`}
                   {item.sizeSurchargeThb > 0
                     ? ` (รวมค่าไซส์ +${formatThb(item.sizeSurchargeThb)})`
                     : ""}
@@ -764,7 +763,7 @@ export function CheckoutReviewView({ initialRules }: CheckoutReviewViewProps) {
             <span className="upload-sub">
               {payment.slipFile ? formatBytes(payment.slipFile.size) : ""}
               {parsedTransfer.ok
-                ? ` · โอนเมื่อ ${formatBangkokDateTime(parsedTransfer.iso)} (เวลาไทย)`
+                ? ` — โอนเมื่อ ${formatBangkokDateTime(parsedTransfer.iso)} (เวลาไทย)`
                 : ""}
             </span>
           </span>
@@ -806,6 +805,7 @@ export function CheckoutReviewView({ initialRules }: CheckoutReviewViewProps) {
             </dd>
           </div>
         </dl>
+      </div>
       </div>
 
       <p className="review-note">

@@ -1,7 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
+import { Ruler, X } from "lucide-react";
 import { StoreImage } from "@/components/StoreImage";
+import { LUXURY_EASE } from "@/components/storefront/StorefrontMotion";
 import type { SizeSurchargeMap } from "@/lib/domain/catalog";
 import { JERSEY_SIZES } from "@/lib/domain/sizes";
 import { formatThb } from "@/lib/format";
@@ -55,6 +58,8 @@ export function SizeChartModal({
     triggerRef.current?.focus();
   }
 
+  const isInline = className.includes("is-inline");
+
   return (
     <>
       <button
@@ -63,84 +68,97 @@ export function SizeChartModal({
         className={`size-chart-trigger${className ? ` ${className}` : ""}`}
         onClick={() => setOpen(true)}
       >
-        Size chart
+        {!isInline ? (
+          <Ruler size={15} strokeWidth={1.5} aria-hidden="true" />
+        ) : null}
+        <span>Size Guide</span>
       </button>
 
-      {open ? (
-        <div
-          className="store-dialog-backdrop"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="size-chart-title"
-          onClick={(event) => {
-            if (event.target === event.currentTarget) {
-              closeModal();
-            }
-          }}
-        >
-          <div className="size-chart-dialog">
-            <header className="size-chart-header">
-              <div>
-                <p className="eyebrow">{collectionName}</p>
-                <h2 id="size-chart-title">Size chart</h2>
-              </div>
-              <button
-                className="size-chart-close"
-                type="button"
-                aria-label="Close size chart"
-                onClick={closeModal}
-              >
-                <span aria-hidden="true">&times;</span>
-              </button>
-            </header>
+      <AnimatePresence>
+        {open ? (
+          <motion.div
+            className="store-dialog-backdrop"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="size-chart-title"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2, ease: LUXURY_EASE }}
+            onClick={(event) => {
+              if (event.target === event.currentTarget) {
+                closeModal();
+              }
+            }}
+          >
+            <motion.div
+              className="size-chart-dialog"
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 8 }}
+              transition={{ duration: 0.24, ease: LUXURY_EASE }}
+            >
+              <header className="size-chart-header">
+                <div>
+                  <h2 id="size-chart-title">Size Guide</h2>
+                  <p className="size-chart-sub">{collectionName}</p>
+                </div>
+                <button
+                  className="size-chart-close"
+                  type="button"
+                  aria-label="Close size guide"
+                  onClick={closeModal}
+                >
+                  <X size={18} strokeWidth={1.5} aria-hidden="true" />
+                </button>
+              </header>
 
-            <div className="size-chart-body">
-              {sizeChartImageUrl ? (
-                <figure className="size-chart-figure">
-                  <StoreImage
-                    src={sizeChartImageUrl}
-                    alt={`Size chart — ${collectionName}`}
-                    sizes="(min-width: 720px) 680px, 95vw"
-                    fit="contain"
-                  />
-                </figure>
-              ) : (
-                <p className="body-sm flush-bottom">
-                  ยังไม่มีรูปตารางขนาดสำหรับคอลเลกชันนี้
-                </p>
-              )}
+              <div className="size-chart-body">
+                {sizeChartImageUrl ? (
+                  <figure className="size-chart-figure">
+                    <StoreImage
+                      src={sizeChartImageUrl}
+                      alt={`Size chart — ${collectionName}`}
+                      sizes="(min-width: 720px) 680px, 95vw"
+                      fit="contain"
+                    />
+                  </figure>
+                ) : (
+                  <p className="sf-lede">
+                    ยังไม่มีรูปตารางขนาดสำหรับคอลเลกชันนี้
+                  </p>
+                )}
 
-              <div>
-                <p className="eyebrow" style={{ marginBottom: "8px" }}>
-                  Size surcharges (THB)
-                </p>
-                <div className="surcharge-table">
-                  {JERSEY_SIZES.map((size) => {
-                    const fee = sizeSurcharges[size] ?? 0;
-                    return (
-                      <div key={size} className="surcharge-chip">
-                        <strong>{size}</strong>
-                        <span>{fee > 0 ? `+${formatThb(fee)}` : "฿0"}</span>
-                      </div>
-                    );
-                  })}
+                <div>
+                  <p className="surcharge-heading">Size Surcharges (THB)</p>
+                  <div className="surcharge-table">
+                    {JERSEY_SIZES.map((size) => {
+                      const fee = sizeSurcharges[size] ?? 0;
+                      return (
+                        <div key={size} className="surcharge-chip">
+                          <strong>{size}</strong>
+                          <span>{fee > 0 ? `+${formatThb(fee)}` : "฿0"}</span>
+                        </div>
+                      );
+                    })}
+                  </div>
                 </div>
               </div>
-            </div>
 
-            <footer className="size-chart-footer">
-              <span>{collectionName}</span>
-              <button
-                className="btn btn-primary btn-sm"
-                type="button"
-                onClick={closeModal}
-              >
-                Done
-              </button>
-            </footer>
-          </div>
-        </div>
-      ) : null}
+              <footer className="size-chart-footer">
+                <span>{collectionName}</span>
+                <button
+                  className="btn btn-primary btn-sm"
+                  type="button"
+                  onClick={closeModal}
+                >
+                  Done
+                </button>
+              </footer>
+            </motion.div>
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
     </>
   );
 }

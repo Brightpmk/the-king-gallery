@@ -25,13 +25,17 @@ export function CampusSwitchNotice({
 
   return (
     <>
-      <div className="form-notice" role="status" style={{ marginBottom: "20px" }}>
-        <div style={{ display: "grid", gap: "10px", flex: 1 }}>
-          <p className="th-helper flush-bottom">
+      <div
+        className="form-notice"
+        role="status"
+        style={{ marginBottom: "24px" }}
+      >
+        <div style={{ display: "grid", gap: "12px", flex: 1 }}>
+          <p className="flush-bottom" style={{ margin: 0 }}>
             คุณมีสินค้าของ <strong>{cart.university.nameEn}</strong> ({totalQuantity}{" "}
             ตัว) อยู่ในตะกร้า
           </p>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: "10px" }}>
             <Link
               href={`/shop/${cart.university.slug}`}
               className="btn btn-secondary btn-sm is-thai"

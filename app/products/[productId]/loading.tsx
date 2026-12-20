@@ -12,13 +12,35 @@ export default function ProductDetailLoading() {
           <section className="step-section detail-section">
             <div
               className="skeleton-block"
-              style={{ aspectRatio: "4 / 3", width: "100%", marginBottom: "20px" }}
+              style={{ width: "160px", height: "16px", marginBottom: "24px" }}
             />
-            <div style={{ display: "grid", gap: "12px" }}>
-              <div className="skeleton-block" style={{ width: "140px", height: "12px" }} />
-              <div className="skeleton-block" style={{ width: "65%", height: "34px" }} />
-              <div className="skeleton-block" style={{ width: "100px", height: "28px" }} />
-              <div className="skeleton-block" style={{ width: "100%", height: "88px" }} />
+            <div className="detail-split">
+              <div
+                className="skeleton-block"
+                style={{ aspectRatio: "1 / 1", width: "100%" }}
+              />
+              <div style={{ display: "grid", gap: "16px" }}>
+                <div
+                  className="skeleton-block"
+                  style={{ width: "70%", height: "38px" }}
+                />
+                <div
+                  className="skeleton-block"
+                  style={{ width: "45%", height: "18px" }}
+                />
+                <div
+                  className="skeleton-block"
+                  style={{ width: "110px", height: "28px" }}
+                />
+                <div
+                  className="skeleton-block"
+                  style={{ width: "100%", height: "96px" }}
+                />
+                <div
+                  className="skeleton-block"
+                  style={{ width: "100%", height: "48px" }}
+                />
+              </div>
             </div>
           </section>
         </div>

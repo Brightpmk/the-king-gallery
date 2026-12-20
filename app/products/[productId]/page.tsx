@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ArrowLeft } from "lucide-react";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { ProductGallery } from "@/components/storefront/ProductGallery";
@@ -49,6 +50,7 @@ export default async function ProductDetailPage({ params }: PageProps) {
     <>
       <SiteHeader
         universityLabel={university.nameEn}
+        universitySlug={university.slug}
         universityTitle={`${university.nameEn} (${university.nameTh})`}
       />
 
@@ -62,16 +64,21 @@ export default async function ProductDetailPage({ params }: PageProps) {
               className="detail-back"
               href={`/shop/${university.slug}/${collection.slug}`}
             >
-              ← Back to {collection.name}
+              <ArrowLeft size={15} strokeWidth={1.5} aria-hidden="true" />
+              <span>Back to {collection.name}</span>
             </Link>
 
-            <ProductGallery
-              images={product.images}
-              productName={product.name}
-              color={product.color}
-            />
+            <div className="detail-split">
+              <ProductGallery
+                images={product.images}
+                productName={product.name}
+                color={product.color}
+              />
 
-            <ProductPurchasePanel view={view} rules={rules} />
+              <div className="detail-column">
+                <ProductPurchasePanel view={view} rules={rules} />
+              </div>
+            </div>
           </section>
         </div>
       </main>

@@ -4,7 +4,7 @@ Status: Phase 0 architecture baseline. PROJECT_SPEC.md is authoritative for busi
 
 ## 1. System boundary and stack
 
-Next.js App Router, React, TypeScript, CSS and shared design tokens, Lucide icons; server-only Supabase JS repositories; PostgreSQL; Vercel Blob SDK with OIDC; Sharp; bcryptjs and iron-session; ExcelJS. Use npm and lockfile; select compatible stable versions from the reference where appropriate and verify current installed SDK contracts. No Tailwind/component framework unless owner changes the decision. No Vitest or other automated testing stack.
+Next.js App Router, React, TypeScript, CSS and design tokens (`styles/tokens.css` for Admin/shared base + `--sf-*` gallery tokens in `styles/storefront.css` for the customer storefront), `next/font/google` (`Bodoni Moda` + `Anuphan`), Lucide icons, Motion (`motion/react` wrapped in `StorefrontMotionProvider` with `reducedMotion="user"`); server-only Supabase JS repositories; PostgreSQL; Vercel Blob SDK with OIDC; Sharp; bcryptjs and iron-session; ExcelJS. Use npm and lockfile; select compatible stable versions from the reference where appropriate and verify current installed SDK contracts. No Tailwind/component framework unless owner changes the decision. No Vitest or other automated testing stack.
 
 ```
 Browser (guest/storefront or authenticated staff)
@@ -45,7 +45,7 @@ README.md
 
 Use Server Components for catalog/admin initial loads and authorization; Client Components only for interactive controls. Keep route handlers thin, domain rules shared where safe, business authority on server. Avoid giant all-in-one StorefrontApp and duplicated pricing rules. Explicit DTOs for public catalog, checkout response, tracking, admin list/detail and export. Do not serialize server secrets or raw DB rows into client props. No unnecessary generic repositories or service layers.
 
-Theme & branding architecture: Both storefront and admin render permanently in **Light Mode** (`color-scheme: light`) using the monochrome semantic CSS variables in `styles/tokens.css` (no runtime theme provider, theme switcher, dark-mode CSS overrides, or `localStorage` theme keys). Official store branding uses the owner-supplied The King-Gallery logo (`public/brand/king-gallery-logo.png` rendered via `components/BrandLogo.tsx`) in the storefront header, admin sidebar, and admin login page (with text-based `THE KING-GALLERY` in the storefront footer), paired with `app/icon.png` and `app/apple-icon.png` derived directly from the supplied logo. All storefront and admin UI components use semantic CSS variables from `styles/tokens.css` rather than hardcoded colors.
+Theme & branding architecture: Both storefront and admin render permanently in **Light Mode** (`color-scheme: light`) with zero dark-mode overrides, theme switchers, or `localStorage` theme keys. The storefront uses its dedicated monochrome luxury gallery token set (`--sf-*` in `styles/storefront.css`: `#FFFFFF` gallery ground, `#F5F5F3` photography plinths, `#0A0A0A` ink, `Bodoni Moda` + `Anuphan` loaded via `next/font/google` in `app/layout.tsx`, scoped strictly to customer pages via `:has(.site-header)` and storefront components), leaving `styles/tokens.css` and `styles/admin.css` completely intact for the Admin Dashboard. Official store branding uses the owner-supplied The King-Gallery logo (`public/brand/king-gallery-logo.png` rendered via `components/BrandLogo.tsx`) in the storefront header, admin sidebar, and admin login page (with text-based `THE KING-GALLERY` in the storefront footer), paired with `app/icon.png` and `app/apple-icon.png` derived directly from the supplied logo.
 
 ## 3. Relational model
 
@@ -132,13 +132,13 @@ Use versioned migrations, review SQL before applying to explicitly verified new 
 | --- | --- |
 | lib/server/supabase/client.ts, auth/request security, session patterns | Reuse and adapt configuration, durable throttling, new namespace |
 | lib/server/payment-slip-storage.ts, payment-slip-validation.ts, product-image-pipeline.ts, product-image-client.ts | Reuse private/public OIDC patterns and validation; remove historical Drive branches, fix request limits, verify image decode |
-| components/ProductGallery.tsx, SizeChartModal.tsx | Replicate Tripleo presentation and accessible interactions; back with dynamic collection size charts and Light/Dark semantic tokens |
+| components/ProductGallery.tsx, SizeChartModal.tsx | Bespoke Minimal Luxury storefront components (`ProductGallery`, `SizeChartModal`, `UniversitySwitchModal`) with `AnimatePresence` transitions, uncropped `contain` galleries/lightbox, and dynamic collection size charts |
 | components/CartProvider.tsx, lib/cart.ts | Adapt stable individual jersey identities and new namespace |
 | lib/catalog.ts, lib/pricing.ts, lib/size-pricing.ts | Rewrite business rules and dynamic hierarchy |
 | lib/server/order-service.ts, order-validation.ts, committed RPC patterns | Adapt transaction/compensation; durable idempotency and snapshots |
 | app/admin/orders/, app/admin/data/, lib/server/admin-data-workbook.ts, sales summary | Reuse patterns; new filters/schema/production export, paging |
-| app/tracking/, tracking-service and rate-limit modules | Reuse Tripleo storefront presentation; adapt projection and durable limiter; retain lookup behavior |
-| Storefront UI & styles (`UniversityLanding`, `ProductDetailView`, `StorefrontApp` presentation, `styles/components/*.css`) | Primary storefront design template for all storefront/checkout/tracking phases; decompose into clean App Router pages/components with semantic Light/Dark tokens (`styles/tokens.css`) and never copy legacy schema, Google tooling, or automated tests |
+| app/tracking/, tracking-service and rate-limit modules | Minimal Luxury `TrackingView` with `layoutId` mode switcher; adapt projection and durable limiter; retain lookup behavior |
+| Storefront UI & styles (`styles/storefront.css`, customer App Router pages) | Independent Minimal Luxury × Luxury Fashion storefront design system (`Bodoni Moda` + `Anuphan`, pure gallery monochrome, purposeful `motion/react`) superseding the early Tripleo visual template while preserving all business logic and leaving `styles/admin.css` untouched |
 
 Reference known weaknesses to address: process-local deduplication/throttles, row caps, inconsistent integer price validation, slip size above function budget, partial storage/DB writes, redundant cover paths. Do not assume source revision equals deployed revision.
 

@@ -1,7 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
+import { ChevronLeft, ChevronRight, Maximize2, X } from "lucide-react";
 import { StoreImage } from "@/components/StoreImage";
+import { LUXURY_EASE } from "@/components/storefront/StorefrontMotion";
 
 type ProductGalleryProps = {
   images: string[];
@@ -54,73 +57,112 @@ export function ProductGallery({
         aria-roledescription="carousel"
         aria-label={`Product images for ${altBase}`}
       >
-        <div
-          className="gallery-track"
-          ref={trackRef}
-          onScroll={onScroll}
-          tabIndex={0}
-          role="group"
-          aria-label={`Image ${index + 1} of ${slides.length}`}
-          onKeyDown={(event) => {
-            if (event.key === "ArrowRight") {
-              event.preventDefault();
-              scrollTo(index + 1);
-            } else if (event.key === "ArrowLeft") {
-              event.preventDefault();
-              scrollTo(index - 1);
-            }
-          }}
-        >
-          {slides.map((src, position) => (
-            <button
-              key={`${src ?? "placeholder"}-${position}`}
-              ref={(el) => {
-                triggerRefs.current[position] = el;
-              }}
-              className="gallery-slide"
-              type="button"
-              disabled={!canZoom}
-              onClick={() => {
-                if (canZoom) {
-                  setLightboxOpen(true);
-                }
-              }}
-              aria-label={
-                canZoom
-                  ? `View image ${position + 1} of ${slides.length} full screen`
-                  : altBase
+        <div className="gallery-stage">
+          <div
+            className="gallery-track"
+            ref={trackRef}
+            onScroll={onScroll}
+            tabIndex={0}
+            role="group"
+            aria-label={`Image ${index + 1} of ${slides.length}`}
+            onKeyDown={(event) => {
+              if (event.key === "ArrowRight") {
+                event.preventDefault();
+                scrollTo(index + 1);
+              } else if (event.key === "ArrowLeft") {
+                event.preventDefault();
+                scrollTo(index - 1);
               }
-            >
-              <StoreImage
-                src={src}
-                alt={`${altBase} — image ${position + 1} of ${slides.length}`}
-                sizes="(min-width: 720px) 720px, 100vw"
-                priority={position === 0}
-                fit="contain"
-                placeholderLabel={productName}
-              />
-            </button>
-          ))}
+            }}
+          >
+            {slides.map((src, position) => (
+              <button
+                key={`${src ?? "placeholder"}-${position}`}
+                ref={(el) => {
+                  triggerRefs.current[position] = el;
+                }}
+                className="gallery-slide"
+                type="button"
+                disabled={!canZoom}
+                onClick={() => {
+                  if (canZoom) {
+                    setLightboxOpen(true);
+                  }
+                }}
+                aria-label={
+                  canZoom
+                    ? `View image ${position + 1} of ${slides.length} full screen`
+                    : altBase
+                }
+              >
+                <StoreImage
+                  src={src}
+                  alt={`${altBase} — image ${position + 1} of ${slides.length}`}
+                  sizes="(min-width: 960px) 760px, 100vw"
+                  priority={position === 0}
+                  fit="contain"
+                  placeholderLabel={productName}
+                />
+              </button>
+            ))}
+          </div>
+
+          {slides.length > 1 ? (
+            <>
+              <button
+                type="button"
+                className="gallery-nav-btn gallery-nav-prev"
+                aria-label="Previous image"
+                disabled={index === 0}
+                onClick={() => scrollTo(index - 1)}
+              >
+                <ChevronLeft size={18} strokeWidth={1.5} aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                className="gallery-nav-btn gallery-nav-next"
+                aria-label="Next image"
+                disabled={index >= slides.length - 1}
+                onClick={() => scrollTo(index + 1)}
+              >
+                <ChevronRight size={18} strokeWidth={1.5} aria-hidden="true" />
+              </button>
+            </>
+          ) : null}
+
+          {canZoom ? (
+            <span className="gallery-zoom-hint" aria-hidden="true">
+              <Maximize2 size={13} strokeWidth={1.5} />
+              <span>Zoom</span>
+            </span>
+          ) : null}
         </div>
 
         {slides.length > 1 ? (
           <>
-            <p className="gallery-counter" aria-hidden="true">
-              {index + 1} / {slides.length}
-            </p>
+            <div className="gallery-footer">
+              <p className="gallery-counter" aria-hidden="true">
+                {String(index + 1).padStart(2, "0")} /{" "}
+                {String(slides.length).padStart(2, "0")}
+              </p>
 
-            <div className="gallery-dots" role="tablist" aria-label="Choose image">
-              {slides.map((src, position) => (
-                <button
-                  key={`dot-${src ?? "placeholder"}-${position}`}
-                  type="button"
-                  role="tab"
-                  aria-selected={position === index}
-                  aria-label={`Show image ${position + 1}`}
-                  className={`gallery-dot${position === index ? " is-active" : ""}`}
-                  onClick={() => scrollTo(position)}
-                />
-              ))}
+              <div
+                className="gallery-dots"
+                role="tablist"
+                aria-label="Choose image"
+              >
+                {slides.map((src, position) => (
+                  <button
+                    key={`dot-${src ?? "placeholder"}-${position}`}
+                    type="button"
+                    role="tab"
+                    aria-selected={position === index}
+                    aria-label={`Show image ${position + 1}`}
+                    className={`gallery-dot${position === index ? " is-active" : ""}`}
+                    onClick={() => scrollTo(position)}
+                  />
+                ))}
+              </div>
             </div>
 
             <div className="gallery-thumbs">
@@ -132,7 +174,7 @@ export function ProductGallery({
                   onClick={() => scrollTo(position)}
                   aria-label={`Show image ${position + 1}`}
                 >
-                  <StoreImage src={src} alt="" sizes="64px" fit="cover" />
+                  <StoreImage src={src} alt="" sizes="88px" fit="contain" />
                 </button>
               ))}
             </div>
@@ -140,18 +182,20 @@ export function ProductGallery({
         ) : null}
       </section>
 
-      {lightboxOpen && canZoom ? (
-        <GalleryLightbox
-          images={images}
-          alt={altBase}
-          startIndex={index}
-          onClose={(finalIndex) => {
-            setLightboxOpen(false);
-            scrollTo(finalIndex);
-            triggerRefs.current[finalIndex]?.focus();
-          }}
-        />
-      ) : null}
+      <AnimatePresence>
+        {lightboxOpen && canZoom ? (
+          <GalleryLightbox
+            images={images}
+            alt={altBase}
+            startIndex={index}
+            onClose={(finalIndex) => {
+              setLightboxOpen(false);
+              scrollTo(finalIndex);
+              triggerRefs.current[finalIndex]?.focus();
+            }}
+          />
+        ) : null}
+      </AnimatePresence>
     </>
   );
 }
@@ -219,25 +263,54 @@ function GalleryLightbox({
   }, [index, move, onClose]);
 
   return (
-    <div
+    <motion.div
       className="lightbox"
       role="dialog"
       aria-modal="true"
       aria-label="Product image viewer"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.2, ease: LUXURY_EASE }}
     >
       <div className="lightbox-bar">
         <span className="lightbox-counter">
-          {index + 1} / {images.length}
+          {String(index + 1).padStart(2, "0")} /{" "}
+          {String(images.length).padStart(2, "0")}
         </span>
-        <button
-          className="lightbox-close"
-          ref={closeRef}
-          type="button"
-          onClick={() => onClose(index)}
-          aria-label="Close image viewer"
-        >
-          ×
-        </button>
+        <div className="lightbox-controls">
+          {images.length > 1 ? (
+            <>
+              <button
+                className="lightbox-close"
+                type="button"
+                disabled={index === 0}
+                onClick={() => move(-1)}
+                aria-label="Previous image"
+              >
+                <ChevronLeft size={18} strokeWidth={1.5} aria-hidden="true" />
+              </button>
+              <button
+                className="lightbox-close"
+                type="button"
+                disabled={index >= images.length - 1}
+                onClick={() => move(1)}
+                aria-label="Next image"
+              >
+                <ChevronRight size={18} strokeWidth={1.5} aria-hidden="true" />
+              </button>
+            </>
+          ) : null}
+          <button
+            className="lightbox-close"
+            ref={closeRef}
+            type="button"
+            onClick={() => onClose(index)}
+            aria-label="Close image viewer"
+          >
+            <X size={18} strokeWidth={1.5} aria-hidden="true" />
+          </button>
+        </div>
       </div>
 
       <div
@@ -261,6 +334,6 @@ function GalleryLightbox({
           </div>
         ))}
       </div>
-    </div>
+    </motion.div>
   );
 }

@@ -1,21 +1,29 @@
 "use client";
 
 import Link from "next/link";
+import { motion } from "motion/react";
 import { useCheckout } from "@/components/checkout/CheckoutProvider";
+import { LUXURY_EASE } from "@/components/storefront/StorefrontMotion";
 
 /**
- * Minimal, editorial monochrome Order Success view.
+ * Minimal, serene monochrome Order Success view.
  *
- * Explicit page-specific design exception to the Tripleo storefront template:
- * omits all visible order details (ID, status cards, delivery info, jersey
- * summary, and price breakdown) to present a serene luxury fashion-house
+ * Omits all visible order details (ID, status cards, delivery info, jersey
+ * summary, and price breakdown) to present an editorial luxury fashion-house
  * confirmation while preserving all underlying order persistence and tracking.
  */
 export function CheckoutSuccessView() {
   const { setConfirmedOrder } = useCheckout();
 
   return (
-    <div className="order-success" role="status" aria-live="polite">
+    <motion.div
+      className="order-success"
+      role="status"
+      aria-live="polite"
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.48, ease: LUXURY_EASE }}
+    >
       <div className="order-success-mark" aria-hidden="true">
         <svg
           className="order-success-svg"
@@ -23,21 +31,25 @@ export function CheckoutSuccessView() {
           fill="none"
           xmlns="http://www.w3.org/2000/svg"
         >
-          <circle
-            className="order-success-ring"
+          <motion.circle
             cx="36"
             cy="36"
             r="34"
             stroke="currentColor"
-            strokeWidth="1.5"
+            strokeWidth="1.25"
+            initial={{ pathLength: 0, opacity: 0.3 }}
+            animate={{ pathLength: 1, opacity: 1 }}
+            transition={{ duration: 0.65, ease: LUXURY_EASE }}
           />
-          <path
-            className="order-success-check"
+          <motion.path
             d="M23.5 36.8L32 45.2L49 27.8"
             stroke="currentColor"
-            strokeWidth="2.2"
+            strokeWidth="1.75"
             strokeLinecap="round"
             strokeLinejoin="round"
+            initial={{ pathLength: 0, opacity: 0 }}
+            animate={{ pathLength: 1, opacity: 1 }}
+            transition={{ duration: 0.42, delay: 0.32, ease: LUXURY_EASE }}
           />
         </svg>
       </div>
@@ -75,6 +87,6 @@ export function CheckoutSuccessView() {
           Continue Shopping
         </Link>
       </div>
-    </div>
+    </motion.div>
   );
 }

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { ArrowRight, Check, Minus, Plus } from "lucide-react";
 import { useCart } from "@/components/CartProvider";
 import { SizeChartModal } from "@/components/storefront/SizeChartModal";
 import { UniversitySwitchModal } from "@/components/storefront/UniversitySwitchModal";
@@ -115,27 +116,30 @@ export function ProductPurchasePanel({
   return (
     <>
       <div className="detail-body">
-        <p className="eyebrow">
-          {university.nameEn} · {collection.name}
-        </p>
-        <h1 className="display-lg detail-title">{product.name}</h1>
-        <p className="detail-name">{product.color}</p>
-        {product.description ? (
-          <p className="body-sm flush-bottom">{product.description}</p>
-        ) : null}
-
-        <p className="detail-price" aria-live="polite">
-          {formatThb(activePrice.unitPriceThb)}
-        </p>
-        {activePrice.sizeSurchargeThb > 0 && selectedSize ? (
-          <p className="price-note">
-            {`${formatThb(activePrice.basePriceThb)} + ${formatThb(activePrice.sizeSurchargeThb)} for ${selectedSize}`}
+        <div style={{ display: "grid", gap: "10px" }}>
+          <h1 className="detail-title">{product.name}</h1>
+          <p className="detail-name">
+            {product.color} — {collection.name}
           </p>
-        ) : null}
+          {product.description ? (
+            <p className="sf-lede">{product.description}</p>
+          ) : null}
+        </div>
+
+        <div className="detail-price-block">
+          <p className="detail-price" aria-live="polite">
+            {formatThb(activePrice.unitPriceThb)}
+          </p>
+          {activePrice.sizeSurchargeThb > 0 && selectedSize ? (
+            <p className="price-note">
+              {`${formatThb(activePrice.basePriceThb)} + ${formatThb(activePrice.sizeSurchargeThb)} for ${selectedSize}`}
+            </p>
+          ) : null}
+        </div>
 
         {!purchasable ? (
-          <div className="form-notice is-warn" role="status" style={{ marginTop: "12px" }}>
-            <p className="th-helper flush-bottom">
+          <div className="form-notice is-warn" role="status">
+            <p className="flush-bottom" style={{ margin: 0 }}>
               คอลเลกชันนี้ปิดรับพรีออเดอร์แล้ว ไม่สามารถเพิ่มลงตะกร้าได้
             </p>
           </div>
@@ -197,25 +201,16 @@ export function ProductPurchasePanel({
               );
             })}
           </div>
-
-          <p className="size-note">
-            รวมสกรีนชื่อและหมายเลขทุกตัว (กรอกแยกทีละตัวในขั้นตอนถัดไป) · ค่าจัดส่งตัวแรก{" "}
-            {formatThb(rules.shippingRates.firstItemThb)} ตัวถัดไปตัวละ{" "}
-            {formatThb(rules.shippingRates.additionalItemThb)}
-            {rules.quantityDiscount.enabled &&
-            rules.quantityDiscount.fixedDiscountThb > 0
-              ? ` · สั่งครบ ${rules.quantityDiscount.minQuantity} ตัว ลด ${formatThb(rules.quantityDiscount.fixedDiscountThb)}`
-              : ""}
-            {rules.maxOrderQuantity !== null
-              ? ` · สูงสุด ${rules.maxOrderQuantity} ตัว/ออเดอร์`
-              : ""}
-          </p>
         </div>
 
         {purchasable ? (
-          <div className="detail-field detail-qty-row">
+          <div className="detail-qty-row">
             <span className="qty-label">Quantity</span>
-            <div className="qty" role="group" aria-label={`Quantity for ${product.name}`}>
+            <div
+              className="qty"
+              role="group"
+              aria-label={`Quantity for ${product.name}`}
+            >
               <button
                 className="qty-btn"
                 type="button"
@@ -227,7 +222,7 @@ export function ProductPurchasePanel({
                 }}
                 aria-label="Decrease quantity"
               >
-                −
+                <Minus size={14} strokeWidth={1.5} aria-hidden="true" />
               </button>
               <input
                 className="qty-input"
@@ -263,84 +258,140 @@ export function ProductPurchasePanel({
                 }}
                 aria-label="Increase quantity"
               >
-                +
+                <Plus size={14} strokeWidth={1.5} aria-hidden="true" />
               </button>
             </div>
           </div>
         ) : null}
 
         {errorMessage ? (
-          <p className="form-alert" role="alert" style={{ marginTop: "12px" }}>
+          <p className="form-alert" role="alert">
             {errorMessage}
           </p>
         ) : null}
-      </div>
 
-      {purchasable ? (
-        <div className="action-bar">
-          <div className="action-bar-inner">
-            <dl className="action-bar-total">
-              <dt>
-                {selectedSize
-                  ? quantity > 1
-                    ? `${quantity} × ${selectedSize}`
-                    : selectedSize
-                  : "Total"}
-              </dt>
-              <dd>{formatThb(lineTotalThb)}</dd>
-            </dl>
-
-            <div className="action-bar-row">
-              {added ? (
-                <>
-                  <button
-                    className="btn btn-secondary"
-                    type="button"
-                    onClick={() => commitAdd(false)}
-                  >
-                    Add more
-                  </button>
-                  <Link className="btn btn-primary" href="/cart">
-                    View cart
-                  </Link>
-                </>
-              ) : (
+        <div className="detail-desktop-cta">
+          {purchasable ? (
+            added ? (
+              <>
+                <Link className="btn btn-primary btn-block" href="/cart">
+                  <span>View Bag</span>
+                  <ArrowRight size={15} strokeWidth={1.5} aria-hidden="true" />
+                </Link>
                 <button
-                  className="btn btn-primary"
+                  className="btn btn-secondary btn-block"
                   type="button"
-                  disabled={!selectedSize}
                   onClick={() => commitAdd(false)}
                 >
-                  Add to cart
+                  Add Another ({formatThb(lineTotalThb)})
                 </button>
-              )}
-            </div>
-          </div>
-
-          {added ? (
-            <p className="detail-added" role="status">
-              เพิ่มลงตะกร้าเรียบร้อยแล้ว
-            </p>
-          ) : null}
-        </div>
-      ) : (
-        <div className="action-bar">
-          <div className="action-bar-inner">
-            <dl className="action-bar-total">
-              <dt>Status</dt>
-              <dd>ปิดรับพรีออเดอร์</dd>
-            </dl>
-            <div className="action-bar-row">
-              <Link
-                className="btn btn-secondary is-thai"
-                href={`/shop/${university.slug}`}
+                <p className="detail-added" role="status">
+                  <Check size={15} strokeWidth={1.75} aria-hidden="true" />
+                  <span>เพิ่มลงตะกร้าเรียบร้อยแล้ว</span>
+                </p>
+              </>
+            ) : (
+              <button
+                className="btn btn-primary btn-block"
+                type="button"
+                disabled={!selectedSize}
+                onClick={() => commitAdd(false)}
               >
-                กลับไปดูคอลเลกชันอื่น
-              </Link>
+                Add to Bag — {formatThb(lineTotalThb)}
+              </button>
+            )
+          ) : (
+            <Link
+              className="btn btn-secondary btn-block is-thai"
+              href={`/shop/${university.slug}`}
+            >
+              กลับไปดูคอลเลกชันอื่น
+            </Link>
+          )}
+        </div>
+
+        <ul className="detail-specs">
+          <li>
+            รวมสกรีนชื่อและหมายเลขทุกตัว (กรอกแยกทีละตัวในขั้นตอนถัดไป)
+          </li>
+          <li>
+            ค่าจัดส่งตัวแรก {formatThb(rules.shippingRates.firstItemThb)}{" "}
+            ตัวถัดไปตัวละ {formatThb(rules.shippingRates.additionalItemThb)}
+          </li>
+          {rules.quantityDiscount.enabled &&
+          rules.quantityDiscount.fixedDiscountThb > 0 ? (
+            <li>
+              สั่งครบ {rules.quantityDiscount.minQuantity} ตัว รับส่วนลด{" "}
+              {formatThb(rules.quantityDiscount.fixedDiscountThb)}
+            </li>
+          ) : null}
+          {rules.maxOrderQuantity !== null ? (
+            <li>จำกัดสูงสุด {rules.maxOrderQuantity} ตัวต่อคำสั่งซื้อ</li>
+          ) : null}
+        </ul>
+      </div>
+
+      <div className="detail-mobile-bar">
+        {purchasable ? (
+          <div className="action-bar">
+            <div className="action-bar-inner">
+              <dl className="action-bar-total">
+                <dt>
+                  {selectedSize
+                    ? quantity > 1
+                      ? `${quantity} × ${selectedSize}`
+                      : `Size ${selectedSize}`
+                    : "Total"}
+                </dt>
+                <dd>{formatThb(lineTotalThb)}</dd>
+              </dl>
+
+              <div className="action-bar-row">
+                {added ? (
+                  <>
+                    <button
+                      className="btn btn-secondary"
+                      type="button"
+                      onClick={() => commitAdd(false)}
+                    >
+                      Add More
+                    </button>
+                    <Link className="btn btn-primary" href="/cart">
+                      View Bag
+                    </Link>
+                  </>
+                ) : (
+                  <button
+                    className="btn btn-primary"
+                    type="button"
+                    disabled={!selectedSize}
+                    onClick={() => commitAdd(false)}
+                  >
+                    Add to Bag
+                  </button>
+                )}
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        ) : (
+          <div className="action-bar">
+            <div className="action-bar-inner">
+              <dl className="action-bar-total">
+                <dt>Status</dt>
+                <dd>ปิดรับพรีออเดอร์</dd>
+              </dl>
+              <div className="action-bar-row">
+                <Link
+                  className="btn btn-secondary is-thai"
+                  href={`/shop/${university.slug}`}
+                >
+                  กลับไปดูคอลเลกชันอื่น
+                </Link>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
 
       {pendingSwitchConfirm && cart.university ? (
         <UniversitySwitchModal
