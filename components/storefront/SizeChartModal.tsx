@@ -1,10 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import { Ruler, X } from "lucide-react";
 import { StoreImage } from "@/components/StoreImage";
-import { LUXURY_EASE } from "@/components/storefront/StorefrontMotion";
+import {
+  EXIT_EASE,
+  LUXURY_EASE
+} from "@/components/storefront/StorefrontMotion";
 import type { SizeSurchargeMap } from "@/lib/domain/catalog";
 import { JERSEY_SIZES } from "@/lib/domain/sizes";
 import { formatThb } from "@/lib/format";
@@ -76,27 +79,34 @@ export function SizeChartModal({
 
       <AnimatePresence>
         {open ? (
-          <motion.div
+          <m.div
             className="store-dialog-backdrop"
             role="dialog"
             aria-modal="true"
             aria-labelledby="size-chart-title"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.2, ease: LUXURY_EASE }}
+            exit={{
+              opacity: 0,
+              transition: { duration: 0.16, ease: EXIT_EASE }
+            }}
+            transition={{ duration: 0.22, ease: LUXURY_EASE }}
             onClick={(event) => {
               if (event.target === event.currentTarget) {
                 closeModal();
               }
             }}
           >
-            <motion.div
+            <m.div
               className="size-chart-dialog"
-              initial={{ opacity: 0, y: 12 }}
+              initial={{ opacity: 0, y: 18 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: 8 }}
-              transition={{ duration: 0.24, ease: LUXURY_EASE }}
+              exit={{
+                opacity: 0,
+                y: 12,
+                transition: { duration: 0.18, ease: EXIT_EASE }
+              }}
+              transition={{ duration: 0.3, ease: LUXURY_EASE }}
             >
               <header className="size-chart-header">
                 <div>
@@ -155,8 +165,8 @@ export function SizeChartModal({
                   Done
                 </button>
               </footer>
-            </motion.div>
-          </motion.div>
+            </m.div>
+          </m.div>
         ) : null}
       </AnimatePresence>
     </>

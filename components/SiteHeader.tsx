@@ -3,11 +3,14 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AnimatePresence, motion } from "motion/react";
-import { ArrowLeft, ChevronDown, Menu, X } from "lucide-react";
+import { AnimatePresence, m } from "motion/react";
+import { ArrowLeft, ChevronDown, X } from "lucide-react";
 import { BrandLogo } from "@/components/BrandLogo";
 import { HeaderCartLink } from "@/components/HeaderCartLink";
-import { LUXURY_EASE } from "@/components/storefront/StorefrontMotion";
+import {
+  EXIT_EASE,
+  LUXURY_EASE
+} from "@/components/storefront/StorefrontMotion";
 import { BRAND } from "@/lib/domain/brand";
 import { formatEditorialTitle } from "@/lib/storefront/color-swatch";
 import type { StoreNavigationData } from "@/lib/storefront/types";
@@ -28,6 +31,7 @@ export function SiteHeader({
   const pathname = usePathname();
   const [mobileOpenAtPath, setMobileOpenAtPath] = useState<string | null>(null);
   const [campusOpenAtPath, setCampusOpenAtPath] = useState<string | null>(null);
+  const [scrolled, setScrolled] = useState(false);
 
   const mobileMenuOpen = mobileOpenAtPath === pathname;
   const campusMenuOpen = campusOpenAtPath === pathname;
@@ -56,6 +60,17 @@ export function SiteHeader({
 
   const currentUniversity =
     universities.find((u) => u.slug === activeUniversitySlug) ?? null;
+
+  // Passive scroll listener for subtle header elevation once scrolled past top.
+  useEffect(() => {
+    const onScroll = () => {
+      const next = window.scrollY > 10;
+      setScrolled((prev) => (prev === next ? prev : next));
+    };
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
   // Close desktop campus menu on outside click or Escape.
   useEffect(() => {
@@ -114,9 +129,10 @@ export function SiteHeader({
     <>
       <header
         className={`site-header${minimalCheckout ? " is-minimal" : ""}`}
+        data-scrolled={scrolled ? "true" : "false"}
       >
         <div className="site-header-inner">
-          {/* Left slot: Mobile menu / Desktop shop navigation */}
+          {/* Left slot: Mobile morphing menu / Desktop shop navigation */}
           <div className="header-slot header-slot-left">
             {minimalCheckout ? (
               <Link href="/" className="nav-link nav-back-link">
@@ -128,12 +144,16 @@ export function SiteHeader({
                 <button
                   type="button"
                   className="nav-menu-trigger"
-                  aria-label="Open menu"
+                  aria-label={mobileMenuOpen ? "Close menu" : "Open menu"}
                   aria-expanded={mobileMenuOpen}
                   aria-controls="storefront-mobile-menu"
-                  onClick={() => setMobileMenuOpen(true)}
+                  onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
                 >
-                  <Menu size={19} strokeWidth={1.5} aria-hidden="true" />
+                  <span
+                    className="nav-menu-bars"
+                    data-open={mobileMenuOpen ? "true" : "false"}
+                    aria-hidden="true"
+                  />
                 </button>
 
                 <nav
@@ -174,14 +194,24 @@ export function SiteHeader({
 
                       <AnimatePresence>
                         {campusMenuOpen ? (
-                          <motion.div
+                          <m.div
                             className="nav-popover"
                             role="region"
                             aria-label="Universities and collections"
-                            initial={{ opacity: 0, y: 6 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            exit={{ opacity: 0, y: 4 }}
-                            transition={{ duration: 0.18, ease: LUXURY_EASE }}
+                            initial={{
+                              opacity: 0,
+                              clipPath: "inset(0 0 100% 0)"
+                            }}
+                            animate={{
+                              opacity: 1,
+                              clipPath: "inset(0 0 0% 0)"
+                            }}
+                            exit={{
+                              opacity: 0,
+                              clipPath: "inset(0 0 100% 0)",
+                              transition: { duration: 0.18, ease: EXIT_EASE }
+                            }}
+                            transition={{ duration: 0.3, ease: LUXURY_EASE }}
                           >
                             <div className="nav-popover-list">
                               {universities.map((uni) => {
@@ -232,7 +262,7 @@ export function SiteHeader({
                                 );
                               })}
                             </div>
-                          </motion.div>
+                          </m.div>
                         ) : null}
                       </AnimatePresence>
                     </div>
@@ -289,7 +319,7 @@ export function SiteHeader({
       {/* Mobile Navigation Drawer */}
       <AnimatePresence>
         {mobileMenuOpen ? (
-          <motion.div
+          <m.div
             id="storefront-mobile-menu"
             className="mobile-nav-backdrop"
             role="dialog"
@@ -297,20 +327,26 @@ export function SiteHeader({
             aria-label="Storefront navigation menu"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.2, ease: LUXURY_EASE }}
+            exit={{
+              opacity: 0,
+              transition: { duration: 0.18, ease: EXIT_EASE }
+            }}
+            transition={{ duration: 0.24, ease: LUXURY_EASE }}
             onClick={(event) => {
               if (event.target === event.currentTarget) {
                 setMobileMenuOpen(false);
               }
             }}
           >
-            <motion.nav
+            <m.nav
               className="mobile-nav-drawer"
               initial={{ x: "-100%" }}
               animate={{ x: 0 }}
-              exit={{ x: "-100%" }}
-              transition={{ duration: 0.28, ease: LUXURY_EASE }}
+              exit={{
+                x: "-100%",
+                transition: { duration: 0.22, ease: EXIT_EASE }
+              }}
+              transition={{ duration: 0.34, ease: LUXURY_EASE }}
             >
               <div className="mobile-nav-head">
                 <span className="mobile-nav-brand">{BRAND.wordmark}</span>
@@ -338,8 +374,18 @@ export function SiteHeader({
                   <div className="mobile-nav-section">
                     <p className="mobile-nav-heading">Universities</p>
                     <div className="mobile-nav-universities">
-                      {universities.map((uni) => (
-                        <div key={uni.id} className="mobile-nav-uni-block">
+                      {universities.map((uni, index) => (
+                        <m.div
+                          key={uni.id}
+                          className="mobile-nav-uni-block"
+                          initial={{ opacity: 0, x: -10 }}
+                          animate={{ opacity: 1, x: 0 }}
+                          transition={{
+                            duration: 0.3,
+                            delay: Math.min(index * 0.045, 0.18),
+                            ease: LUXURY_EASE
+                          }}
+                        >
                           <Link
                             href={`/shop/${uni.slug}`}
                             className="mobile-nav-uni-link"
@@ -372,7 +418,7 @@ export function SiteHeader({
                               ))}
                             </div>
                           ) : null}
-                        </div>
+                        </m.div>
                       ))}
                     </div>
                   </div>
@@ -402,8 +448,8 @@ export function SiteHeader({
                   </div>
                 </div>
               </div>
-            </motion.nav>
-          </motion.div>
+            </m.nav>
+          </m.div>
         ) : null}
       </AnimatePresence>
     </>

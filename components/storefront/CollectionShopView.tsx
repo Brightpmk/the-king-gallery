@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect } from "react";
-import { motion } from "motion/react";
+import { m } from "motion/react";
 import { Shirt } from "lucide-react";
 import { useBagDrawer } from "@/components/BagDrawerProvider";
 import { CampusSwitchNotice } from "@/components/storefront/CampusSwitchNotice";
@@ -60,10 +60,10 @@ export function CollectionShopView({ view, rules }: CollectionShopViewProps) {
                   <span className="collection-tab-closed">Closed</span>
                 ) : null}
                 {isCurrent ? (
-                  <motion.span
+                  <m.span
                     layoutId="collection-tab-indicator"
                     className="collection-tab-indicator"
-                    transition={{ duration: 0.28, ease: LUXURY_EASE }}
+                    transition={{ duration: 0.3, ease: LUXURY_EASE }}
                   />
                 ) : null}
               </Link>

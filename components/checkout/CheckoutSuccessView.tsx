@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { motion } from "motion/react";
+import { m } from "motion/react";
 import { useCheckout } from "@/components/checkout/CheckoutProvider";
 import { LUXURY_EASE } from "@/components/storefront/StorefrontMotion";
 
@@ -16,11 +16,11 @@ export function CheckoutSuccessView() {
   const { setConfirmedOrder } = useCheckout();
 
   return (
-    <motion.div
+    <m.div
       className="order-success"
       role="status"
       aria-live="polite"
-      initial={{ opacity: 0, y: 10 }}
+      initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.48, ease: LUXURY_EASE }}
     >
@@ -31,7 +31,7 @@ export function CheckoutSuccessView() {
           fill="none"
           xmlns="http://www.w3.org/2000/svg"
         >
-          <motion.circle
+          <m.circle
             cx="36"
             cy="36"
             r="34"
@@ -41,7 +41,7 @@ export function CheckoutSuccessView() {
             animate={{ pathLength: 1, opacity: 1 }}
             transition={{ duration: 0.65, ease: LUXURY_EASE }}
           />
-          <motion.path
+          <m.path
             d="M23.5 36.8L32 45.2L49 27.8"
             stroke="currentColor"
             strokeWidth="1.75"
@@ -87,6 +87,6 @@ export function CheckoutSuccessView() {
           Continue Shopping
         </Link>
       </div>
-    </motion.div>
+    </m.div>
   );
 }

@@ -2,12 +2,16 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import { Minus, Plus, X } from "lucide-react";
 import { useBagDrawer } from "@/components/BagDrawerProvider";
 import { useCart } from "@/components/CartProvider";
 import { StoreImage } from "@/components/StoreImage";
-import { LUXURY_EASE } from "@/components/storefront/StorefrontMotion";
+import {
+  AnimatedValue,
+  EXIT_EASE,
+  LUXURY_EASE
+} from "@/components/storefront/StorefrontMotion";
 import { UniversitySwitchModal } from "@/components/storefront/UniversitySwitchModal";
 import { checkOrderQuantityBounds } from "@/lib/domain/cart";
 import type { SizeSurchargeMap } from "@/lib/domain/catalog";
@@ -166,27 +170,34 @@ export function QuickAddModal({
     <>
       <AnimatePresence>
         {open ? (
-          <motion.div
+          <m.div
             className="store-dialog-backdrop"
             role="dialog"
             aria-modal="true"
             aria-labelledby="quick-add-title"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.2, ease: LUXURY_EASE }}
+            exit={{
+              opacity: 0,
+              transition: { duration: 0.18, ease: EXIT_EASE }
+            }}
+            transition={{ duration: 0.22, ease: LUXURY_EASE }}
             onClick={(event) => {
               if (event.target === event.currentTarget) {
                 handleClose();
               }
             }}
           >
-            <motion.div
+            <m.div
               className="quick-add-dialog"
-              initial={{ opacity: 0, y: 16 }}
+              initial={{ opacity: 0, y: 36 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: 12 }}
-              transition={{ duration: 0.24, ease: LUXURY_EASE }}
+              exit={{
+                opacity: 0,
+                y: 28,
+                transition: { duration: 0.2, ease: EXIT_EASE }
+              }}
+              transition={{ duration: 0.32, ease: LUXURY_EASE }}
             >
               <header className="quick-add-head">
                 <div className="quick-add-preview">
@@ -212,10 +223,11 @@ export function QuickAddModal({
                       {formatEditorialTitle(product.name)}
                     </h2>
                     <p className="quick-add-sub">
-                      {collection.name} · {formatEditorialTitle(university.nameEn)}
+                      {collection.name} ·{" "}
+                      {formatEditorialTitle(university.nameEn)}
                     </p>
                     <p className="quick-add-price" aria-live="polite">
-                      {formatThb(activePrice.unitPriceThb)}
+                      <AnimatedValue value={formatThb(activePrice.unitPriceThb)} />
                       {activePrice.sizeSurchargeThb > 0 ? (
                         <span className="quick-add-fee">
                           {` (+${formatThb(activePrice.sizeSurchargeThb)} ${selectedSize})`}
@@ -323,13 +335,13 @@ export function QuickAddModal({
                 <Link
                   href={`/products/${encodeURIComponent(product.productId)}`}
                   className="quick-add-detail-link"
-                  onClick={onClose}
+                  onClick={handleClose}
                 >
                   ดูรายละเอียดสินค้า รูปเต็ม และเปลี่ยนมหาวิทยาลัย
                 </Link>
               </footer>
-            </motion.div>
-          </motion.div>
+            </m.div>
+          </m.div>
         ) : null}
       </AnimatePresence>
 

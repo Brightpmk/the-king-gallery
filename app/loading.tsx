@@ -7,6 +7,7 @@ export default function RootLoading() {
       <SiteHeader />
 
       <main id="main-content" className="site-main" aria-busy="true">
+        <span className="kg-loading-rule" aria-hidden="true" />
         <span className="sr-only">กำลังโหลดแคตตาล็อก...</span>
         <div className="content-container">
           <section className="catalog-page-section">

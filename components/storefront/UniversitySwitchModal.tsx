@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { motion } from "motion/react";
+import { m } from "motion/react";
 import { X } from "lucide-react";
 import { LUXURY_EASE } from "@/components/storefront/StorefrontMotion";
 
@@ -37,25 +37,25 @@ export function UniversitySwitchModal({
   }, [onCancel]);
 
   return (
-    <motion.div
+    <m.div
       className="store-dialog-backdrop"
       role="dialog"
       aria-modal="true"
       aria-labelledby="uni-switch-title"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
-      transition={{ duration: 0.18, ease: LUXURY_EASE }}
+      transition={{ duration: 0.2, ease: LUXURY_EASE }}
       onClick={(event) => {
         if (event.target === event.currentTarget) {
           onCancel();
         }
       }}
     >
-      <motion.div
+      <m.div
         className="size-chart-dialog confirm-dialog"
-        initial={{ opacity: 0, y: 12 }}
+        initial={{ opacity: 0, y: 16 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.24, ease: LUXURY_EASE }}
+        transition={{ duration: 0.28, ease: LUXURY_EASE }}
       >
         <header className="size-chart-header">
           <div>
@@ -103,7 +103,7 @@ export function UniversitySwitchModal({
             {confirmLabel}
           </button>
         </footer>
-      </motion.div>
-    </motion.div>
+      </m.div>
+    </m.div>
   );
 }

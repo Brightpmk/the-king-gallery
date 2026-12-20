@@ -2,12 +2,18 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { ArrowUpRight, ChevronDown, Minus, Plus } from "lucide-react";
+import { m } from "motion/react";
+import { ArrowUpRight, Minus, Plus } from "lucide-react";
 import { useBagDrawer } from "@/components/BagDrawerProvider";
 import { useCart } from "@/components/CartProvider";
 import { StoreImage } from "@/components/StoreImage";
 import { ProductGallery } from "@/components/storefront/ProductGallery";
 import { SizeChartModal } from "@/components/storefront/SizeChartModal";
+import {
+  AnimatedValue,
+  EditorialAccordion,
+  LUXURY_EASE
+} from "@/components/storefront/StorefrontMotion";
 import { UniversitySwitchModal } from "@/components/storefront/UniversitySwitchModal";
 import { checkOrderQuantityBounds } from "@/lib/domain/cart";
 import { calculateJerseyPrice } from "@/lib/domain/pricing";
@@ -210,7 +216,7 @@ export function ProductDetailAtelier({
 
           <div className="pdp-atelier-rail">
             <div className="pdp-atelier-sticky">
-              {/* Heading & live unit price */}
+              {/* Heading & live animated unit price */}
               <div className="pdp-head">
                 <h1 className="pdp-title">{displayTitle}</h1>
                 <p className="pdp-subtitle">
@@ -219,7 +225,7 @@ export function ProductDetailAtelier({
 
                 <div className="pdp-price-row">
                   <p className="pdp-price" aria-live="polite">
-                    {formatThb(activePrice.unitPriceThb)}
+                    <AnimatedValue value={formatThb(activePrice.unitPriceThb)} />
                   </p>
                   {activePrice.sizeSurchargeThb > 0 && selectedSize ? (
                     <span className="pdp-price-breakdown">
@@ -251,7 +257,7 @@ export function ProductDetailAtelier({
                 </div>
               ) : null}
 
-              {/* Colorway Selector (Consolidated Variants — 0ms instant switch) */}
+              {/* Colorway Selector (Consolidated Variants — 0ms instant switch + shared ring) */}
               {colorways.length > 1 ? (
                 <div className="pdp-option-block">
                   <div className="pdp-option-head">
@@ -286,21 +292,32 @@ export function ProductDetailAtelier({
                             title={itemTitle}
                             onClick={() => handleSelectColorway(item)}
                           >
-                            {item.coverImageUrl ? (
-                              <StoreImage
-                                src={item.coverImageUrl}
-                                alt=""
-                                sizes="64px"
-                                fit="cover"
-                              />
-                            ) : (
-                              <span
-                                className="swatch-disc is-md"
-                                style={{ backgroundColor: sw.hex }}
-                                data-light={sw.isLight ? "true" : "false"}
+                            <span className="pdp-swatch-crop">
+                              {item.coverImageUrl ? (
+                                <StoreImage
+                                  src={item.coverImageUrl}
+                                  alt=""
+                                  sizes="72px"
+                                  fit="cover"
+                                  className="pdp-swatch-img"
+                                />
+                              ) : (
+                                <span
+                                  className="swatch-disc is-md"
+                                  style={{ backgroundColor: sw.hex }}
+                                  data-light={sw.isLight ? "true" : "false"}
+                                  aria-hidden="true"
+                                />
+                              )}
+                            </span>
+                            {isSelected ? (
+                              <m.span
+                                layoutId="pdp-swatch-ring"
+                                className="pdp-swatch-ring"
+                                transition={{ duration: 0.26, ease: LUXURY_EASE }}
                                 aria-hidden="true"
                               />
-                            )}
+                            ) : null}
                           </button>
                         );
                       })}
@@ -511,7 +528,8 @@ export function ProductDetailAtelier({
                       disabled={!selectedSize}
                       onClick={() => commitAdd(false)}
                     >
-                      Add to Bag — {formatThb(lineTotalThb)}
+                      <span>Add to Bag —</span>
+                      <AnimatedValue value={formatThb(lineTotalThb)} />
                     </button>
                   </div>
                 ) : (
@@ -525,98 +543,54 @@ export function ProductDetailAtelier({
                 )}
               </div>
 
-              {/* Quiet Factual Detail Accordions */}
+              {/* Smooth Editorial Detail Accordions */}
               <div className="pdp-accordions">
                 {activeProduct.description || collection.description ? (
-                  <details className="pdp-accordion" open>
-                    <summary className="pdp-accordion-summary">
-                      <span>Description</span>
-                      <ChevronDown
-                        size={15}
-                        strokeWidth={1.5}
-                        className="pdp-accordion-icon"
-                        aria-hidden="true"
-                      />
-                    </summary>
-                    <div className="pdp-accordion-body">
-                      <p>
-                        {activeProduct.description ?? collection.description}
-                      </p>
-                    </div>
-                  </details>
+                  <EditorialAccordion title="Description" defaultOpen>
+                    <p>
+                      {activeProduct.description ?? collection.description}
+                    </p>
+                  </EditorialAccordion>
                 ) : null}
 
-                <details className="pdp-accordion" open>
-                  <summary className="pdp-accordion-summary">
-                    <span>Personalization Included</span>
-                    <ChevronDown
-                      size={15}
-                      strokeWidth={1.5}
-                      className="pdp-accordion-icon"
-                      aria-hidden="true"
-                    />
-                  </summary>
-                  <div className="pdp-accordion-body">
-                    <p>
-                      ราคานี้รวมบริการสกรีนชื่อภาษาอังกฤษ (A–Z / 0–9 สูงสุด 15
-                      ตัวอักษร) และหมายเลขตามต้องการสำหรับเสื้อทุกตัว
-                      โดยระบบจะให้ระบุรายละเอียดแยกทีละตัวในขั้นตอนสั่งซื้อ
-                    </p>
-                  </div>
-                </details>
+                <EditorialAccordion title="Personalization Included" defaultOpen>
+                  <p>
+                    ราคานี้รวมบริการสกรีนชื่อภาษาอังกฤษ (A–Z / 0–9 สูงสุด 15
+                    ตัวอักษร) และหมายเลขตามต้องการสำหรับเสื้อทุกตัว
+                    โดยระบบจะให้ระบุรายละเอียดแยกทีละตัวในขั้นตอนสั่งซื้อ
+                  </p>
+                </EditorialAccordion>
 
-                <details className="pdp-accordion">
-                  <summary className="pdp-accordion-summary">
-                    <span>Shipping &amp; Campus Pickup</span>
-                    <ChevronDown
-                      size={15}
-                      strokeWidth={1.5}
-                      className="pdp-accordion-icon"
-                      aria-hidden="true"
-                    />
-                  </summary>
-                  <div className="pdp-accordion-body">
+                <EditorialAccordion title="Shipping & Campus Pickup">
+                  <p>
+                    จัดส่งพัสดุตัวแรก{" "}
+                    {formatThb(rules.shippingRates.firstItemThb)} ตัวถัดไปตัวละ{" "}
+                    {formatThb(rules.shippingRates.additionalItemThb)}
+                  </p>
+                  {pickupPoints.length > 0 ? (
                     <p>
-                      จัดส่งพัสดุตัวแรก{" "}
-                      {formatThb(rules.shippingRates.firstItemThb)} ตัวถัดไปตัวละ{" "}
-                      {formatThb(rules.shippingRates.additionalItemThb)}
+                      รับสินค้าด้วยตนเอง (ฟรี) ที่{" "}
+                      {pickupPoints.map((p) => p.label).join(", ")}
                     </p>
-                    {pickupPoints.length > 0 ? (
-                      <p>
-                        รับสินค้าด้วยตนเอง (ฟรี) ที่{" "}
-                        {pickupPoints.map((p) => p.label).join(", ")}
-                      </p>
-                    ) : null}
-                    {rules.maxOrderQuantity !== null ? (
-                      <p>
-                        จำกัดจำนวนสั่งซื้อสูงสุด {rules.maxOrderQuantity}{" "}
-                        ตัวต่อคำสั่งซื้อ
-                      </p>
-                    ) : null}
-                  </div>
-                </details>
+                  ) : null}
+                  {rules.maxOrderQuantity !== null ? (
+                    <p>
+                      จำกัดจำนวนสั่งซื้อสูงสุด {rules.maxOrderQuantity}{" "}
+                      ตัวต่อคำสั่งซื้อ
+                    </p>
+                  ) : null}
+                </EditorialAccordion>
 
                 {rules.quantityDiscount.enabled &&
                 rules.quantityDiscount.fixedDiscountThb > 0 ? (
-                  <details className="pdp-accordion">
-                    <summary className="pdp-accordion-summary">
-                      <span>Quantity Discount</span>
-                      <ChevronDown
-                        size={15}
-                        strokeWidth={1.5}
-                        className="pdp-accordion-icon"
-                        aria-hidden="true"
-                      />
-                    </summary>
-                    <div className="pdp-accordion-body">
-                      <p>
-                        สั่งซื้อรวมกันตั้งแต่ {rules.quantityDiscount.minQuantity}{" "}
-                        ตัวขึ้นไปต่อคำสั่งซื้อ (คละคอลเลกชันในมหาวิทยาลัยเดียวกันได้)
-                        รับส่วนลดทันที{" "}
-                        {formatThb(rules.quantityDiscount.fixedDiscountThb)}
-                      </p>
-                    </div>
-                  </details>
+                  <EditorialAccordion title="Quantity Discount">
+                    <p>
+                      สั่งซื้อรวมกันตั้งแต่ {rules.quantityDiscount.minQuantity}{" "}
+                      ตัวขึ้นไปต่อคำสั่งซื้อ (คละคอลเลกชันในมหาวิทยาลัยเดียวกันได้)
+                      รับส่วนลดทันที{" "}
+                      {formatThb(rules.quantityDiscount.fixedDiscountThb)}
+                    </p>
+                  </EditorialAccordion>
                 ) : null}
               </div>
             </div>

@@ -2,9 +2,11 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { AnimatePresence, m } from "motion/react";
 import { ShoppingBag } from "lucide-react";
 import { useBagDrawer } from "@/components/BagDrawerProvider";
 import { useCart } from "@/components/CartProvider";
+import { LUXURY_EASE } from "@/components/storefront/StorefrontMotion";
 
 export function HeaderCartLink() {
   const pathname = usePathname();
@@ -15,6 +17,24 @@ export function HeaderCartLink() {
   const isCartOrCheckout =
     pathname === "/cart" || pathname.startsWith("/checkout");
   const label = count === 1 ? "Bag, 1 item" : `Bag, ${count} items`;
+
+  const badge = (
+    <AnimatePresence mode="popLayout" initial={false}>
+      {count > 0 ? (
+        <m.span
+          key={count}
+          className="nav-bag-count"
+          aria-hidden="true"
+          initial={{ scale: 0.72, opacity: 0.4 }}
+          animate={{ scale: 1, opacity: 1 }}
+          exit={{ scale: 0.6, opacity: 0 }}
+          transition={{ duration: 0.24, ease: LUXURY_EASE }}
+        >
+          {count > 99 ? "99+" : count}
+        </m.span>
+      ) : null}
+    </AnimatePresence>
+  );
 
   if (isCartOrCheckout) {
     return (
@@ -27,11 +47,7 @@ export function HeaderCartLink() {
       >
         <ShoppingBag size={17} strokeWidth={1.45} aria-hidden="true" />
         <span className="nav-bag-label">Bag</span>
-        {count > 0 ? (
-          <span className="nav-bag-count" aria-hidden="true">
-            {count > 99 ? "99+" : count}
-          </span>
-        ) : null}
+        {badge}
       </Link>
     );
   }
@@ -46,11 +62,7 @@ export function HeaderCartLink() {
     >
       <ShoppingBag size={17} strokeWidth={1.45} aria-hidden="true" />
       <span className="nav-bag-label">Bag</span>
-      {count > 0 ? (
-        <span className="nav-bag-count" aria-hidden="true">
-          {count > 99 ? "99+" : count}
-        </span>
-      ) : null}
+      {badge}
     </button>
   );
 }

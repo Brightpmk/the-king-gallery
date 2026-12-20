@@ -7,6 +7,7 @@ export default function UniversityCollectionsLoading() {
       <SiteHeader />
 
       <main id="main-content" className="site-main" aria-busy="true">
+        <span className="kg-loading-rule" aria-hidden="true" />
         <span className="sr-only">กำลังโหลดข้อมูลมหาวิทยาลัย...</span>
         <div className="content-container">
           <section className="catalog-page-section">

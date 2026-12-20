@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useRef, useState } from "react";
-import { motion } from "motion/react";
+import { m } from "motion/react";
 import { Search } from "lucide-react";
 import { LUXURY_EASE } from "@/components/storefront/StorefrontMotion";
 import {
@@ -231,10 +231,10 @@ export function TrackingView() {
           >
             <span>เบอร์โทรศัพท์</span>
             {isPhone ? (
-              <motion.span
+              <m.span
                 layoutId="tracking-mode-indicator"
                 className="track-mode-indicator"
-                transition={{ duration: 0.24, ease: LUXURY_EASE }}
+                transition={{ duration: 0.28, ease: LUXURY_EASE }}
               />
             ) : null}
           </button>
@@ -247,10 +247,10 @@ export function TrackingView() {
           >
             <span>ชื่อ-นามสกุล</span>
             {!isPhone ? (
-              <motion.span
+              <m.span
                 layoutId="tracking-mode-indicator"
                 className="track-mode-indicator"
-                transition={{ duration: 0.24, ease: LUXURY_EASE }}
+                transition={{ duration: 0.28, ease: LUXURY_EASE }}
               />
             ) : null}
           </button>

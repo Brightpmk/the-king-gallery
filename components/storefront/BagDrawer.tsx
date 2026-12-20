@@ -3,12 +3,16 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import { Check, Minus, Plus, ShoppingBag, X } from "lucide-react";
 import { useBagDrawer } from "@/components/BagDrawerProvider";
 import { useCart } from "@/components/CartProvider";
 import { StoreImage } from "@/components/StoreImage";
-import { LUXURY_EASE } from "@/components/storefront/StorefrontMotion";
+import {
+  AnimatedValue,
+  EXIT_EASE,
+  LUXURY_EASE
+} from "@/components/storefront/StorefrontMotion";
 import { checkOrderQuantityBounds, type CartLine } from "@/lib/domain/cart";
 import {
   calculateQuantityDiscountThb,
@@ -120,27 +124,33 @@ export function BagDrawer() {
   return (
     <AnimatePresence>
       {isOpen ? (
-        <motion.div
+        <m.div
           className="bag-drawer-backdrop"
           role="dialog"
           aria-modal="true"
           aria-labelledby="bag-drawer-title"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.22, ease: LUXURY_EASE }}
+          exit={{
+            opacity: 0,
+            transition: { duration: 0.2, ease: EXIT_EASE }
+          }}
+          transition={{ duration: 0.24, ease: LUXURY_EASE }}
           onClick={(event) => {
             if (event.target === event.currentTarget) {
               handleClose();
             }
           }}
         >
-          <motion.aside
+          <m.aside
             className="bag-drawer"
             initial={{ x: "100%" }}
             animate={{ x: 0 }}
-            exit={{ x: "100%" }}
-            transition={{ duration: 0.32, ease: LUXURY_EASE }}
+            exit={{
+              x: "100%",
+              transition: { duration: 0.24, ease: EXIT_EASE }
+            }}
+            transition={{ duration: 0.36, ease: LUXURY_EASE }}
           >
             <header className="bag-drawer-head">
               <div className="bag-drawer-title-group">
@@ -165,12 +175,22 @@ export function BagDrawer() {
               </button>
             </header>
 
-            {lastAddedLabel ? (
-              <div className="bag-drawer-toast" role="status">
-                <Check size={14} strokeWidth={1.75} aria-hidden="true" />
-                <span>เพิ่มลงตะกร้าแล้ว — {lastAddedLabel}</span>
-              </div>
-            ) : null}
+            <AnimatePresence initial={false}>
+              {lastAddedLabel ? (
+                <m.div
+                  key={lastAddedLabel}
+                  className="bag-drawer-toast"
+                  role="status"
+                  initial={{ opacity: 0, y: -6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.24, ease: LUXURY_EASE }}
+                >
+                  <Check size={14} strokeWidth={1.75} aria-hidden="true" />
+                  <span>เพิ่มลงตะกร้าแล้ว — {lastAddedLabel}</span>
+                </m.div>
+              ) : null}
+            </AnimatePresence>
 
             {!hydrated ? (
               <div className="bag-drawer-body" aria-busy="true">
@@ -189,7 +209,7 @@ export function BagDrawer() {
                 <button
                   type="button"
                   className="btn btn-primary btn-sm"
-                  onClick={closeBag}
+                  onClick={handleClose}
                 >
                   Explore Collections
                 </button>
@@ -212,132 +232,148 @@ export function BagDrawer() {
 
                 <div className="bag-drawer-body">
                   <ul className="bag-drawer-list">
-                    {cart.lines.map((line) => {
-                      const qty = line.instanceIds.length;
-                      const lineTotal = qty * line.unitPriceThb;
-                      return (
-                        <li key={line.lineId} className="bag-drawer-item">
-                          <Link
-                            href={`/products/${encodeURIComponent(line.productId)}`}
-                            className="bag-drawer-thumb"
-                            onClick={closeBag}
-                            aria-label={`View ${formatEditorialTitle(line.productName)}`}
+                    <AnimatePresence initial={false}>
+                      {cart.lines.map((line) => {
+                        const qty = line.instanceIds.length;
+                        const lineTotal = qty * line.unitPriceThb;
+                        return (
+                          <m.li
+                            key={line.lineId}
+                            layout="position"
+                            className="bag-drawer-item"
+                            initial={{ opacity: 0, x: 12 }}
+                            animate={{ opacity: 1, x: 0 }}
+                            exit={{
+                              opacity: 0,
+                              x: 18,
+                              transition: { duration: 0.18, ease: EXIT_EASE }
+                            }}
+                            transition={{ duration: 0.26, ease: LUXURY_EASE }}
                           >
-                            <StoreImage
-                              src={line.coverImageUrl}
-                              alt={`${line.productName} — ${line.color}`}
-                              sizes="84px"
-                              fit="contain"
-                            />
-                          </Link>
+                            <Link
+                              href={`/products/${encodeURIComponent(line.productId)}`}
+                              className="bag-drawer-thumb"
+                              onClick={handleClose}
+                              aria-label={`View ${formatEditorialTitle(line.productName)}`}
+                            >
+                              <StoreImage
+                                src={line.coverImageUrl}
+                                alt={`${line.productName} — ${line.color}`}
+                                sizes="84px"
+                                fit="contain"
+                              />
+                            </Link>
 
-                          <div className="bag-drawer-item-info">
-                            <div className="bag-drawer-item-top">
-                              <div>
-                                <Link
-                                  href={`/products/${encodeURIComponent(line.productId)}`}
-                                  className="bag-drawer-item-name"
-                                  onClick={closeBag}
-                                >
-                                  {formatEditorialTitle(line.productName)}
-                                </Link>
-                                <p className="bag-drawer-item-sub">
-                                  {line.collectionName} —{" "}
-                                  {formatEditorialTitle(line.color)}
-                                </p>
-                              </div>
+                            <div className="bag-drawer-item-info">
+                              <div className="bag-drawer-item-top">
+                                <div>
+                                  <Link
+                                    href={`/products/${encodeURIComponent(line.productId)}`}
+                                    className="bag-drawer-item-name"
+                                    onClick={handleClose}
+                                  >
+                                    {formatEditorialTitle(line.productName)}
+                                  </Link>
+                                  <p className="bag-drawer-item-sub">
+                                    {line.collectionName} —{" "}
+                                    {formatEditorialTitle(line.color)}
+                                  </p>
+                                </div>
 
-                              <button
-                                type="button"
-                                className="bag-drawer-remove"
-                                aria-label={`Remove ${line.productName} size ${line.size}`}
-                                onClick={() => {
-                                  setLimitFeedback("");
-                                  removeLine(line.lineId);
-                                }}
-                              >
-                                <X size={15} strokeWidth={1.5} aria-hidden="true" />
-                              </button>
-                            </div>
-
-                            <div className="bag-drawer-item-controls">
-                              <label className="bag-drawer-size-wrap">
-                                <span className="sr-only">
-                                  Size for {line.productName}
-                                </span>
-                                <select
-                                  className="bag-drawer-size-select"
-                                  value={line.size}
-                                  onChange={(event) => {
-                                    if (isJerseySize(event.target.value)) {
-                                      updateSize(
-                                        line.lineId,
-                                        event.target.value as JerseySize
-                                      );
-                                    }
-                                  }}
-                                >
-                                  {line.availableSizes.map((sz) => {
-                                    const fee = line.sizeSurcharges[sz] ?? 0;
-                                    return (
-                                      <option key={sz} value={sz}>
-                                        {fee > 0
-                                          ? `${sz} (+${formatThb(fee)})`
-                                          : sz}
-                                      </option>
-                                    );
-                                  })}
-                                </select>
-                              </label>
-
-                              <div
-                                className="qty is-compact"
-                                role="group"
-                                aria-label={`Quantity for ${line.productName}`}
-                              >
                                 <button
                                   type="button"
-                                  className="qty-btn"
-                                  disabled={qty <= 1}
-                                  aria-label="Decrease quantity"
-                                  onClick={() => handleStepQuantity(line, -1)}
+                                  className="bag-drawer-remove"
+                                  aria-label={`Remove ${line.productName} size ${line.size}`}
+                                  onClick={() => {
+                                    setLimitFeedback("");
+                                    removeLine(line.lineId);
+                                  }}
                                 >
-                                  <Minus
-                                    size={13}
+                                  <X
+                                    size={15}
                                     strokeWidth={1.5}
                                     aria-hidden="true"
                                   />
                                 </button>
-                                <span className="qty-value">{qty}</span>
-                                <button
-                                  type="button"
-                                  className="qty-btn"
-                                  disabled={
-                                    Boolean(
+                              </div>
+
+                              <div className="bag-drawer-item-controls">
+                                <label className="bag-drawer-size-wrap">
+                                  <span className="sr-only">
+                                    Size for {line.productName}
+                                  </span>
+                                  <select
+                                    className="bag-drawer-size-select"
+                                    value={line.size}
+                                    onChange={(event) => {
+                                      if (isJerseySize(event.target.value)) {
+                                        updateSize(
+                                          line.lineId,
+                                          event.target.value as JerseySize
+                                        );
+                                      }
+                                    }}
+                                  >
+                                    {line.availableSizes.map((sz) => {
+                                      const fee = line.sizeSurcharges[sz] ?? 0;
+                                      return (
+                                        <option key={sz} value={sz}>
+                                          {fee > 0
+                                            ? `${sz} (+${formatThb(fee)})`
+                                            : sz}
+                                        </option>
+                                      );
+                                    })}
+                                  </select>
+                                </label>
+
+                                <div
+                                  className="qty is-compact"
+                                  role="group"
+                                  aria-label={`Quantity for ${line.productName}`}
+                                >
+                                  <button
+                                    type="button"
+                                    className="qty-btn"
+                                    disabled={qty <= 1}
+                                    aria-label="Decrease quantity"
+                                    onClick={() => handleStepQuantity(line, -1)}
+                                  >
+                                    <Minus
+                                      size={13}
+                                      strokeWidth={1.5}
+                                      aria-hidden="true"
+                                    />
+                                  </button>
+                                  <span className="qty-value">{qty}</span>
+                                  <button
+                                    type="button"
+                                    className="qty-btn"
+                                    disabled={Boolean(
                                       rules &&
                                         rules.maxOrderQuantity !== null &&
                                         totalQuantity >= rules.maxOrderQuantity
-                                    )
-                                  }
-                                  aria-label="Increase quantity"
-                                  onClick={() => handleStepQuantity(line, 1)}
-                                >
-                                  <Plus
-                                    size={13}
-                                    strokeWidth={1.5}
-                                    aria-hidden="true"
-                                  />
-                                </button>
-                              </div>
+                                    )}
+                                    aria-label="Increase quantity"
+                                    onClick={() => handleStepQuantity(line, 1)}
+                                  >
+                                    <Plus
+                                      size={13}
+                                      strokeWidth={1.5}
+                                      aria-hidden="true"
+                                    />
+                                  </button>
+                                </div>
 
-                              <span className="bag-drawer-item-price">
-                                {formatThb(lineTotal)}
-                              </span>
+                                <span className="bag-drawer-item-price">
+                                  <AnimatedValue value={formatThb(lineTotal)} />
+                                </span>
+                              </div>
                             </div>
-                          </div>
-                        </li>
-                      );
-                    })}
+                          </m.li>
+                        );
+                      })}
+                    </AnimatePresence>
                   </ul>
                 </div>
 
@@ -352,7 +388,9 @@ export function BagDrawer() {
                   <dl className="bag-drawer-totals">
                     <div className="bag-drawer-total-row">
                       <dt>ยอดรวมสินค้า</dt>
-                      <dd>{formatThb(netMerchandiseThb)}</dd>
+                      <dd>
+                        <AnimatedValue value={formatThb(netMerchandiseThb)} />
+                      </dd>
                     </div>
                     {discountThb > 0 ? (
                       <div className="bag-drawer-total-row is-sub">
@@ -376,7 +414,7 @@ export function BagDrawer() {
                     <Link
                       href="/checkout/customize"
                       className="btn btn-primary btn-block is-thai"
-                      onClick={closeBag}
+                      onClick={handleClose}
                     >
                       ดำเนินการสกรีนชื่อ &amp; หมายเลข
                     </Link>
@@ -384,7 +422,7 @@ export function BagDrawer() {
                     <Link
                       href="/cart"
                       className="btn btn-secondary btn-block is-thai"
-                      onClick={closeBag}
+                      onClick={handleClose}
                     >
                       ดูตะกร้าสินค้าทั้งหมด
                     </Link>
@@ -392,8 +430,8 @@ export function BagDrawer() {
                 </footer>
               </>
             )}
-          </motion.aside>
-        </motion.div>
+          </m.aside>
+        </m.div>
       ) : null}
     </AnimatePresence>
   );

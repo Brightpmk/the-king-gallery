@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import { Shirt } from "lucide-react";
 import { useBagDrawer } from "@/components/BagDrawerProvider";
 import { useCart } from "@/components/CartProvider";
@@ -10,7 +10,10 @@ import { StoreImage } from "@/components/StoreImage";
 import { CampusSwitchNotice } from "@/components/storefront/CampusSwitchNotice";
 import { ProductCard } from "@/components/storefront/ProductCard";
 import { SizeChartModal } from "@/components/storefront/SizeChartModal";
-import { LUXURY_EASE } from "@/components/storefront/StorefrontMotion";
+import {
+  EXIT_EASE,
+  LUXURY_EASE
+} from "@/components/storefront/StorefrontMotion";
 import { getCssAspectRatio } from "@/lib/domain/catalog";
 import { formatThb } from "@/lib/format";
 import { formatEditorialTitle } from "@/lib/storefront/color-swatch";
@@ -35,7 +38,6 @@ function pickDefaultUniversitySlug(
     return requestedSlug;
   }
 
-  // Prefer the first university that has purchasable products with imagery.
   const withPhotos = catalog.universities.find((entry) =>
     entry.collections.some(
       (col) =>
@@ -55,7 +57,6 @@ function pickDefaultUniversitySlug(
 function sortCollectionsForDisplay(
   collections: readonly StoreHomeCollectionGroup[]
 ): StoreHomeCollectionGroup[] {
-  // Show open collections with ready products first, preserving relative admin sort order.
   return [...collections].sort((a, b) => {
     const aScore = (a.purchasable ? 2 : 0) + (a.products.length > 0 ? 1 : 0);
     const bScore = (b.purchasable ? 2 : 0) + (b.products.length > 0 ? 1 : 0);
@@ -72,7 +73,6 @@ export function HomeCatalogView({
 
   const [userSelectedSlug, setUserSelectedSlug] = useState<string | null>(null);
 
-  // Sync authoritative order rules into the global BagDrawer.
   useEffect(() => {
     setRules(catalog.rules);
   }, [catalog.rules, setRules]);
@@ -205,10 +205,10 @@ export function HomeCatalogView({
                     </span>
                     <span className="campus-bar-tab-th">{uni.nameTh}</span>
                     {isSelected ? (
-                      <motion.span
+                      <m.span
                         layoutId="home-campus-underline"
                         className="campus-bar-indicator"
-                        transition={{ duration: 0.28, ease: LUXURY_EASE }}
+                        transition={{ duration: 0.32, ease: LUXURY_EASE }}
                       />
                     ) : null}
                   </button>
@@ -222,77 +222,96 @@ export function HomeCatalogView({
       {/* Opening Architectural Showcase (First Viewport) */}
       <section className="home-hero" aria-labelledby="home-hero-title">
         <div className="home-hero-inner">
-          <div className="home-hero-copy">
-            <h1 id="home-hero-title" className="home-hero-title">
-              {formatEditorialTitle(university.nameEn)} Edition
-            </h1>
+          <AnimatePresence mode="wait" initial={false}>
+            <m.div
+              key={`copy-${university.slug}`}
+              className="home-hero-copy"
+              initial={{ opacity: 0.25, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{
+                opacity: 0,
+                y: -6,
+                transition: { duration: 0.16, ease: EXIT_EASE }
+              }}
+              transition={{ duration: 0.34, ease: LUXURY_EASE }}
+            >
+              <h1 id="home-hero-title" className="home-hero-title">
+                {formatEditorialTitle(university.nameEn)} Edition
+              </h1>
 
-            <p className="home-hero-edition">
-              {university.nameTh}
-              {featuredCollection ? ` — ${featuredCollection.name}` : ""}
-            </p>
+              <p className="home-hero-edition">
+                {university.nameTh}
+                {featuredCollection ? ` — ${featuredCollection.name}` : ""}
+              </p>
 
-            <p className="home-hero-lede">
-              เสื้อเจอร์ซีย์พรีออเดอร์ประจำมหาวิทยาลัย
-              สั่งทำพร้อมบริการสกรีนชื่อและหมายเลขรายตัว
-            </p>
+              <p className="home-hero-lede">
+                เสื้อเจอร์ซีย์พรีออเดอร์ประจำมหาวิทยาลัย
+                สั่งทำพร้อมบริการสกรีนชื่อและหมายเลขรายตัว
+              </p>
 
-            <dl className="home-hero-facts">
-              {lowestPriceThb !== null ? (
+              <dl className="home-hero-facts">
+                {lowestPriceThb !== null ? (
+                  <div className="home-hero-fact">
+                    <dt>Price</dt>
+                    <dd>เริ่มต้น {formatThb(lowestPriceThb)}</dd>
+                  </div>
+                ) : null}
                 <div className="home-hero-fact">
-                  <dt>Price</dt>
-                  <dd>เริ่มต้น {formatThb(lowestPriceThb)}</dd>
+                  <dt>Personalization</dt>
+                  <dd>รวมสกรีนชื่อ &amp; หมายเลข</dd>
                 </div>
-              ) : null}
-              <div className="home-hero-fact">
-                <dt>Personalization</dt>
-                <dd>รวมสกรีนชื่อ &amp; หมายเลข</dd>
+                {hasQuantityPromo ? (
+                  <div className="home-hero-fact">
+                    <dt>Group Order</dt>
+                    <dd>
+                      ครบ {catalog.rules.quantityDiscount.minQuantity} ตัว ลด{" "}
+                      {formatThb(
+                        catalog.rules.quantityDiscount.fixedDiscountThb
+                      )}
+                    </dd>
+                  </div>
+                ) : (
+                  <div className="home-hero-fact">
+                    <dt>Collection</dt>
+                    <dd>
+                      {totalPieces > 0
+                        ? `${totalPieces} สีพร้อมสั่งพรีออเดอร์`
+                        : `${orderedCollections.length} คอลเลกชัน`}
+                    </dd>
+                  </div>
+                )}
+              </dl>
+
+              <div className="home-hero-actions">
+                <a href="#collections" className="btn btn-primary is-thai">
+                  เลือกชมคอลเลกชัน
+                </a>
+
+                {featuredCollection ? (
+                  <Link
+                    href={`/shop/${university.slug}/${featuredCollection.slug}`}
+                    className="btn btn-secondary"
+                  >
+                    View {featuredCollection.name}
+                  </Link>
+                ) : null}
               </div>
-              {hasQuantityPromo ? (
-                <div className="home-hero-fact">
-                  <dt>Group Order</dt>
-                  <dd>
-                    ครบ {catalog.rules.quantityDiscount.minQuantity} ตัว ลด{" "}
-                    {formatThb(catalog.rules.quantityDiscount.fixedDiscountThb)}
-                  </dd>
-                </div>
-              ) : (
-                <div className="home-hero-fact">
-                  <dt>Collection</dt>
-                  <dd>
-                    {totalPieces > 0
-                      ? `${totalPieces} สีพร้อมสั่งพรีออเดอร์`
-                      : `${orderedCollections.length} คอลเลกชัน`}
-                  </dd>
-                </div>
-              )}
-            </dl>
-
-            <div className="home-hero-actions">
-              <a href="#collections" className="btn btn-primary is-thai">
-                เลือกชมคอลเลกชัน
-              </a>
-
-              {featuredCollection ? (
-                <Link
-                  href={`/shop/${university.slug}/${featuredCollection.slug}`}
-                  className="btn btn-secondary"
-                >
-                  View {featuredCollection.name}
-                </Link>
-              ) : null}
-            </div>
-          </div>
+            </m.div>
+          </AnimatePresence>
 
           <div className="home-hero-media">
-            <AnimatePresence mode="wait">
-              <motion.div
+            <AnimatePresence mode="wait" initial={false}>
+              <m.div
                 key={`${university.slug}-${featuredCollection?.id ?? "empty"}`}
-                className="home-hero-frame"
-                initial={{ opacity: 0.45 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0.45 }}
-                transition={{ duration: 0.28, ease: LUXURY_EASE }}
+                className="home-hero-frame is-curtain"
+                initial={{ opacity: 0.35, scale: 1.02 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{
+                  opacity: 0,
+                  scale: 0.99,
+                  transition: { duration: 0.16, ease: EXIT_EASE }
+                }}
+                transition={{ duration: 0.42, ease: LUXURY_EASE }}
               >
                 {heroImage ? (
                   <StoreImage
@@ -316,7 +335,7 @@ export function HomeCatalogView({
                     </span>
                   </div>
                 )}
-              </motion.div>
+              </m.div>
             </AnimatePresence>
           </div>
         </div>
@@ -340,117 +359,129 @@ export function HomeCatalogView({
             </p>
           </div>
         ) : (
-          <div className="home-collections-stack">
-            {orderedCollections.map((collection, colIndex) => {
-              const coverCssRatio = getCssAspectRatio(
-                collection.coverImageAspectRatio
-              );
-              const isAutoCover = collection.coverImageAspectRatio === "auto";
+          <AnimatePresence mode="wait" initial={false}>
+            <m.div
+              key={`cols-${university.slug}`}
+              className="home-collections-stack"
+              initial={{ opacity: 0.4, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{
+                opacity: 0,
+                transition: { duration: 0.14, ease: EXIT_EASE }
+              }}
+              transition={{ duration: 0.34, ease: LUXURY_EASE }}
+            >
+              {orderedCollections.map((collection, colIndex) => {
+                const coverCssRatio = getCssAspectRatio(
+                  collection.coverImageAspectRatio
+                );
+                const isAutoCover = collection.coverImageAspectRatio === "auto";
 
-              return (
-                <section
-                  key={collection.id}
-                  className="home-collection-section"
-                  aria-labelledby={`home-col-${collection.id}`}
-                >
-                  <header className="home-collection-head">
-                    <div className="home-collection-title-group">
-                      <h2
-                        id={`home-col-${collection.id}`}
-                        className="sf-heading"
-                      >
-                        {collection.name}
-                      </h2>
-                      <div className="home-collection-meta">
-                        <span>{formatEditorialTitle(university.nameEn)}</span>
-                        {!collection.purchasable ? (
-                          <span className="home-collection-closed-badge">
-                            ปิดรับพรีออเดอร์
-                          </span>
-                        ) : collection.products.length > 0 ? (
-                          <span>
-                            {collection.products.length}{" "}
-                            {collection.products.length === 1
-                              ? "Colorway"
-                              : "Colorways"}
-                          </span>
+                return (
+                  <section
+                    key={collection.id}
+                    className="home-collection-section"
+                    aria-labelledby={`home-col-${collection.id}`}
+                  >
+                    <header className="home-collection-head">
+                      <div className="home-collection-title-group">
+                        <h2
+                          id={`home-col-${collection.id}`}
+                          className="sf-heading"
+                        >
+                          {collection.name}
+                        </h2>
+                        <div className="home-collection-meta">
+                          <span>{formatEditorialTitle(university.nameEn)}</span>
+                          {!collection.purchasable ? (
+                            <span className="home-collection-closed-badge">
+                              ปิดรับพรีออเดอร์
+                            </span>
+                          ) : collection.products.length > 0 ? (
+                            <span>
+                              {collection.products.length}{" "}
+                              {collection.products.length === 1
+                                ? "Colorway"
+                                : "Colorways"}
+                            </span>
+                          ) : null}
+                        </div>
+                        {collection.description ? (
+                          <p className="sf-lede">{collection.description}</p>
                         ) : null}
                       </div>
-                      {collection.description ? (
-                        <p className="sf-lede">{collection.description}</p>
-                      ) : null}
-                    </div>
 
-                    <div className="home-collection-actions">
-                      <SizeChartModal
-                        collectionName={collection.name}
-                        sizeChartImageUrl={collection.sizeChartImageUrl}
-                        sizeSurcharges={collection.sizeSurcharges}
-                      />
+                      <div className="home-collection-actions">
+                        <SizeChartModal
+                          collectionName={collection.name}
+                          sizeChartImageUrl={collection.sizeChartImageUrl}
+                          sizeSurcharges={collection.sizeSurcharges}
+                        />
+                        <Link
+                          href={`/shop/${university.slug}/${collection.slug}`}
+                          className="text-action-link"
+                        >
+                          View All
+                        </Link>
+                      </div>
+                    </header>
+
+                    {collection.products.length > 0 ? (
+                      <div className="atelier-grid">
+                        {collection.products.map((product, prodIndex) => (
+                          <ProductCard
+                            key={product.productId}
+                            university={university}
+                            collection={collection}
+                            product={product}
+                            sizeSurcharges={collection.sizeSurcharges}
+                            rules={catalog.rules}
+                            priority={colIndex === 0 && prodIndex < 3}
+                          />
+                        ))}
+                      </div>
+                    ) : (
                       <Link
                         href={`/shop/${university.slug}/${collection.slug}`}
-                        className="text-action-link"
+                        className="collection-feature-banner"
                       >
-                        View All
+                        <div
+                          className="collection-feature-media"
+                          data-ratio={collection.coverImageAspectRatio}
+                          style={
+                            coverCssRatio
+                              ? { aspectRatio: coverCssRatio }
+                              : undefined
+                          }
+                        >
+                          <StoreImage
+                            src={collection.coverImageUrl}
+                            alt={collection.name}
+                            sizes="(min-width: 960px) 520px, 100vw"
+                            fit={collection.coverImageFit}
+                            autoAspect={isAutoCover}
+                            placeholderLabel={collection.name}
+                          />
+                        </div>
+                        <div className="collection-feature-copy">
+                          <h3 className="collection-feature-title">
+                            {collection.name}
+                          </h3>
+                          <p className="collection-feature-desc">
+                            {collection.description ||
+                              "กำลังเตรียมรายการสินค้าสำหรับคอลเลกชันนี้ สามารถกดดูตารางไซส์หรือรายละเอียดคอลเลกชันได้"}
+                          </p>
+                          <span className="text-action-link">
+                            Open Collection
+                          </span>
+                        </div>
                       </Link>
-                    </div>
-                  </header>
-
-                  {collection.products.length > 0 ? (
-                    <div className="atelier-grid">
-                      {collection.products.map((product, prodIndex) => (
-                        <ProductCard
-                          key={product.productId}
-                          university={university}
-                          collection={collection}
-                          product={product}
-                          sizeSurcharges={collection.sizeSurcharges}
-                          rules={catalog.rules}
-                          priority={colIndex === 0 && prodIndex < 3}
-                        />
-                      ))}
-                    </div>
-                  ) : (
-                    <Link
-                      href={`/shop/${university.slug}/${collection.slug}`}
-                      className="collection-feature-banner"
-                    >
-                      <div
-                        className="collection-feature-media"
-                        data-ratio={collection.coverImageAspectRatio}
-                        style={
-                          coverCssRatio
-                            ? { aspectRatio: coverCssRatio }
-                            : undefined
-                        }
-                      >
-                        <StoreImage
-                          src={collection.coverImageUrl}
-                          alt={collection.name}
-                          sizes="(min-width: 960px) 520px, 100vw"
-                          fit={collection.coverImageFit}
-                          autoAspect={isAutoCover}
-                          placeholderLabel={collection.name}
-                        />
-                      </div>
-                      <div className="collection-feature-copy">
-                        <h3 className="collection-feature-title">
-                          {collection.name}
-                        </h3>
-                        <p className="collection-feature-desc">
-                          {collection.description ||
-                            "กำลังเตรียมรายการสินค้าสำหรับคอลเลกชันนี้ สามารถกดดูตารางไซส์หรือรายละเอียดคอลเลกชันได้"}
-                        </p>
-                        <span className="text-action-link">
-                          Open Collection
-                        </span>
-                      </div>
-                    </Link>
-                  )}
-                </section>
-              );
-            })}
-          </div>
+                    )}
+                  </section>
+                );
+              })}
+            </m.div>
+          </AnimatePresence>
         )}
 
         {/* Quiet Factual Atelier Service Strip */}
@@ -467,7 +498,9 @@ export function HomeCatalogView({
           </div>
 
           <div className="atelier-service-col">
-            <h2 className="atelier-service-title">Delivery &amp; Campus Pickup</h2>
+            <h2 className="atelier-service-title">
+              Delivery &amp; Campus Pickup
+            </h2>
             <p className="atelier-service-body">
               จัดส่งพัสดุตัวแรก{" "}
               {formatThb(catalog.rules.shippingRates.firstItemThb)} ตัวถัดไปตัวละ{" "}
@@ -477,7 +510,9 @@ export function HomeCatalogView({
           </div>
 
           <div className="atelier-service-col">
-            <h2 className="atelier-service-title">Order Verification &amp; Tracking</h2>
+            <h2 className="atelier-service-title">
+              Order Verification &amp; Tracking
+            </h2>
             <p className="atelier-service-body">
               ชำระผ่าน QR พร้อมเพย์และแนบสลิป
               ทีมงานตรวจสอบทุกรายการพร้อมตรวจสอบสถานะได้ตลอดเวลาที่{" "}

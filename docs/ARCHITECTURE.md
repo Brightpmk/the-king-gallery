@@ -4,7 +4,7 @@ Status: Phase 0 architecture baseline. PROJECT_SPEC.md is authoritative for busi
 
 ## 1. System boundary and stack
 
-Next.js App Router, React, TypeScript, CSS and design tokens (`styles/tokens.css` for Admin/shared base + `--kg-*` gallery tokens in `styles/storefront.css` for the customer storefront, documented in `DESIGN.md`), `next/font/google` (`Bodoni Moda` + `Anuphan`), Lucide icons, Motion (`motion/react` wrapped in `StorefrontMotionProvider` with `reducedMotion="user"`); server-only Supabase JS repositories; PostgreSQL; Vercel Blob SDK with OIDC; Sharp; bcryptjs and iron-session; ExcelJS. Use npm and lockfile; select compatible stable versions from the reference where appropriate and verify current installed SDK contracts. No Tailwind/component framework unless owner changes the decision. No Vitest or other automated testing stack.
+Next.js App Router, React, TypeScript, CSS and design tokens (`styles/tokens.css` for Admin/shared base + `--kg-*` gallery tokens in `styles/storefront.css` for the customer storefront, documented in `DESIGN.md`), `next/font/google` (`Bodoni Moda` + `Anuphan`), Lucide icons, Motion (`motion/react` using strict `<LazyMotion>` with tree-shaken async `domMax` via `lib/storefront/motion-features.ts` wrapped in `StorefrontMotionProvider` with `reducedMotion="user"`); server-only Supabase JS repositories; PostgreSQL; Vercel Blob SDK with OIDC; Sharp; bcryptjs and iron-session; ExcelJS. Use npm and lockfile; select compatible stable versions from the reference where appropriate and verify current installed SDK contracts. No Tailwind/component framework unless owner changes the decision. No Vitest or other automated testing stack.
 
 ```
 Browser (guest/storefront or authenticated staff)

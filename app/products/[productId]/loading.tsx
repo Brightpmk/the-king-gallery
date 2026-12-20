@@ -7,6 +7,7 @@ export default function ProductDetailLoading() {
       <SiteHeader />
 
       <main id="main-content" className="site-main" aria-busy="true">
+        <span className="kg-loading-rule" aria-hidden="true" />
         <span className="sr-only">กำลังโหลดรายละเอียดสินค้า...</span>
         <div className="content-container">
           <section className="pdp-section">

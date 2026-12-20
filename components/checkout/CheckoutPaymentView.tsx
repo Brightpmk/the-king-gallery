@@ -58,6 +58,7 @@ export function CheckoutPaymentView({
     useState<StorePaymentInfo>(initialPayment);
   const [slipError, setSlipError] = useState("");
   const [transferError, setTransferError] = useState("");
+  const [dragOver, setDragOver] = useState(false);
 
   const dateRef = useRef<HTMLInputElement | null>(null);
   const timeRef = useRef<HTMLInputElement | null>(null);
@@ -397,7 +398,22 @@ export function CheckoutPaymentView({
         <section className="upload-block" aria-label="อัปโหลดสลิปการชำระเงิน">
           <h2 className="pay-steps-title">สลิปการชำระเงิน (บังคับ)</h2>
 
-          <label className={`upload${payment.slipFile ? " has-file" : ""}`}>
+          <label
+            className={`upload${payment.slipFile ? " has-file" : ""}${dragOver ? " is-dragover" : ""}`}
+            onDragOver={(event) => {
+              event.preventDefault();
+              setDragOver(true);
+            }}
+            onDragLeave={() => setDragOver(false)}
+            onDrop={(event) => {
+              event.preventDefault();
+              setDragOver(false);
+              const dropped = event.dataTransfer.files?.item(0) ?? null;
+              if (dropped) {
+                handleSelectSlip(dropped);
+              }
+            }}
+          >
             {payment.slipFile ? (
               <>
                 <span className="upload-thumb">

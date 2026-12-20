@@ -1,10 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import { ChevronLeft, ChevronRight, Maximize2, X } from "lucide-react";
 import { StoreImage } from "@/components/StoreImage";
-import { LUXURY_EASE } from "@/components/storefront/StorefrontMotion";
+import {
+  EXIT_EASE,
+  LUXURY_EASE
+} from "@/components/storefront/StorefrontMotion";
 import {
   formatEditorialTitle,
   resolveGarmentSwatch
@@ -66,12 +69,15 @@ export function ProductGallery({
         aria-label={`Product images for ${altBase}`}
       >
         <AnimatePresence mode="wait">
-          <motion.div
+          <m.div
             key={transitionKey}
-            initial={{ opacity: 0.35 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0.35 }}
-            transition={{ duration: 0.22, ease: LUXURY_EASE }}
+            initial={{ opacity: 0.35, scale: 1.016 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{
+              opacity: 0.25,
+              transition: { duration: 0.14, ease: EXIT_EASE }
+            }}
+            transition={{ duration: 0.32, ease: LUXURY_EASE }}
           >
             {/* Desktop editorial stack (uncropped contain frames) */}
             <div className="pdp-gallery-stack">
@@ -230,7 +236,7 @@ export function ProductGallery({
                 </div>
               ) : null}
             </div>
-          </motion.div>
+          </m.div>
         </AnimatePresence>
       </section>
 
@@ -315,15 +321,18 @@ function GalleryLightbox({
   }, [index, move, onClose]);
 
   return (
-    <motion.div
+    <m.div
       className="lightbox"
       role="dialog"
       aria-modal="true"
       aria-label="Product image viewer"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      transition={{ duration: 0.2, ease: LUXURY_EASE }}
+      exit={{
+        opacity: 0,
+        transition: { duration: 0.18, ease: EXIT_EASE }
+      }}
+      transition={{ duration: 0.24, ease: LUXURY_EASE }}
     >
       <div className="lightbox-bar">
         <span className="lightbox-counter">
@@ -386,6 +395,6 @@ function GalleryLightbox({
           </div>
         ))}
       </div>
-    </motion.div>
+    </m.div>
   );
 }

@@ -116,7 +116,7 @@ export function StoreStepProgress({ current }: StoreStepProgressProps) {
         <span
           className="progress-fill"
           style={{
-            width: `${((currentIndex + 1) / CHECKOUT_STEPS.length) * 100}%`
+            transform: `scaleX(${(currentIndex + 1) / CHECKOUT_STEPS.length})`
           }}
         />
       </div>
