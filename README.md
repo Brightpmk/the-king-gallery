@@ -68,7 +68,9 @@ The King-Gallery operates on completely separate Git, Vercel, Supabase, and Verc
 
 ### 1. Environment Variables (Vercel Scopes)
 
-Configure these server-only variables independently for **Preview** (isolated non-production project where practical) and **Production**:
+The application database is hosted in Supabase Singapore (`ap-southeast-1`). Vercel Functions use Singapore (`sin1`), configured in [vercel.json](vercel.json). Configure `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` for the Singapore project in **Development**, **Preview**, and **Production**. Deploy from `storefront-greenfield` for this cutover and verify the function execution region on a dynamic request after deployment.
+
+Use these server-only settings for each deployment scope:
 
 - `SUPABASE_URL` — dedicated King-Gallery Supabase project URL
 - `SUPABASE_SERVICE_ROLE_KEY` — server-only service role key (never exposed to browser)
@@ -81,7 +83,7 @@ Do **not** configure `BLOB_READ_WRITE_TOKEN` or any Google Drive/Sheets variable
 
 ### 2. Supabase Migrations
 
-Apply migrations in lexical order from [supabase/migrations/README.md](supabase/migrations/README.md) (`20261206000100` through `20261206000400`) to The King-Gallery's dedicated Supabase project. Never run destructive down-migrations on production data.
+The Singapore restore already contains the schema for all six [repository migrations](supabase/migrations/README.md). With the Supabase CLI linked to Singapore, run `supabase migration list --remote` and `supabase db push --dry-run --remote` to confirm the local and remote histories agree before deploying.
 
 ### 3. Pre-Launch Owner Verification Checklist
 
@@ -89,11 +91,11 @@ Before accepting real customer orders:
 
 1. Upload real merchant Payment QR, verify payee name/account label/instructions in `/admin/settings`, and scan the displayed QR on a mobile banking app to confirm it resolves to the right account.
 2. Configure real universities, collections, base prices, XS–10XL size surcharges, size charts, pickup points, shipping fees, and optional quantity discount/order cap.
-3. Run one disposable end-to-end smoke order on Vercel Preview/Production: upload a real payment slip, confirm atomic order persistence, verify anonymous access to private slips fails while authenticated `/admin/orders/[orderId]` streams the slip cleanly, test `/tracking` lookup, test Production/Sales/Data `.xlsx` downloads in Excel/Google Sheets, and permanently delete the disposable smoke order (confirming private Blob slip cleanup).
+3. Verify cart pricing, delivery, and payment review without submitting an order when Preview shares the Singapore production database. Use an isolated environment with its own Blob stores for write-based smoke orders, including slip upload and access, order persistence, tracking, exports, and cleanup.
 4. Review privacy/retention notice and acknowledge the approved single-factor public tracking design (full name or phone).
 
 ### 4. Backups, Retention & Rollback
 
 - **Backups:** Enable automated daily PostgreSQL backups / Point-in-Time Recovery (PITR) on Supabase; periodically export the multi-sheet operational Data workbook (`/admin/data`) for offline archival if desired.
 - **Payment Slip Retention:** Private payment slips remain in the private Blob store until orders are permanently deleted in `/admin/orders/[orderId]` (which commits DB deletion first, then deletes the private Blob object).
-- **Rollback:** Roll back application code by promoting the previous known-good Vercel deployment. Always verify forward/backward schema compatibility before rolling back across database migrations; avoid destructive rollback SQL by default.
+- **Cutover and rollback:** Confirm Seoul changes since the backup snapshot are reconciled before switching production. Vercel environment and region changes take effect on new deployments. For an application rollback after cutover, redeploy the known-good revision with the Singapore settings and verify schema compatibility. Promoting an older deployment can restore its original Seoul connection.
