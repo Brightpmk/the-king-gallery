@@ -168,7 +168,7 @@ export async function listAdminUniversitiesWithCounts(): Promise<
   const { data, error } = await client
     .from("universities")
     .select(
-      "*, collections(id, slug, name, active, show_when_closed, cover_image_url, sort_order, created_at, products(count)), pickup_points(count)"
+      "*, collections!collections_university_id_fkey(id, slug, name, active, show_when_closed, cover_image_url, sort_order, created_at, products(count)), pickup_points(count)"
     )
     .order("sort_order", { ascending: true })
     .order("created_at", { ascending: true });

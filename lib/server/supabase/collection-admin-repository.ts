@@ -359,7 +359,7 @@ export async function listAdminProductsIndexGrouped(): Promise<
   const { data, error } = await client
     .from("universities")
     .select(
-      "id, slug, name_th, name_en, sort_order, created_at, collections(id, name, default_price_thb, sort_order, created_at, products(count))"
+      "id, slug, name_th, name_en, sort_order, created_at, collections!collections_university_id_fkey(id, name, default_price_thb, sort_order, created_at, products(count))"
     )
     .order("sort_order", { ascending: true })
     .order("created_at", { ascending: true });
@@ -435,7 +435,7 @@ export async function getAdminCollectionContext(
   const { data, error } = await client
     .from("collections")
     .select(
-      "*, universities!inner(*), collection_size_surcharges(size, surcharge_thb), products(id, cover_image_url, sort_order)"
+      "*, universities!collections_university_id_fkey!inner(*), collection_size_surcharges(size, surcharge_thb), products(id, cover_image_url, sort_order)"
     )
     .eq("id", collectionId)
     .maybeSingle();
@@ -476,7 +476,7 @@ export async function getAdminCollectionProductsContext(
   const { data, error } = await client
     .from("collections")
     .select(
-      "*, collection_size_surcharges(size, surcharge_thb), products(count), universities!inner(*, collections(id, name, sort_order, created_at))"
+      "*, collection_size_surcharges(size, surcharge_thb), products(count), universities!collections_university_id_fkey!inner(*, collections!collections_university_id_fkey(id, name, sort_order, created_at))"
     )
     .eq("id", collectionId)
     .maybeSingle();
@@ -533,7 +533,9 @@ export async function getCollectionSlugContext(
   const client = getSupabaseServiceClient();
   const { data, error } = await client
     .from("collections")
-    .select("id, slug, university_id, universities!inner(id, slug)")
+    .select(
+      "id, slug, university_id, universities!collections_university_id_fkey!inner(id, slug)"
+    )
     .eq("id", collectionId)
     .maybeSingle();
 
