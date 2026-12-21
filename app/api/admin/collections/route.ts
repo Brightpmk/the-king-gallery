@@ -68,7 +68,8 @@ export async function POST(request: Request) {
         : {}),
       ...(body.productImageFit !== undefined
         ? { productImageFit: body.productImageFit }
-        : {})
+        : {}),
+      ...(body.sizeGuide !== undefined ? { sizeGuide: body.sizeGuide } : {})
     });
 
     return Response.json(

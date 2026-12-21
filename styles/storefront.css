@@ -1564,9 +1564,29 @@ body:has(.site-header),
   overflow: hidden;
 }
 
+.home-hero-frame[data-ratio="auto"] {
+  aspect-ratio: auto;
+}
+
+.home-hero-img-desktop {
+  display: none;
+}
+
+.home-hero-img-mobile {
+  display: block;
+}
+
 @media (min-width: 720px) {
   .home-hero-frame {
     width: min(100%, 340px);
+  }
+
+  .home-hero-img-desktop {
+    display: block;
+  }
+
+  .home-hero-img-mobile {
+    display: none;
   }
 }
 
@@ -3139,8 +3159,103 @@ body:has(.site-header),
   background: var(--kg-surface);
   border: 1px solid var(--kg-hairline);
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 8px;
+}
+
+.size-chart-caption {
+  font-size: 0.75rem;
+  color: var(--kg-ink-3);
+}
+
+.size-guide-section {
+  flex: 0 0 auto;
+  display: grid;
+  gap: 10px;
+}
+
+.size-guide-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 12px;
+}
+
+.size-guide-head .surcharge-heading {
+  margin: 0;
+}
+
+.size-guide-unit {
+  font-size: 0.75rem;
+  color: var(--kg-ink-3);
+}
+
+.size-guide-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  border: 1px solid var(--kg-hairline);
+  background: var(--kg-canvas);
+}
+
+.size-guide-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.84375rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.size-guide-table th,
+.size-guide-table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--kg-hairline);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.size-guide-table thead th {
+  background: var(--kg-surface);
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--kg-ink-2);
+  letter-spacing: 0.02em;
+}
+
+.size-guide-table tbody th {
+  font-weight: 500;
+  color: var(--kg-ink);
+  background: var(--kg-canvas);
+}
+
+.size-guide-table th.is-sticky {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  border-right: 1px solid var(--kg-hairline);
+}
+
+.size-guide-table thead th.is-sticky {
+  background: var(--kg-surface);
+  z-index: 2;
+}
+
+.size-guide-table tbody tr:last-child th,
+.size-guide-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.size-guide-extra {
+  color: var(--kg-ink-2);
+}
+
+.size-guide-note {
+  margin: 0;
+  font-size: 0.78125rem;
+  line-height: 1.5;
+  color: var(--kg-ink-3);
 }
 
 .size-chart-figure .store-img-auto {

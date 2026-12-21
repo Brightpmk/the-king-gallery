@@ -33,7 +33,8 @@ export function CollectionMediaControl({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
-  const label = slot === "cover" ? "Collection Cover" : "Size Chart";
+  const label =
+    slot === "cover" ? "Collection Cover" : "Size Chart Illustration (Optional)";
 
   async function handleFileSelect(event: ChangeEvent<HTMLInputElement>) {
     const selected = event.target.files?.[0];

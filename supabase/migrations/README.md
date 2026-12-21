@@ -25,6 +25,13 @@ Supabase project.
    `cover_image_fit`, `product_image_aspect_ratio`, `product_image_fit`) with
    check constraints and safe defaults preserving existing behavior (`16:10` /
    `cover` for collection covers; `4:3` / `contain` for product cards).
+6. `20261221000100_size_guide_and_homepage_campaigns.sql` — Adds structured
+   per-collection `size_guide` JSONB column on `public.collections` (retaining
+   `size_chart_image_url` as optional illustration/fallback), adds independent
+   per-university homepage campaign configuration columns on
+   `public.universities` with backward-compatible defaults (`enabled = true`,
+   `4:5` / `contain`), and updates `kg_filter_unreferenced_media` and
+   `delete_university_cascade` to include campaign image references.
 
 ## Applying Migrations Safely
 

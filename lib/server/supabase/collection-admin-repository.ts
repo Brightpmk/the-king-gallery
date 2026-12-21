@@ -2,6 +2,7 @@ import "server-only";
 
 import {
   DEFAULT_COLLECTION_COVER_DISPLAY,
+  DEFAULT_HOMEPAGE_CAMPAIGN_DISPLAY,
   DEFAULT_PRODUCT_CARD_DISPLAY,
   resolveImageAspectRatio,
   resolveImageFitMode,
@@ -12,6 +13,10 @@ import {
   type SizeSurchargeMap,
   type University
 } from "@/lib/domain/catalog";
+import {
+  normalizeSizeGuide,
+  type CollectionSizeGuide
+} from "@/lib/domain/size-guide";
 import { JERSEY_SIZES } from "@/lib/domain/sizes";
 import {
   ConflictError,
@@ -30,6 +35,7 @@ type CollectionRow = {
   description: string | null;
   cover_image_url: string | null;
   size_chart_image_url: string | null;
+  size_guide?: unknown;
   cover_image_aspect_ratio?: string | null;
   cover_image_fit?: string | null;
   product_image_aspect_ratio?: string | null;
@@ -60,6 +66,7 @@ export type CreateCollectionRowInput = {
   description: string | null;
   coverImageUrl?: string | null;
   sizeChartImageUrl?: string | null;
+  sizeGuide?: CollectionSizeGuide | null;
   coverImageAspectRatio: ImageAspectRatio;
   coverImageFit: ImageFitMode;
   productImageAspectRatio: ImageAspectRatio;
@@ -76,6 +83,7 @@ export type UpdateCollectionRowInput = {
   description?: string | null;
   coverImageUrl?: string | null;
   sizeChartImageUrl?: string | null;
+  sizeGuide?: CollectionSizeGuide | null;
   coverImageAspectRatio?: ImageAspectRatio;
   coverImageFit?: ImageFitMode;
   productImageAspectRatio?: ImageAspectRatio;
@@ -95,6 +103,7 @@ function mapCollectionRow(row: CollectionRow): Collection {
     description: row.description,
     coverImageUrl: row.cover_image_url,
     sizeChartImageUrl: row.size_chart_image_url,
+    sizeGuide: normalizeSizeGuide(row.size_guide),
     coverImageAspectRatio: resolveImageAspectRatio(
       row.cover_image_aspect_ratio,
       DEFAULT_COLLECTION_COVER_DISPLAY.aspectRatio
@@ -135,6 +144,12 @@ function handleCollectionDbError(error: unknown, operation: string): never {
   if (diagnostics.code === "23514" || diagnostics.code === "22P02") {
     throw new ValidationError("Collection values failed database validation.");
   }
+  if (diagnostics.code === "42703" || diagnostics.code === "PGRST204") {
+    throw new DatabaseError(
+      "Database migration 20261221000100_size_guide_and_homepage_campaigns.sql must be applied before saving structured Size Guide data.",
+      error
+    );
+  }
 
   throw new DatabaseError(
     "Unable to complete collection operation right now.",
@@ -158,6 +173,16 @@ type EmbeddedUniversityRow = {
   name_en: string;
   logo_url: string | null;
   cover_image_url: string | null;
+  homepage_campaign_enabled?: boolean | null;
+  homepage_featured_collection_id?: string | null;
+  homepage_campaign_image_url?: string | null;
+  homepage_campaign_mobile_image_url?: string | null;
+  homepage_campaign_image_aspect_ratio?: string | null;
+  homepage_campaign_image_fit?: string | null;
+  homepage_campaign_headline?: string | null;
+  homepage_campaign_subtitle?: string | null;
+  homepage_campaign_description?: string | null;
+  homepage_campaign_cta_label?: string | null;
   active: boolean;
   sort_order: number;
   created_at: string;
@@ -223,6 +248,27 @@ function mapEmbeddedUniversity(row: EmbeddedUniversityRow): University {
     nameEn: row.name_en,
     logoUrl: row.logo_url,
     coverImageUrl: row.cover_image_url,
+    homepageCampaign: {
+      enabled:
+        typeof row.homepage_campaign_enabled === "boolean"
+          ? row.homepage_campaign_enabled
+          : true,
+      featuredCollectionId: row.homepage_featured_collection_id ?? null,
+      imageUrl: row.homepage_campaign_image_url ?? null,
+      mobileImageUrl: row.homepage_campaign_mobile_image_url ?? null,
+      imageAspectRatio: resolveImageAspectRatio(
+        row.homepage_campaign_image_aspect_ratio,
+        DEFAULT_HOMEPAGE_CAMPAIGN_DISPLAY.aspectRatio
+      ),
+      imageFit: resolveImageFitMode(
+        row.homepage_campaign_image_fit,
+        DEFAULT_HOMEPAGE_CAMPAIGN_DISPLAY.fit
+      ),
+      headline: row.homepage_campaign_headline ?? null,
+      subtitle: row.homepage_campaign_subtitle ?? null,
+      description: row.homepage_campaign_description ?? null,
+      ctaLabel: row.homepage_campaign_cta_label ?? null
+    },
     active: row.active,
     sortOrder: row.sort_order,
     createdAt: row.created_at,
@@ -543,24 +589,29 @@ export async function createCollectionRow(
   input: CreateCollectionRowInput
 ): Promise<Collection> {
   const client = getSupabaseServiceClient();
+  const insertPayload: Record<string, unknown> = {
+    university_id: input.universityId,
+    slug: input.slug,
+    name: input.name,
+    description: input.description,
+    cover_image_url: input.coverImageUrl ?? null,
+    size_chart_image_url: input.sizeChartImageUrl ?? null,
+    cover_image_aspect_ratio: input.coverImageAspectRatio,
+    cover_image_fit: input.coverImageFit,
+    product_image_aspect_ratio: input.productImageAspectRatio,
+    product_image_fit: input.productImageFit,
+    default_price_thb: input.defaultPriceThb,
+    active: input.active,
+    show_when_closed: input.showWhenClosed,
+    sort_order: input.sortOrder
+  };
+  if (input.sizeGuide !== undefined && input.sizeGuide !== null) {
+    insertPayload.size_guide = input.sizeGuide;
+  }
+
   const { data, error } = await client
     .from("collections")
-    .insert({
-      university_id: input.universityId,
-      slug: input.slug,
-      name: input.name,
-      description: input.description,
-      cover_image_url: input.coverImageUrl ?? null,
-      size_chart_image_url: input.sizeChartImageUrl ?? null,
-      cover_image_aspect_ratio: input.coverImageAspectRatio,
-      cover_image_fit: input.coverImageFit,
-      product_image_aspect_ratio: input.productImageAspectRatio,
-      product_image_fit: input.productImageFit,
-      default_price_thb: input.defaultPriceThb,
-      active: input.active,
-      show_when_closed: input.showWhenClosed,
-      sort_order: input.sortOrder
-    })
+    .insert(insertPayload)
     .select("*")
     .single();
 
@@ -587,6 +638,9 @@ export async function updateCollectionRow(
   }
   if (patch.sizeChartImageUrl !== undefined) {
     payload.size_chart_image_url = patch.sizeChartImageUrl;
+  }
+  if (patch.sizeGuide !== undefined) {
+    payload.size_guide = patch.sizeGuide;
   }
   if (patch.coverImageAspectRatio !== undefined) {
     payload.cover_image_aspect_ratio = patch.coverImageAspectRatio;

@@ -13,6 +13,10 @@ import {
   type SizeSurchargeMap
 } from "@/lib/domain/catalog";
 import { JERSEY_SIZES, type JerseySize } from "@/lib/domain/sizes";
+import {
+  validateSizeGuideInput,
+  type CollectionSizeGuide
+} from "@/lib/domain/size-guide";
 import { invalidateCollectionCatalogCache } from "@/lib/server/cache/catalog-cache";
 import { NotFoundError, ValidationError } from "@/lib/server/errors";
 import {
@@ -67,6 +71,7 @@ export type CreateCollectionInput = {
   coverImageFit?: unknown;
   productImageAspectRatio?: unknown;
   productImageFit?: unknown;
+  sizeGuide?: unknown;
 };
 
 export type UpdateCollectionInput = {
@@ -81,6 +86,7 @@ export type UpdateCollectionInput = {
   coverImageFit?: unknown;
   productImageAspectRatio?: unknown;
   productImageFit?: unknown;
+  sizeGuide?: unknown;
 };
 
 function assertUuid(id: string, label = "identifier"): void {
@@ -141,6 +147,7 @@ function validateCollectionFields(
     coverImageFit?: unknown;
     productImageAspectRatio?: unknown;
     productImageFit?: unknown;
+    sizeGuide?: unknown;
   },
   requireAll: boolean
 ): {
@@ -153,6 +160,7 @@ function validateCollectionFields(
   coverImageFit?: ImageFitMode;
   productImageAspectRatio?: ImageAspectRatio;
   productImageFit?: ImageFitMode;
+  sizeGuide?: CollectionSizeGuide | null;
 } {
   const fieldErrors: Record<string, string> = {};
   const validated: {
@@ -165,6 +173,7 @@ function validateCollectionFields(
     coverImageFit?: ImageFitMode;
     productImageAspectRatio?: ImageAspectRatio;
     productImageFit?: ImageFitMode;
+    sizeGuide?: CollectionSizeGuide | null;
   } = {};
 
   if (requireAll || input.name !== undefined) {
@@ -248,6 +257,15 @@ function validateCollectionFields(
     }
   }
 
+  if (input.sizeGuide !== undefined) {
+    const check = validateSizeGuideInput(input.sizeGuide);
+    if (!check.ok) {
+      Object.assign(fieldErrors, check.fieldErrors);
+    } else {
+      validated.sizeGuide = check.value;
+    }
+  }
+
   if (Object.keys(fieldErrors).length > 0) {
     throw new ValidationError(
       "Please check the highlighted collection fields.",
@@ -308,6 +326,9 @@ export async function createAdminCollection(
     productImageFit:
       validated.productImageFit ?? DEFAULT_PRODUCT_CARD_DISPLAY.fit,
     defaultPriceThb: validated.defaultPriceThb!,
+    ...(validated.sizeGuide !== undefined
+      ? { sizeGuide: validated.sizeGuide }
+      : {}),
     active: input.active ?? false,
     showWhenClosed: input.showWhenClosed ?? false,
     sortOrder
@@ -352,6 +373,7 @@ export async function updateAdminCollection(
     validated.coverImageFit !== undefined ||
     validated.productImageAspectRatio !== undefined ||
     validated.productImageFit !== undefined ||
+    validated.sizeGuide !== undefined ||
     hasActive ||
     hasShowClosed;
 
@@ -381,6 +403,9 @@ export async function updateAdminCollection(
             : {}),
           ...(validated.productImageFit !== undefined
             ? { productImageFit: validated.productImageFit }
+            : {}),
+          ...(validated.sizeGuide !== undefined
+            ? { sizeGuide: validated.sizeGuide }
             : {}),
           ...(hasActive ? { active: input.active } : {}),
           ...(hasShowClosed ? { showWhenClosed: input.showWhenClosed } : {})
@@ -459,6 +484,17 @@ export async function duplicateAdminCollectionSettings(
     description: context.collection.description,
     coverImageUrl: null,
     sizeChartImageUrl: context.collection.sizeChartImageUrl,
+    sizeGuide: context.collection.sizeGuide
+      ? {
+          unit: context.collection.sizeGuide.unit,
+          columns: context.collection.sizeGuide.columns.map((c) => ({ ...c })),
+          rows: context.collection.sizeGuide.rows.map((r) => ({
+            size: r.size,
+            values: { ...r.values }
+          })),
+          note: context.collection.sizeGuide.note
+        }
+      : null,
     coverImageAspectRatio: context.collection.coverImageAspectRatio,
     coverImageFit: context.collection.coverImageFit,
     productImageAspectRatio: context.collection.productImageAspectRatio,

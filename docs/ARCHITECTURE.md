@@ -53,8 +53,8 @@ Fresh schema, not replay of old business-specific migrations. UUID internal PKs,
 
 | Table | Main fields and relationships |
 | --- | --- |
-| universities | id, slug unique, name_th/name_en, logo/cover reference, active, sort_order, timestamps |
-| collections | id, university_id FK cascade, slug unique within university, name, description, cover, size_chart reference, cover/product image aspect ratio (`16:9`, `16:10`, `4:3`, `1:1`, `4:5`, `3:4`, `auto`) and fit (`contain`, `cover`) settings (defaults `16:10`/`cover` and `4:3`/`contain`), active, show_when_closed, sort_order, default_price_thb, timestamps |
+| universities | id, slug unique, name_th/name_en, logo/cover reference, homepage_campaign_* (enabled, featured_collection_id FK set null, desktop/mobile campaign image URLs, aspect ratio/fit, optional headline/subtitle/description/CTA label), active, sort_order, timestamps |
+| collections | id, university_id FK cascade, slug unique within university, name, description, cover, size_chart reference (optional illustration/fallback), size_guide JSONB (structured unit/columns/rows/note), cover/product image aspect ratio (`16:9`, `16:10`, `4:3`, `1:1`, `4:5`, `3:4`, `auto`) and fit (`contain`, `cover`) settings (defaults `16:10`/`cover` and `4:3`/`contain`), active, show_when_closed, sort_order, default_price_thb, timestamps |
 | collection_size_surcharges | collection_id FK cascade, size, surcharge_thb >=0; composite unique; explicit zero/default policy |
 | products | id, product_id unique immutable, collection_id FK cascade, name, color, description, base_price_thb >0, available_sizes, active, sort_order, cover reference, timestamps |
 | product_images | id, product FK cascade, managed media reference, sort_order, timestamps; unique within gallery |
@@ -108,7 +108,7 @@ Representative App Router routes; exact naming may be refined in Phase 1/2. Real
 | POST /api/tracking | Exact lookup, rate limit, pagination, no-store |
 | /admin/login, /admin/* | Session gate on private pages |
 | /api/admin/login, /api/admin/logout | Session lifecycle |
-| /api/admin/universities, /collections, /products, /settings (under admin API) | Authenticated CRUD, scoped mutations, media, ordering/bulk actions |
+| /api/admin/universities, /api/admin/universities/[id]/campaign-media, /collections, /products, /settings (under admin API) | Authenticated CRUD, scoped mutations, media, ordering/bulk actions |
 | /api/admin/orders/[orderId]/slip | Authenticated private evidence stream |
 | /api/admin/orders/*, /api/admin/production/*, /api/admin/sales/*, /api/admin/data/* | Authenticated orders, status, reports and downloads |
 

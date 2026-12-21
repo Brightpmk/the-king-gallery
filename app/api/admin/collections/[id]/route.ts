@@ -55,7 +55,8 @@ export async function PATCH(request: Request, context: RouteContext) {
         : {}),
       ...(body.productImageFit !== undefined
         ? { productImageFit: body.productImageFit }
-        : {})
+        : {}),
+      ...(body.sizeGuide !== undefined ? { sizeGuide: body.sizeGuide } : {})
     });
 
     return Response.json(

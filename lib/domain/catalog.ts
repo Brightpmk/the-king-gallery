@@ -1,4 +1,5 @@
 import { JERSEY_SIZES, isJerseySize, type JerseySize } from "@/lib/domain/sizes";
+import type { CollectionSizeGuide } from "@/lib/domain/size-guide";
 
 export type SizeSurchargeMap = Record<JerseySize, number>;
 
@@ -32,6 +33,39 @@ export const DEFAULT_PRODUCT_CARD_DISPLAY: ImageDisplayConfig = {
   aspectRatio: "4:3",
   fit: "contain"
 };
+
+export const DEFAULT_HOMEPAGE_CAMPAIGN_DISPLAY: ImageDisplayConfig = {
+  aspectRatio: "4:5",
+  fit: "contain"
+};
+
+export type UniversityHomepageCampaign = {
+  enabled: boolean;
+  featuredCollectionId: string | null;
+  imageUrl: string | null;
+  mobileImageUrl: string | null;
+  imageAspectRatio: ImageAspectRatio;
+  imageFit: ImageFitMode;
+  headline: string | null;
+  subtitle: string | null;
+  description: string | null;
+  ctaLabel: string | null;
+};
+
+export function createDefaultUniversityHomepageCampaign(): UniversityHomepageCampaign {
+  return {
+    enabled: true,
+    featuredCollectionId: null,
+    imageUrl: null,
+    mobileImageUrl: null,
+    imageAspectRatio: DEFAULT_HOMEPAGE_CAMPAIGN_DISPLAY.aspectRatio,
+    imageFit: DEFAULT_HOMEPAGE_CAMPAIGN_DISPLAY.fit,
+    headline: null,
+    subtitle: null,
+    description: null,
+    ctaLabel: null
+  };
+}
 
 export const IMAGE_ASPECT_RATIO_OPTIONS: ReadonlyArray<{
   value: ImageAspectRatio;
@@ -74,6 +108,7 @@ export type University = {
   nameEn: string;
   logoUrl: string | null;
   coverImageUrl: string | null;
+  homepageCampaign: UniversityHomepageCampaign;
   active: boolean;
   sortOrder: number;
   createdAt: string;
@@ -88,6 +123,7 @@ export type Collection = {
   description: string | null;
   coverImageUrl: string | null;
   sizeChartImageUrl: string | null;
+  sizeGuide: CollectionSizeGuide | null;
   coverImageAspectRatio: ImageAspectRatio;
   coverImageFit: ImageFitMode;
   productImageAspectRatio: ImageAspectRatio;

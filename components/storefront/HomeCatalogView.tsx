@@ -18,6 +18,10 @@ import {
 import { getCssAspectRatio } from "@/lib/domain/catalog";
 import { formatThb } from "@/lib/format";
 import { formatEditorialTitle } from "@/lib/storefront/color-swatch";
+import {
+  countDistinctValidColorways,
+  resolveFeaturedCollectionStats
+} from "@/lib/storefront/featured-collection";
 import type {
   StoreHomeCatalogView,
   StoreHomeCollectionGroup
@@ -151,26 +155,42 @@ export function HomeCatalogView({
     );
   }
 
-  const { university } = activeEntry;
-  const featuredCollection =
-    orderedCollections.find((col) => col.purchasable && col.coverImageUrl) ??
-    orderedCollections.find((col) => col.coverImageUrl) ??
-    orderedCollections[0] ??
-    null;
+  const { university, homepageCampaign } = activeEntry;
+  const { featuredCollection, distinctColorwayCount, lowestPriceThb } =
+    resolveFeaturedCollectionStats(
+      orderedCollections,
+      homepageCampaign.featuredCollectionId
+    );
 
-  const heroImage =
+  const fallbackCollectionImage =
     featuredCollection?.coverImageUrl ??
     featuredCollection?.products.find((p) => p.coverImageUrl)?.coverImageUrl ??
     null;
 
-  const allPrices = orderedCollections.flatMap((col) =>
-    col.products.map((p) => p.fromPriceThb)
+  const desktopHeroImage =
+    homepageCampaign.imageUrl ?? fallbackCollectionImage;
+  const mobileHeroImage =
+    homepageCampaign.mobileImageUrl ?? desktopHeroImage;
+  const hasSeparateMobileHeroImage = Boolean(
+    homepageCampaign.mobileImageUrl &&
+      homepageCampaign.mobileImageUrl !== desktopHeroImage
   );
-  const lowestPriceThb = allPrices.length > 0 ? Math.min(...allPrices) : null;
-  const totalPieces = orderedCollections.reduce(
-    (sum, col) => sum + col.products.length,
-    0
-  );
+
+  const heroAspectRatio = homepageCampaign.imageAspectRatio;
+  const heroFit = homepageCampaign.imageFit;
+  const heroCssRatio = getCssAspectRatio(heroAspectRatio);
+  const isHeroAutoRatio = heroAspectRatio === "auto";
+
+  const heroHeadline =
+    homepageCampaign.headline ||
+    `${formatEditorialTitle(university.nameEn)} Edition`;
+  const heroSubtitle =
+    homepageCampaign.subtitle ||
+    `${university.nameTh}${featuredCollection ? ` — ${featuredCollection.name}` : ""}`;
+  const heroDescription =
+    homepageCampaign.description ||
+    "เสื้อเจอร์ซีย์พรีออเดอร์ประจำมหาวิทยาลัย สั่งทำพร้อมบริการสกรีนชื่อและหมายเลขรายตัว";
+  const heroCtaLabel = homepageCampaign.ctaLabel || "เลือกชมคอลเลกชัน";
 
   const hasQuantityPromo =
     catalog.rules.quantityDiscount.enabled &&
@@ -220,127 +240,165 @@ export function HomeCatalogView({
         </div>
       ) : null}
 
-      {/* Opening Architectural Showcase (First Viewport) */}
-      <section className="home-hero" aria-labelledby="home-hero-title">
-        <div className="home-hero-inner">
-          <AnimatePresence mode="wait" initial={false}>
-            <m.div
-              key={`copy-${university.slug}`}
-              className="home-hero-copy"
-              initial={{ opacity: 0.25, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{
-                opacity: 0,
-                y: -6,
-                transition: { duration: 0.16, ease: EXIT_EASE }
-              }}
-              transition={{ duration: 0.34, ease: LUXURY_EASE }}
-            >
-              <h1 id="home-hero-title" className="home-hero-title">
-                {formatEditorialTitle(university.nameEn)} Edition
-              </h1>
-
-              <p className="home-hero-edition">
-                {university.nameTh}
-                {featuredCollection ? ` — ${featuredCollection.name}` : ""}
-              </p>
-
-              <p className="home-hero-lede">
-                เสื้อเจอร์ซีย์พรีออเดอร์ประจำมหาวิทยาลัย
-                สั่งทำพร้อมบริการสกรีนชื่อและหมายเลขรายตัว
-              </p>
-
-              <dl className="home-hero-facts">
-                {lowestPriceThb !== null ? (
-                  <div className="home-hero-fact">
-                    <dt>Price</dt>
-                    <dd>เริ่มต้น {formatThb(lowestPriceThb)}</dd>
-                  </div>
-                ) : null}
-                <div className="home-hero-fact">
-                  <dt>Personalization</dt>
-                  <dd>รวมสกรีนชื่อ &amp; หมายเลข</dd>
-                </div>
-                {hasQuantityPromo ? (
-                  <div className="home-hero-fact">
-                    <dt>Group Order</dt>
-                    <dd>
-                      ครบ {catalog.rules.quantityDiscount.minQuantity} ตัว ลด{" "}
-                      {formatThb(
-                        catalog.rules.quantityDiscount.fixedDiscountThb
-                      )}
-                    </dd>
-                  </div>
-                ) : (
-                  <div className="home-hero-fact">
-                    <dt>Collection</dt>
-                    <dd>
-                      {totalPieces > 0
-                        ? `${totalPieces} สีพร้อมสั่งพรีออเดอร์`
-                        : `${orderedCollections.length} คอลเลกชัน`}
-                    </dd>
-                  </div>
-                )}
-              </dl>
-
-              <div className="home-hero-actions">
-                <a href="#collections" className="btn btn-primary is-thai">
-                  เลือกชมคอลเลกชัน
-                </a>
-
-                {featuredCollection ? (
-                  <Link
-                    href={`/shop/${university.slug}/${featuredCollection.slug}`}
-                    className="btn btn-secondary"
-                  >
-                    View {featuredCollection.name}
-                  </Link>
-                ) : null}
-              </div>
-            </m.div>
-          </AnimatePresence>
-
-          <div className="home-hero-media">
+      {/* Opening Architectural Showcase (First Viewport — Per-University Configurable) */}
+      {homepageCampaign.enabled ? (
+        <section className="home-hero" aria-labelledby="home-hero-title">
+          <div className="home-hero-inner">
             <AnimatePresence mode="wait" initial={false}>
               <m.div
-                key={`${university.slug}-${featuredCollection?.id ?? "empty"}`}
-                className="home-hero-frame is-curtain"
-                initial={{ opacity: 0.35, scale: 1.02 }}
-                animate={{ opacity: 1, scale: 1 }}
+                key={`copy-${university.slug}`}
+                className="home-hero-copy"
+                initial={{ opacity: 0.25, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
                 exit={{
                   opacity: 0,
-                  scale: 0.99,
+                  y: -6,
                   transition: { duration: 0.16, ease: EXIT_EASE }
                 }}
-                transition={{ duration: 0.42, ease: LUXURY_EASE }}
+                transition={{ duration: 0.34, ease: LUXURY_EASE }}
               >
-                {heroImage ? (
-                  <StoreImage
-                    src={heroImage}
-                    alt={
-                      featuredCollection
-                        ? `${featuredCollection.name} — ${university.nameEn}`
-                        : university.nameEn
-                    }
-                    sizes="(min-width: 960px) 520px, 100vw"
-                    priority
-                    fit="contain"
-                  />
-                ) : (
-                  <div className="home-hero-empty-frame">
-                    <span className="home-hero-empty-mark">
-                      {formatEditorialTitle(university.nameEn)}
-                    </span>
-                    <span className="home-hero-empty-sub">
-                      {university.nameTh}
-                    </span>
+                <h1 id="home-hero-title" className="home-hero-title">
+                  {heroHeadline}
+                </h1>
+
+                <p className="home-hero-edition">{heroSubtitle}</p>
+
+                <p className="home-hero-lede">{heroDescription}</p>
+
+                <dl className="home-hero-facts">
+                  {lowestPriceThb !== null ? (
+                    <div className="home-hero-fact">
+                      <dt>Price</dt>
+                      <dd>เริ่มต้น {formatThb(lowestPriceThb)}</dd>
+                    </div>
+                  ) : null}
+                  <div className="home-hero-fact">
+                    <dt>Personalization</dt>
+                    <dd>รวมสกรีนชื่อ &amp; หมายเลข</dd>
                   </div>
-                )}
+                  {hasQuantityPromo ? (
+                    <div className="home-hero-fact">
+                      <dt>Group Order</dt>
+                      <dd>
+                        ครบ {catalog.rules.quantityDiscount.minQuantity} ตัว ลด{" "}
+                        {formatThb(
+                          catalog.rules.quantityDiscount.fixedDiscountThb
+                        )}
+                      </dd>
+                    </div>
+                  ) : featuredCollection ? (
+                    <div className="home-hero-fact">
+                      <dt>Collection</dt>
+                      <dd>
+                        {!featuredCollection.purchasable
+                          ? "ปิดรับพรีออเดอร์"
+                          : distinctColorwayCount > 0
+                            ? `${distinctColorwayCount} สีพร้อมสั่งพรีออเดอร์`
+                            : featuredCollection.name}
+                      </dd>
+                    </div>
+                  ) : null}
+                </dl>
+
+                <div className="home-hero-actions">
+                  <a href="#collections" className="btn btn-primary is-thai">
+                    {heroCtaLabel}
+                  </a>
+
+                  {featuredCollection ? (
+                    <Link
+                      href={`/shop/${university.slug}/${featuredCollection.slug}`}
+                      className="btn btn-secondary"
+                    >
+                      View {featuredCollection.name}
+                    </Link>
+                  ) : null}
+                </div>
               </m.div>
             </AnimatePresence>
+
+            <div className="home-hero-media">
+              <AnimatePresence mode="wait" initial={false}>
+                <m.div
+                  key={`${university.slug}-${featuredCollection?.id ?? "empty"}-${desktopHeroImage ?? "none"}-${mobileHeroImage ?? "none"}`}
+                  className="home-hero-frame is-curtain"
+                  data-ratio={heroAspectRatio}
+                  style={
+                    heroCssRatio ? { aspectRatio: heroCssRatio } : undefined
+                  }
+                  initial={{ opacity: 0.35, scale: 1.02 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{
+                    opacity: 0,
+                    scale: 0.99,
+                    transition: { duration: 0.16, ease: EXIT_EASE }
+                  }}
+                  transition={{ duration: 0.42, ease: LUXURY_EASE }}
+                >
+                  {desktopHeroImage || mobileHeroImage ? (
+                    hasSeparateMobileHeroImage && mobileHeroImage ? (
+                      <>
+                        {desktopHeroImage ? (
+                          <StoreImage
+                            src={desktopHeroImage}
+                            alt={
+                              featuredCollection
+                                ? `${featuredCollection.name} — ${university.nameEn}`
+                                : university.nameEn
+                            }
+                            sizes="(min-width: 960px) 520px, 100vw"
+                            priority
+                            fit={heroFit}
+                            autoAspect={isHeroAutoRatio}
+                            className="home-hero-img-desktop"
+                          />
+                        ) : null}
+                        <StoreImage
+                          src={mobileHeroImage}
+                          alt={
+                            featuredCollection
+                              ? `${featuredCollection.name} — ${university.nameEn}`
+                              : university.nameEn
+                          }
+                          sizes="(max-width: 719px) 45vw, 520px"
+                          priority
+                          fit={heroFit}
+                          autoAspect={isHeroAutoRatio}
+                          className="home-hero-img-mobile"
+                        />
+                      </>
+                    ) : (
+                      <StoreImage
+                        src={desktopHeroImage ?? mobileHeroImage}
+                        alt={
+                          featuredCollection
+                            ? `${featuredCollection.name} — ${university.nameEn}`
+                            : university.nameEn
+                        }
+                        sizes="(min-width: 960px) 520px, 100vw"
+                        priority
+                        fit={heroFit}
+                        autoAspect={isHeroAutoRatio}
+                      />
+                    )
+                  ) : (
+                    <div className="home-hero-empty-frame">
+                      <span className="home-hero-empty-mark">
+                        {formatEditorialTitle(university.nameEn)}
+                      </span>
+                      <span className="home-hero-empty-sub">
+                        {university.nameTh}
+                      </span>
+                    </div>
+                  )}
+                </m.div>
+              </AnimatePresence>
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
+      ) : (
+        <h1 className="sr-only">{heroHeadline}</h1>
+      )}
 
       {/* Collection-Grouped Product Galleries */}
       <div className="content-container" id="collections">
@@ -403,12 +461,18 @@ export function HomeCatalogView({
                               ปิดรับพรีออเดอร์
                             </span>
                           ) : collection.products.length > 0 ? (
-                            <span>
-                              {collection.products.length}{" "}
-                              {collection.products.length === 1
-                                ? "Colorway"
-                                : "Colorways"}
-                            </span>
+                            (() => {
+                              const colColorwayCount =
+                                countDistinctValidColorways(collection.products);
+                              return colColorwayCount > 0 ? (
+                                <span>
+                                  {colColorwayCount}{" "}
+                                  {colColorwayCount === 1
+                                    ? "Colorway"
+                                    : "Colorways"}
+                                </span>
+                              ) : null;
+                            })()
                           ) : null}
                         </Reveal>
                         {collection.description ? (
@@ -420,6 +484,7 @@ export function HomeCatalogView({
                         <SizeChartModal
                           collectionName={collection.name}
                           sizeChartImageUrl={collection.sizeChartImageUrl}
+                          sizeGuide={collection.sizeGuide}
                           sizeSurcharges={collection.sizeSurcharges}
                         />
                         <Link

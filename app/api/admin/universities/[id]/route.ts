@@ -28,11 +28,53 @@ export async function PATCH(request: Request, context: RouteContext) {
       throw new ValidationError("Request body must be valid JSON.");
     }
 
+    const rawCampaign =
+      body.homepageCampaign &&
+      typeof body.homepageCampaign === "object" &&
+      !Array.isArray(body.homepageCampaign)
+        ? (body.homepageCampaign as Record<string, unknown>)
+        : null;
+
     const university = await updateAdminUniversity(id, {
       ...(typeof body.nameTh === "string" ? { nameTh: body.nameTh } : {}),
       ...(typeof body.nameEn === "string" ? { nameEn: body.nameEn } : {}),
       ...(typeof body.slug === "string" ? { slug: body.slug } : {}),
-      ...(typeof body.active === "boolean" ? { active: body.active } : {})
+      ...(typeof body.active === "boolean" ? { active: body.active } : {}),
+      ...(rawCampaign
+        ? {
+            homepageCampaign: {
+              ...(typeof rawCampaign.enabled === "boolean"
+                ? { enabled: rawCampaign.enabled }
+                : {}),
+              ...(rawCampaign.featuredCollectionId === null ||
+              typeof rawCampaign.featuredCollectionId === "string"
+                ? { featuredCollectionId: rawCampaign.featuredCollectionId }
+                : {}),
+              ...(rawCampaign.imageAspectRatio !== undefined
+                ? { imageAspectRatio: rawCampaign.imageAspectRatio }
+                : {}),
+              ...(rawCampaign.imageFit !== undefined
+                ? { imageFit: rawCampaign.imageFit }
+                : {}),
+              ...(rawCampaign.headline === null ||
+              typeof rawCampaign.headline === "string"
+                ? { headline: rawCampaign.headline }
+                : {}),
+              ...(rawCampaign.subtitle === null ||
+              typeof rawCampaign.subtitle === "string"
+                ? { subtitle: rawCampaign.subtitle }
+                : {}),
+              ...(rawCampaign.description === null ||
+              typeof rawCampaign.description === "string"
+                ? { description: rawCampaign.description }
+                : {}),
+              ...(rawCampaign.ctaLabel === null ||
+              typeof rawCampaign.ctaLabel === "string"
+                ? { ctaLabel: rawCampaign.ctaLabel }
+                : {})
+            }
+          }
+        : {})
     });
 
     return Response.json(

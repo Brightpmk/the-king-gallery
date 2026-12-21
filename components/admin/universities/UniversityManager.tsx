@@ -10,11 +10,13 @@ import {
   EyeOff,
   FolderKanban,
   GripVertical,
+  LayoutTemplate,
   Pencil,
   Plus,
   Trash2,
   X
 } from "lucide-react";
+import { HomepageCampaignDialog } from "@/components/admin/universities/HomepageCampaignDialog";
 import { UniversityDeleteDialog } from "@/components/admin/universities/UniversityDeleteDialog";
 import { UniversityFormDialog } from "@/components/admin/universities/UniversityFormDialog";
 import type { University } from "@/lib/domain/catalog";
@@ -39,6 +41,9 @@ export function UniversityManager({
     | { open: true; mode: "create"; university: null }
     | { open: true; mode: "edit"; university: AdminUniversityRecord }
   >({ open: false });
+
+  const [campaignTarget, setCampaignTarget] =
+    useState<AdminUniversityRecord | null>(null);
 
   const [deleteTarget, setDeleteTarget] =
     useState<AdminUniversityRecord | null>(null);
@@ -90,7 +95,8 @@ export function UniversityManager({
             ...saved,
             collectionCount: 0,
             productCount: 0,
-            pickupPointCount: 0
+            pickupPointCount: 0,
+            collections: []
           }
         ];
       }
@@ -366,6 +372,38 @@ export function UniversityManager({
                         <span>{university.productCount} products</span>
                         <span>{university.pickupPointCount} pickup points</span>
                       </div>
+
+                      <p className="caption flush-bottom">
+                        {(() => {
+                          const camp = university.homepageCampaign;
+                          if (!camp.enabled) {
+                            return "Homepage Campaign: Hidden";
+                          }
+                          const featured = camp.featuredCollectionId
+                            ? university.collections.find(
+                                (c) => c.id === camp.featuredCollectionId
+                              )
+                            : null;
+                          const parts = [
+                            featured
+                              ? `Featured: ${featured.name}`
+                              : "Featured: Auto"
+                          ];
+                          if (camp.imageUrl || camp.mobileImageUrl) {
+                            parts.push(
+                              camp.imageUrl && camp.mobileImageUrl
+                                ? "Custom desktop + mobile art"
+                                : camp.imageUrl
+                                  ? "Custom desktop art"
+                                  : "Custom mobile art"
+                            );
+                          }
+                          parts.push(
+                            `${camp.imageAspectRatio} · ${camp.imageFit}`
+                          );
+                          return `Homepage Campaign: ${parts.join(" · ")}`;
+                        })()}
+                      </p>
                     </div>
                   </div>
 
@@ -439,6 +477,20 @@ export function UniversityManager({
                       type="button"
                       className="admin-btn admin-btn-sm"
                       disabled={isRowBusy}
+                      onClick={() => setCampaignTarget(university)}
+                    >
+                      <LayoutTemplate
+                        size={14}
+                        strokeWidth={1.75}
+                        aria-hidden="true"
+                      />
+                      <span>Homepage Campaign</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      className="admin-btn admin-btn-sm"
+                      disabled={isRowBusy}
                       onClick={() =>
                         setFormModal({
                           open: true,
@@ -473,6 +525,14 @@ export function UniversityManager({
           mode={formModal.mode}
           university={formModal.university}
           onClose={() => setFormModal({ open: false })}
+          onSaved={handleSavedUniversity}
+        />
+      ) : null}
+
+      {campaignTarget ? (
+        <HomepageCampaignDialog
+          university={campaignTarget}
+          onClose={() => setCampaignTarget(null)}
           onSaved={handleSavedUniversity}
         />
       ) : null}

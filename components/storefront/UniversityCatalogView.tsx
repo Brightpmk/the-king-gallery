@@ -138,6 +138,7 @@ export function UniversityCatalogView({ view }: UniversityCatalogViewProps) {
                       <SizeChartModal
                         collectionName={collection.name}
                         sizeChartImageUrl={collection.sizeChartImageUrl}
+                        sizeGuide={collection.sizeGuide}
                         sizeSurcharges={collection.sizeSurcharges}
                       />
                       <Link

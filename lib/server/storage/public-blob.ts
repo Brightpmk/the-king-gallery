@@ -18,6 +18,7 @@ import { StorageError, ValidationError } from "@/lib/server/errors";
 export const PUBLIC_MEDIA_NAMESPACES = [
   "products",
   "universities",
+  "campaigns",
   "collections",
   "size-charts",
   "payment-qr"

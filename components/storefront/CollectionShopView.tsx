@@ -92,6 +92,7 @@ export function CollectionShopView({ view, rules }: CollectionShopViewProps) {
           <SizeChartModal
             collectionName={collection.name}
             sizeChartImageUrl={collection.sizeChartImageUrl}
+            sizeGuide={collection.sizeGuide}
             sizeSurcharges={sizeSurcharges}
           />
         </div>

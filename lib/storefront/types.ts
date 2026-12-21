@@ -3,8 +3,10 @@ import type {
   ImageFitMode,
   QuantityDiscountConfig,
   ShippingRateConfig,
-  SizeSurchargeMap
+  SizeSurchargeMap,
+  UniversityHomepageCampaign
 } from "@/lib/domain/catalog";
+import type { CollectionSizeGuide } from "@/lib/domain/size-guide";
 import type { FulfillmentStatus, PaymentStatus } from "@/lib/domain/orders";
 import type { DeliveryMethod } from "@/lib/domain/pricing";
 import type { JerseySize } from "@/lib/domain/sizes";
@@ -40,6 +42,7 @@ export type StoreCollectionSummary = {
 
 export type StoreCollectionDetail = StoreCollectionSummary & {
   sizeChartImageUrl: string | null;
+  sizeGuide: CollectionSizeGuide | null;
 };
 
 export type StoreProductSummary = {
@@ -120,6 +123,7 @@ export type StoreHomeCollectionGroup = StoreCollectionDetail & {
 
 export type StoreHomeUniversityCatalog = {
   university: StoreUniversity;
+  homepageCampaign: UniversityHomepageCampaign;
   collections: StoreHomeCollectionGroup[];
 };
 

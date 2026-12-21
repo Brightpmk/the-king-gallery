@@ -2,6 +2,7 @@ import "server-only";
 
 import {
   DEFAULT_COLLECTION_COVER_DISPLAY,
+  DEFAULT_HOMEPAGE_CAMPAIGN_DISPLAY,
   DEFAULT_PRODUCT_CARD_DISPLAY,
   resolveImageAspectRatio,
   resolveImageFitMode,
@@ -15,6 +16,7 @@ import {
   type StoreSettings,
   type University
 } from "@/lib/domain/catalog";
+import { normalizeSizeGuide } from "@/lib/domain/size-guide";
 import { isJerseySize, type JerseySize } from "@/lib/domain/sizes";
 import {
   DatabaseError,
@@ -31,6 +33,16 @@ type UniversityRow = {
   name_en: string;
   logo_url: string | null;
   cover_image_url: string | null;
+  homepage_campaign_enabled?: boolean | null;
+  homepage_featured_collection_id?: string | null;
+  homepage_campaign_image_url?: string | null;
+  homepage_campaign_mobile_image_url?: string | null;
+  homepage_campaign_image_aspect_ratio?: string | null;
+  homepage_campaign_image_fit?: string | null;
+  homepage_campaign_headline?: string | null;
+  homepage_campaign_subtitle?: string | null;
+  homepage_campaign_description?: string | null;
+  homepage_campaign_cta_label?: string | null;
   active: boolean;
   sort_order: number;
   created_at: string;
@@ -45,6 +57,7 @@ type CollectionRow = {
   description: string | null;
   cover_image_url: string | null;
   size_chart_image_url: string | null;
+  size_guide?: unknown;
   cover_image_aspect_ratio?: string | null;
   cover_image_fit?: string | null;
   product_image_aspect_ratio?: string | null;
@@ -124,6 +137,27 @@ function mapUniversity(row: UniversityRow): University {
     nameEn: row.name_en,
     logoUrl: row.logo_url,
     coverImageUrl: row.cover_image_url,
+    homepageCampaign: {
+      enabled:
+        typeof row.homepage_campaign_enabled === "boolean"
+          ? row.homepage_campaign_enabled
+          : true,
+      featuredCollectionId: row.homepage_featured_collection_id ?? null,
+      imageUrl: row.homepage_campaign_image_url ?? null,
+      mobileImageUrl: row.homepage_campaign_mobile_image_url ?? null,
+      imageAspectRatio: resolveImageAspectRatio(
+        row.homepage_campaign_image_aspect_ratio,
+        DEFAULT_HOMEPAGE_CAMPAIGN_DISPLAY.aspectRatio
+      ),
+      imageFit: resolveImageFitMode(
+        row.homepage_campaign_image_fit,
+        DEFAULT_HOMEPAGE_CAMPAIGN_DISPLAY.fit
+      ),
+      headline: row.homepage_campaign_headline ?? null,
+      subtitle: row.homepage_campaign_subtitle ?? null,
+      description: row.homepage_campaign_description ?? null,
+      ctaLabel: row.homepage_campaign_cta_label ?? null
+    },
     active: row.active,
     sortOrder: row.sort_order,
     createdAt: row.created_at,
@@ -140,6 +174,7 @@ function mapCollection(row: CollectionRow): Collection {
     description: row.description,
     coverImageUrl: row.cover_image_url,
     sizeChartImageUrl: row.size_chart_image_url,
+    sizeGuide: normalizeSizeGuide(row.size_guide),
     coverImageAspectRatio: resolveImageAspectRatio(
       row.cover_image_aspect_ratio,
       DEFAULT_COLLECTION_COVER_DISPLAY.aspectRatio

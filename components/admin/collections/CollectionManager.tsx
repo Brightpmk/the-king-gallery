@@ -14,6 +14,7 @@ import {
   GripVertical,
   Pencil,
   Plus,
+  Ruler,
   Shirt,
   Trash2,
   X
@@ -21,11 +22,13 @@ import {
 import { CollectionDeleteDialog } from "@/components/admin/collections/CollectionDeleteDialog";
 import { CollectionFormDialog } from "@/components/admin/collections/CollectionFormDialog";
 import { CollectionMediaControl } from "@/components/admin/collections/CollectionMediaControl";
+import { SizeGuideDialog } from "@/components/admin/collections/SizeGuideDialog";
 import {
   formatImageDisplaySummary,
   type SizeSurchargeMap,
   type University
 } from "@/lib/domain/catalog";
+import { summarizeSizeGuide } from "@/lib/domain/size-guide";
 import { JERSEY_SIZES } from "@/lib/domain/sizes";
 import type { AdminCollectionRecord } from "@/lib/server/supabase/collection-admin-repository";
 
@@ -64,6 +67,8 @@ export function CollectionManager({
     | { open: true; mode: "create"; collection: null }
     | { open: true; mode: "edit"; collection: AdminCollectionRecord }
   >({ open: false });
+  const [sizeGuideTarget, setSizeGuideTarget] =
+    useState<AdminCollectionRecord | null>(null);
 
   const [deleteTarget, setDeleteTarget] =
     useState<AdminCollectionRecord | null>(null);
@@ -463,7 +468,12 @@ export function CollectionManager({
                         )} · Products: ${formatImageDisplaySummary(
                           collection.productImageAspectRatio,
                           collection.productImageFit
-                        )}`}
+                        )} · Size Guide: ${
+                          summarizeSizeGuide(collection.sizeGuide) ??
+                          (collection.sizeChartImageUrl
+                            ? "Image fallback"
+                            : "Not configured")
+                        }`}
                       </p>
                     </div>
                   </div>
@@ -534,8 +544,19 @@ export function CollectionManager({
                       type="button"
                       className="admin-btn admin-btn-sm"
                       disabled={isRowBusy}
+                      onClick={() => setSizeGuideTarget(collection)}
+                      title="Edit structured size guide table"
+                    >
+                      <Ruler size={14} strokeWidth={1.75} aria-hidden="true" />
+                      <span>Size Guide</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      className="admin-btn admin-btn-sm"
+                      disabled={isRowBusy}
                       onClick={() => handleDuplicateSettings(collection)}
-                      title="Duplicate settings, surcharges, and size chart (no products)"
+                      title="Duplicate settings, surcharges, and size guide (no products)"
                     >
                       <Copy size={14} strokeWidth={1.75} aria-hidden="true" />
                       <span>Duplicate Settings</span>
@@ -602,6 +623,15 @@ export function CollectionManager({
           defaultPriceThb={defaultPriceThb}
           defaultSizeSurcharges={defaultSizeSurcharges}
           onClose={() => setFormModal({ open: false })}
+          onSaved={handleUpsertedCollection}
+        />
+      ) : null}
+
+      {sizeGuideTarget ? (
+        <SizeGuideDialog
+          universityName={university.nameEn}
+          collection={sizeGuideTarget}
+          onClose={() => setSizeGuideTarget(null)}
           onSaved={handleUpsertedCollection}
         />
       ) : null}

@@ -100,7 +100,8 @@ function toCollectionDetail(
 ): StoreCollectionDetail {
   return {
     ...toCollectionSummary(university, collection),
-    sizeChartImageUrl: collection.sizeChartImageUrl
+    sizeChartImageUrl: collection.sizeChartImageUrl,
+    sizeGuide: collection.sizeGuide
   };
 }
 
@@ -310,12 +311,13 @@ const loadStoreHomeCatalog = unstable_cache(
     return {
       universities: universities.map((uni) => ({
         university: toStoreUniversity(uni),
+        homepageCampaign: uni.homepageCampaign,
         collections: collectionsByUni.get(uni.id) ?? []
       })),
       rules
     };
   },
-  ["store-home-catalog-v2"],
+  ["store-home-catalog-v3"],
   {
     tags: [
       CATALOG_CACHE_TAGS.all,
@@ -388,7 +390,7 @@ export const getStoreUniversity = cache(
           }
         };
       },
-      ["store-university-v2", universitySlug],
+      ["store-university-v3", universitySlug],
       {
         tags: [
           CATALOG_CACHE_TAGS.all,
@@ -455,7 +457,7 @@ export const getStoreCollection = cache(
           products: products.map((p) => toProductSummary(p, sizeSurcharges))
         };
       },
-      ["store-collection-v2", universitySlug, collectionSlug],
+      ["store-collection-v3", universitySlug, collectionSlug],
       {
         tags: [
           CATALOG_CACHE_TAGS.all,
@@ -646,7 +648,7 @@ export const getStoreProduct = cache(
           purchasable: isProductPurchasable(university, collection, product)
         };
       },
-      ["store-product-v2", productId],
+      ["store-product-v3", productId],
       {
         tags: [CATALOG_CACHE_TAGS.all, CATALOG_CACHE_TAGS.product(productId)],
         revalidate: STORE_REVALIDATE_SECONDS
