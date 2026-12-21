@@ -307,9 +307,8 @@ export function CheckoutDetailsView({
         <div className="section-head-text">
           <h1 className="sf-heading">Order Details</h1>
           <p className="sf-lede">
-            กรอกข้อมูลสำหรับติดต่อและวิธีรับสินค้า (
             {formatEditorialTitle(activeCart.university.nameEn)} —{" "}
-            {activeCart.university.nameTh})
+            {activeCart.university.nameTh}
           </p>
         </div>
       </div>
@@ -366,11 +365,7 @@ export function CheckoutDetailsView({
                   >
                     {errors.fullName}
                   </p>
-                ) : (
-                  <span className="field-hint">
-                    ใช้สำหรับติดตามสถานะคำสั่งซื้อ
-                  </span>
-                )}
+                ) : null}
               </div>
 
               <div className="field">
@@ -413,7 +408,7 @@ export function CheckoutDetailsView({
                   </p>
                 ) : (
                   <span className="field-hint" id="checkout-phone-hint">
-                    ใช้สำหรับติดต่อเรื่องการรับ/จัดส่งและติดตามสถานะ (คงเลข 0 ด้านหน้า)
+                    ใช้ติดต่อจัดส่งและติดตามคำสั่งซื้อ
                   </span>
                 )}
               </div>
@@ -450,11 +445,7 @@ export function CheckoutDetailsView({
                 <p className="field-error" id="checkout-ig-error" role="alert">
                   {errors.instagram}
                 </p>
-              ) : (
-                <span className="field-hint">
-                  ช่องทางติดต่อสำรองหากทีมงานไม่สามารถโทรติดต่อได้
-                </span>
-              )}
+              ) : null}
             </div>
           </section>
 
@@ -676,7 +667,7 @@ export function CheckoutDetailsView({
               </button>
               <Link
                 href={customizeHref}
-                className="btn btn-secondary btn-block is-thai"
+                className="btn btn-secondary btn-sm btn-block is-thai"
               >
                 ย้อนกลับไปหน้าสกรีน
               </Link>

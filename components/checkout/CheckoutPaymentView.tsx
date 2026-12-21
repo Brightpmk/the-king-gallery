@@ -292,8 +292,8 @@ export function CheckoutPaymentView({
         <div className="section-head-text">
           <h1 className="sf-heading">Payment</h1>
           <p className="sf-lede">
-            โอนเงินตามยอดด้านล่าง กรอกวันเวลาโอน และอัปโหลดสลิปเพื่อยืนยัน (
-            {formatEditorialTitle(activeCart.university.nameEn)})
+            {formatEditorialTitle(activeCart.university.nameEn)} —{" "}
+            {activeCart.university.nameTh}
           </p>
         </div>
       </div>
@@ -332,10 +332,6 @@ export function CheckoutPaymentView({
                 <span>เปิดรูปขนาดเต็มเพื่อบันทึก</span>
                 <ExternalLink size={13} strokeWidth={1.5} aria-hidden="true" />
               </a>
-
-              <p className="qr-note">
-                สแกน QR Code ด้วยแอปธนาคารใดก็ได้ หรือบันทึกรูปไว้เพื่อสแกนจากคลังภาพ
-              </p>
             </>
           ) : (
             <div className="qr-empty" role="status">
@@ -425,9 +421,7 @@ export function CheckoutPaymentView({
                 }}
                 aria-invalid={Boolean(transferError)}
               />
-              <span className="field-hint">
-                อ้างอิงตามเวลาบนสลิป (เวลาประเทศไทย GMT+7)
-              </span>
+              <span className="field-hint">ตามเวลาบนสลิป (GMT+7)</span>
             </div>
           </div>
 

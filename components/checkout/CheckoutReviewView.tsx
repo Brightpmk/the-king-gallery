@@ -635,8 +635,8 @@ export function CheckoutReviewView({ initialRules }: CheckoutReviewViewProps) {
         <div className="section-head-text">
           <h1 className="sf-heading">Order Review</h1>
           <p className="sf-lede">
-            ตรวจสอบรายการเสื้อ ชื่อและหมายเลขสกรีน ข้อมูลจัดส่ง และยอดรวมก่อนยืนยัน
-            ({formatEditorialTitle(activeCart.university.nameEn)})
+            {formatEditorialTitle(activeCart.university.nameEn)} ·{" "}
+            {instances.length} ตัว
           </p>
         </div>
       </div>
@@ -855,11 +855,6 @@ export function CheckoutReviewView({ initialRules }: CheckoutReviewViewProps) {
           </dl>
         </div>
       </div>
-
-      <p className="review-note">
-        เมื่อกดยืนยัน ระบบจะอัปโหลดสลิปและบันทึกคำสั่งซื้อของคุณ
-        ทีมงานจะตรวจสอบการโอนเงินด้วยตนเองและคุณสามารถตรวจสอบสถานะได้ที่หน้าติดตามคำสั่งซื้อ
-      </p>
 
       {submissionError ? (
         <div

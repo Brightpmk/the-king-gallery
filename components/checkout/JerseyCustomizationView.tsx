@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { ArrowLeft, Shirt } from "lucide-react";
+import { Shirt } from "lucide-react";
 import { useCart } from "@/components/CartProvider";
 import {
   buildCheckoutStepHref,
@@ -282,25 +282,14 @@ export function JerseyCustomizationView({
         <div className="section-head-text">
           <h1 className="sf-heading">Personalize Jerseys</h1>
           <p className="sf-lede">
-            กรอกชื่อและหมายเลขสกรีนสำหรับเสื้อทั้ง {instances.length} ตัว (
-            {formatEditorialTitle(activeCart.university.nameEn)}) — บันทึกอัตโนมัติ
+            {formatEditorialTitle(activeCart.university.nameEn)} ·{" "}
+            {instances.length} ตัว
           </p>
-        </div>
-
-        <div className="section-head-actions">
-          <Link href="/cart" className="btn btn-secondary btn-sm is-thai">
-            <ArrowLeft size={15} strokeWidth={1.5} aria-hidden="true" />
-            <span>แก้ไขตะกร้า</span>
-          </Link>
         </div>
       </div>
 
       <div className="checkout-layout">
         <div className="checkout-main">
-          <p className="form-notice" role="note">
-            ชื่อสกรีนใช้ตัวอักษรภาษาอังกฤษ (A–Z) และตัวเลข (0–9) เท่านั้น
-          </p>
-
           {hasCatalogBlocker || !capCheck.ok || activeValidationError ? (
             <div className="form-alert" role="alert">
               <div style={{ display: "grid", gap: "8px" }}>
@@ -414,7 +403,7 @@ export function JerseyCustomizationView({
                       </p>
                     ) : (
                       <span className="field-hint">
-                        ตัวอักษรภาษาอังกฤษ (A–Z)
+                        A–Z และ 0–9 เท่านั้น
                       </span>
                     )}
                   </div>
@@ -461,11 +450,7 @@ export function JerseyCustomizationView({
                       >
                         {check.number.message}
                       </p>
-                    ) : (
-                      <span className="field-hint">
-                        เก็บเป็นข้อความตรงตามที่พิมพ์
-                      </span>
-                    )}
+                    ) : null}
                   </div>
                 </div>
               </section>
@@ -502,9 +487,6 @@ export function JerseyCustomizationView({
                 <dd>{formatThb(netMerchandiseThb)}</dd>
               </div>
             </dl>
-            <p className="summary-note">
-              การแก้ไขตะกร้าจะไม่สลับชื่อหรือหมายเลขที่กรอกไว้ไปยังเสื้อตัวอื่น
-            </p>
             <div className="checkout-aside-cta">
               <button
                 type="submit"
@@ -519,7 +501,10 @@ export function JerseyCustomizationView({
                   ? "ถัดไป: ข้อมูลผู้สั่งซื้อ"
                   : `กรอกข้อมูลให้ครบ (${completedCount}/${instances.length})`}
               </button>
-              <Link href="/cart" className="btn btn-secondary btn-block is-thai">
+              <Link
+                href="/cart"
+                className="btn btn-secondary btn-sm btn-block is-thai"
+              >
                 ย้อนกลับไปตะกร้า
               </Link>
             </div>
@@ -531,7 +516,7 @@ export function JerseyCustomizationView({
         <div className="action-bar-inner">
           <dl className="action-bar-total">
             <dt>
-              {completedCount} / {instances.length} completed
+              {completedCount}/{instances.length} ครบแล้ว
             </dt>
             <dd>{formatThb(netMerchandiseThb)}</dd>
           </dl>
@@ -551,7 +536,7 @@ export function JerseyCustomizationView({
             >
               {allDraftsValid
                 ? "ถัดไป: ข้อมูลผู้สั่งซื้อ"
-                : `กรอกข้อมูลให้ครบ (${completedCount}/${instances.length})`}
+                : `กรอกให้ครบ (${completedCount}/${instances.length})`}
             </button>
           </div>
         </div>

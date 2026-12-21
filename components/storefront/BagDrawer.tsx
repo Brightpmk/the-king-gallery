@@ -493,10 +493,6 @@ export function BagDrawer() {
                     ) : null}
                   </dl>
 
-                  <p className="bag-drawer-note">
-                    ระบุชื่อและหมายเลขสกรีนรายตัวในขั้นตอนถัดไป (รวมในราคาแล้ว)
-                  </p>
-
                   <div className="bag-drawer-actions">
                     <Link
                       href={`/checkout/customize?university=${encodeURIComponent(singleCart.university.slug)}`}
@@ -508,7 +504,7 @@ export function BagDrawer() {
 
                     <Link
                       href="/cart"
-                      className="btn btn-secondary btn-block is-thai"
+                      className="btn btn-secondary btn-sm btn-block is-thai"
                       onClick={handleClose}
                     >
                       ดูตะกร้าสินค้าทั้งหมด
@@ -634,9 +630,6 @@ export function BagDrawer() {
                 </div>
 
                 <footer className="bag-drawer-foot is-multi">
-                  <p className="bag-drawer-note">
-                    ระบุชื่อและหมายเลขสกรีนรายตัวในขั้นตอนถัดไป (รวมในราคาแล้ว)
-                  </p>
                   <Link
                     href="/cart"
                     className="btn btn-secondary btn-sm btn-block is-thai"

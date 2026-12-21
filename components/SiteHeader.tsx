@@ -311,7 +311,9 @@ export function SiteHeader({
               Track Order
             </Link>
 
-            {!hideCart ? <HeaderCartLink /> : null}
+            {!hideCart && pathname !== "/checkout/success" ? (
+              <HeaderCartLink />
+            ) : null}
           </div>
         </div>
       </header>

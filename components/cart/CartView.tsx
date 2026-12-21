@@ -573,9 +573,6 @@ export function CartView({ initialRules }: CartViewProps) {
                   {formatThb(rules.quantityDiscount.fixedDiscountThb)}
                 </p>
               ) : null}
-              <p className="summary-note">
-                ขั้นตอนถัดไป: กรอกชื่อและหมายเลขสกรีนแยกตามจำนวนเสื้อทุกตัว
-              </p>
 
               <div
                 className={
@@ -661,58 +658,51 @@ export function CartView({ initialRules }: CartViewProps) {
             </p>
           ) : (
             <p className="sf-lede">
-              {universityCarts.length} มหาวิทยาลัย · รวม {totalQuantity} ตัว ·
-              ชำระเงินแยกทีละมหาวิทยาลัย
+              {universityCarts.length} มหาวิทยาลัย · รวม {totalQuantity} ตัว
             </p>
           )}
         </div>
 
-        <div className="section-head-actions">
-          {singleCart ? (
-            <>
-              <Link
-                href={`/shop/${singleCart.university.slug}`}
-                className="btn btn-secondary btn-sm is-thai"
-              >
-                เลือกสินค้าเพิ่ม
-              </Link>
+        {singleCart ? (
+          <div className="section-head-actions">
+            <Link
+              href={`/shop/${singleCart.university.slug}`}
+              className="btn btn-secondary btn-sm is-thai"
+            >
+              เลือกสินค้าเพิ่ม
+            </Link>
 
-              {!isConfirmingSingleClear ? (
+            {!isConfirmingSingleClear ? (
+              <button
+                type="button"
+                className="btn btn-quiet btn-sm is-thai"
+                onClick={() => setConfirmClearUniId(singleUniId)}
+              >
+                ล้างตะกร้า
+              </button>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm is-thai"
+                  onClick={() => {
+                    clearUniversityCart(singleUniId);
+                    setConfirmClearUniId(null);
+                  }}
+                >
+                  ยืนยันล้างตะกร้า
+                </button>
                 <button
                   type="button"
                   className="btn btn-quiet btn-sm is-thai"
-                  onClick={() => setConfirmClearUniId(singleUniId)}
+                  onClick={() => setConfirmClearUniId(null)}
                 >
-                  ล้างตะกร้า
+                  ยกเลิก
                 </button>
-              ) : (
-                <>
-                  <button
-                    type="button"
-                    className="btn btn-primary btn-sm is-thai"
-                    onClick={() => {
-                      clearUniversityCart(singleUniId);
-                      setConfirmClearUniId(null);
-                    }}
-                  >
-                    ยืนยันล้างตะกร้า
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-quiet btn-sm is-thai"
-                    onClick={() => setConfirmClearUniId(null)}
-                  >
-                    ยกเลิก
-                  </button>
-                </>
-              )}
-            </>
-          ) : (
-            <Link href="/" className="btn btn-secondary btn-sm is-thai">
-              เลือกสินค้าเพิ่ม
-            </Link>
-          )}
-        </div>
+              </>
+            )}
+          </div>
+        ) : null}
       </div>
 
       {priceNotice || activeValidationError ? (
