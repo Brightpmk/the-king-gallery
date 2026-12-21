@@ -9,6 +9,7 @@ import { useCart } from "@/components/CartProvider";
 import { StoreImage } from "@/components/StoreImage";
 import { CampusSwitchNotice } from "@/components/storefront/CampusSwitchNotice";
 import { ProductCard } from "@/components/storefront/ProductCard";
+import { Reveal, RevealHeading } from "@/components/storefront/Reveal";
 import { SizeChartModal } from "@/components/storefront/SizeChartModal";
 import {
   EXIT_EASE,
@@ -385,13 +386,17 @@ export function HomeCatalogView({
                   >
                     <header className="home-collection-head">
                       <div className="home-collection-title-group">
-                        <h2
+                        <RevealHeading
                           id={`home-col-${collection.id}`}
                           className="sf-heading"
                         >
                           {collection.name}
-                        </h2>
-                        <div className="home-collection-meta">
+                        </RevealHeading>
+                        <Reveal
+                          variant="fade"
+                          delay={110}
+                          className="home-collection-meta"
+                        >
                           <span>{formatEditorialTitle(university.nameEn)}</span>
                           {!collection.purchasable ? (
                             <span className="home-collection-closed-badge">
@@ -405,7 +410,7 @@ export function HomeCatalogView({
                                 : "Colorways"}
                             </span>
                           ) : null}
-                        </div>
+                        </Reveal>
                         {collection.description ? (
                           <p className="sf-lede">{collection.description}</p>
                         ) : null}
@@ -434,9 +439,11 @@ export function HomeCatalogView({
                             university={university}
                             collection={collection}
                             product={product}
+                            colorways={collection.products}
                             sizeSurcharges={collection.sizeSurcharges}
                             rules={catalog.rules}
                             priority={colIndex === 0 && prodIndex < 3}
+                            revealIndex={prodIndex}
                           />
                         ))}
                       </div>
@@ -489,15 +496,15 @@ export function HomeCatalogView({
           className="atelier-service-strip"
           aria-label="รายละเอียดการสั่งพรีออเดอร์และการจัดส่ง"
         >
-          <div className="atelier-service-col">
+          <Reveal className="atelier-service-col">
             <h2 className="atelier-service-title">Personalization Included</h2>
             <p className="atelier-service-body">
               เสื้อทุกตัวรวมบริการสกรีนชื่อภาษาอังกฤษ (สูงสุด 15 ตัวอักษร)
               และหมายเลขตามต้องการ ระบุแยกทีละตัวในขั้นตอนสั่งซื้อ
             </p>
-          </div>
+          </Reveal>
 
-          <div className="atelier-service-col">
+          <Reveal className="atelier-service-col" delay={90}>
             <h2 className="atelier-service-title">
               Delivery &amp; Campus Pickup
             </h2>
@@ -507,9 +514,9 @@ export function HomeCatalogView({
               {formatThb(catalog.rules.shippingRates.additionalItemThb)}{" "}
               หรือรับสินค้าด้วยตนเองที่จุดนัดรับของมหาวิทยาลัย ฟรี
             </p>
-          </div>
+          </Reveal>
 
-          <div className="atelier-service-col">
+          <Reveal className="atelier-service-col" delay={180}>
             <h2 className="atelier-service-title">
               Order Verification &amp; Tracking
             </h2>
@@ -520,7 +527,7 @@ export function HomeCatalogView({
                 Track Order
               </Link>
             </p>
-          </div>
+          </Reveal>
         </section>
       </div>
     </div>

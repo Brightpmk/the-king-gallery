@@ -7,6 +7,7 @@ import { useBagDrawer } from "@/components/BagDrawerProvider";
 import { StoreImage } from "@/components/StoreImage";
 import { CampusSwitchNotice } from "@/components/storefront/CampusSwitchNotice";
 import { ProductCard } from "@/components/storefront/ProductCard";
+import { Reveal, RevealHeading } from "@/components/storefront/Reveal";
 import { SizeChartModal } from "@/components/storefront/SizeChartModal";
 import { getCssAspectRatio } from "@/lib/domain/catalog";
 import { formatEditorialTitle } from "@/lib/storefront/color-swatch";
@@ -103,13 +104,17 @@ export function UniversityCatalogView({ view }: UniversityCatalogViewProps) {
                 >
                   <header className="home-collection-head">
                     <div className="home-collection-title-group">
-                      <h2
+                      <RevealHeading
                         id={`uni-col-${collection.id}`}
                         className="sf-heading"
                       >
                         {collection.name}
-                      </h2>
-                      <div className="home-collection-meta">
+                      </RevealHeading>
+                      <Reveal
+                        variant="fade"
+                        delay={110}
+                        className="home-collection-meta"
+                      >
                         <span>
                           {collection.purchasable
                             ? "Pre-order Open"
@@ -123,7 +128,7 @@ export function UniversityCatalogView({ view }: UniversityCatalogViewProps) {
                               : "Colorways"}
                           </span>
                         ) : null}
-                      </div>
+                      </Reveal>
                       {collection.description ? (
                         <p className="sf-lede">{collection.description}</p>
                       ) : null}
@@ -152,9 +157,11 @@ export function UniversityCatalogView({ view }: UniversityCatalogViewProps) {
                           university={university}
                           collection={collection}
                           product={product}
+                          colorways={collection.products}
                           sizeSurcharges={collection.sizeSurcharges}
                           rules={rules}
                           priority={colIndex === 0 && prodIndex < 3}
+                          revealIndex={prodIndex}
                         />
                       ))}
                     </div>

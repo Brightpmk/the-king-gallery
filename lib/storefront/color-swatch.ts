@@ -61,6 +61,45 @@ export function resolveGarmentSwatch(
   return FALLBACK_SWATCH;
 }
 
+function findMatchedColorPattern(text: string): RegExp | null {
+  for (const entry of COLOR_MAP) {
+    if (entry.pattern.test(text)) {
+      return entry.pattern;
+    }
+  }
+  return null;
+}
+
+/**
+ * Returns a clean, accurate display label for the garment colour.
+ * Uses the raw `color` field when consistent, but falls back to the colour
+ * phrase in `name` when an admin duplicated a product and left a stale
+ * `color` value (e.g. name "DEEP NAVY JERSEY" with stale color "JET BLACK").
+ */
+export function resolveDisplayColourLabel(
+  color: string,
+  name: string
+): string {
+  const cleanColor = formatEditorialTitle(color);
+  const cleanName = formatEditorialTitle(name);
+  if (!cleanColor) {
+    return cleanName.replace(/\s+(jersey|shirt|polo|tee)$/i, "").trim() || cleanName;
+  }
+
+  const nameMatch = findMatchedColorPattern(cleanName);
+  const colorMatch = findMatchedColorPattern(cleanColor);
+  if (nameMatch && colorMatch && nameMatch !== colorMatch) {
+    const stripped = cleanName
+      .replace(/\s+(jersey|shirt|polo|tee)$/i, "")
+      .trim();
+    if (stripped) {
+      return stripped;
+    }
+  }
+
+  return cleanColor;
+}
+
 /**
  * Clean display title helper: converts shouting ALL-CAPS product titles like
  * "JET BLACK JERSEY" cleanly into editorial title case ("Jet Black Jersey")

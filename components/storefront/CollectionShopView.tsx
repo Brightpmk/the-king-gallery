@@ -132,10 +132,12 @@ export function CollectionShopView({ view, rules }: CollectionShopViewProps) {
               university={university}
               collection={collection}
               product={product}
+              colorways={products}
               sizeSurcharges={sizeSurcharges}
               rules={rules}
               priority={index < 3}
               headingLevel="h2"
+              revealIndex={index}
             />
           ))}
         </div>
