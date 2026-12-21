@@ -82,6 +82,7 @@ export type ExpandedJerseyInstance = {
   sizeSurchargeThb: number;
   unitPriceThb: number;
   availableSizes: JerseySize[];
+  coverImageUrl: string | null;
   printedName: string;
   printedNumber: string;
 };
@@ -626,6 +627,7 @@ export function expandUniversityCartToJerseyInstances(
         sizeSurchargeThb: line.sizeSurchargeThb,
         unitPriceThb: line.unitPriceThb,
         availableSizes: line.availableSizes,
+        coverImageUrl: line.coverImageUrl,
         printedName: draft?.printedName ?? "",
         printedNumber: draft?.printedNumber ?? ""
       });

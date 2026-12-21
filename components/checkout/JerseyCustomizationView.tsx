@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Shirt } from "lucide-react";
+import { StoreImage } from "@/components/StoreImage";
 import { useCart } from "@/components/CartProvider";
 import {
   buildCheckoutStepHref,
@@ -329,23 +330,35 @@ export function JerseyCustomizationView({
                 aria-label={`ข้อมูลสกรีนเสื้อตัวที่ ${item.sequenceNumber}`}
               >
                 <div className="form-block-head">
-                  <div>
-                    <p className="form-block-title">
-                      Jersey {item.sequenceNumber} of {instances.length}
-                      {item.lineQuantity > 1
-                        ? ` — #${item.lineSequenceNumber}/${item.lineQuantity}`
-                        : ""}
-                    </p>
-                    <p
-                      className="cart-row-name"
-                      style={{ margin: "6px 0 2px" }}
-                    >
-                      {formatEditorialTitle(item.productName)}
-                    </p>
-                    <p className="cart-row-meta flush-bottom">
-                      {item.collectionName} — {formatEditorialTitle(item.color)},
-                      Size <strong>{item.size}</strong>
-                    </p>
+                  <div className="customize-item-lead">
+                    <div className="customize-item-thumb">
+                      <StoreImage
+                        src={item.coverImageUrl}
+                        alt={`${item.productName} — ${item.color}`}
+                        sizes="80px"
+                        fit="contain"
+                      />
+                    </div>
+
+                    <div className="customize-item-copy">
+                      <p className="form-block-title">
+                        Jersey {item.sequenceNumber} of {instances.length}
+                        {item.lineQuantity > 1
+                          ? ` — #${item.lineSequenceNumber}/${item.lineQuantity}`
+                          : ""}
+                      </p>
+                      <p
+                        className="cart-row-name"
+                        style={{ margin: "4px 0 2px" }}
+                      >
+                        {formatEditorialTitle(item.productName)}
+                      </p>
+                      <p className="cart-row-meta flush-bottom">
+                        {item.collectionName} —{" "}
+                        {formatEditorialTitle(item.color)}, Size{" "}
+                        <strong>{item.size}</strong>
+                      </p>
+                    </div>
                   </div>
 
                   <span className="cart-row-total">

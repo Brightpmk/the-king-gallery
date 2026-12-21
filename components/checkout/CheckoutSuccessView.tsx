@@ -81,14 +81,14 @@ export function CheckoutSuccessView() {
           href="/tracking"
           onClick={() => setConfirmedOrder(null)}
         >
-          Track Order
+          ติดตามคำสั่งซื้อ
         </Link>
         <Link
           className="btn btn-secondary order-success-btn"
           href="/"
           onClick={() => setConfirmedOrder(null)}
         >
-          Continue Shopping
+          เลือกซื้อสินค้าต่อ
         </Link>
       </div>
     </m.div>
