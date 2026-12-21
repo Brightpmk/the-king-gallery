@@ -127,10 +127,6 @@ export type StoreHomeUniversityCatalog = {
   collections: StoreHomeCollectionGroup[];
 };
 
-export type StoreHomeView = {
-  universities: StoreUniversity[];
-};
-
 export type StoreHomeCatalogView = {
   universities: StoreHomeUniversityCatalog[];
   rules: StoreOrderRules;

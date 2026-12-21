@@ -56,9 +56,8 @@ function resolveStepFromPathname(pathname: string): StoreFlowStep | null {
  *
  * Derives the active step from `usePathname()` so the component never remounts
  * between steps: the hairline progress fill glides continuously forward and
- * backward, the active step ring slides cleanly between badges, and completed
- * step numerals morph into drawn SVG checkmarks (and back to numerals when
- * navigating backward).
+ * backward, and completed step numerals morph into drawn SVG checkmarks (and
+ * back to numerals when navigating backward).
  */
 export function StoreStepProgress() {
   const pathname = usePathname();
@@ -103,14 +102,6 @@ export function StoreStepProgress() {
                 data-state={state}
                 aria-hidden="true"
               >
-                {isCurrent ? (
-                  <m.span
-                    layoutId="checkout-step-active-ring"
-                    className="progress-step-ring"
-                    transition={{ duration: 0.42, ease: LUXURY_EASE }}
-                  />
-                ) : null}
-
                 <AnimatePresence mode="wait" initial={false}>
                   {isPast ? (
                     <m.svg

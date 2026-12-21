@@ -40,7 +40,6 @@ import type {
   StoreCollectionView,
   StoreHomeCatalogView,
   StoreHomeCollectionGroup,
-  StoreHomeView,
   StoreNavigationData,
   StoreOrderRules,
   StorePaymentInfo,
@@ -233,21 +232,7 @@ const loadStoreNavigationData = unstable_cache(
 
 export const getStoreNavigationData = cache(() => loadStoreNavigationData());
 
-// ── Homepage (legacy lightweight + full collection-grouped catalog) ─────────
-
-const loadStoreHome = unstable_cache(
-  async (): Promise<StoreHomeView> => {
-    const universities = await listUniversities({ activeOnly: true });
-    return { universities: universities.map(toStoreUniversity) };
-  },
-  ["store-home-v1"],
-  {
-    tags: [CATALOG_CACHE_TAGS.all, CATALOG_CACHE_TAGS.universities],
-    revalidate: STORE_REVALIDATE_SECONDS
-  }
-);
-
-export const getStoreHome = cache(() => loadStoreHome());
+// ── Homepage (collection-grouped catalog) ───────────────────────────────────
 
 const loadStoreHomeCatalog = unstable_cache(
   async (): Promise<StoreHomeCatalogView> => {

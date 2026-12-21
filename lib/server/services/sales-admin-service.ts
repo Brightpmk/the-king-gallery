@@ -679,7 +679,7 @@ export async function generateSalesSummaryExcelBuffer(
   filters: SalesSummaryFilters = {}
 ): Promise<{ buffer: Buffer; filename: string }> {
   const [summary, { default: ExcelJS }] = await Promise.all([
-    getAdminSalesSummary(filters),
+    getAdminSalesSummary(filters, { includeOptions: false }),
     import("exceljs")
   ]);
   const workbook = new ExcelJS.Workbook();

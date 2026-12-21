@@ -9,15 +9,15 @@ import "./globals.css";
 
 const bodoniModa = Bodoni_Moda({
   subsets: ["latin"],
-  weight: ["400", "500", "600"],
-  style: ["normal", "italic"],
+  weight: ["400"],
+  style: ["normal"],
   display: "swap",
   variable: "--sf-font-display-loaded"
 });
 
 const anuphan = Anuphan({
   subsets: ["thai", "latin"],
-  weight: ["300", "400", "500", "600"],
+  weight: ["400", "500", "600"],
   display: "swap",
   variable: "--sf-font-sans-loaded"
 });

@@ -2,6 +2,7 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  serverExternalPackages: ["exceljs"],
   images: {
     formats: ["image/avif", "image/webp"],
     minimumCacheTTL: 3600,

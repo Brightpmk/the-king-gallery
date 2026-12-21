@@ -31,7 +31,7 @@ Permanent Light Mode monochrome palette paired with restrained mineral semantic 
 Loaded via `next/font/google` in `app/layout.tsx`:
 
 - **Display (`--kg-font-display`):** `Bodoni Moda` (`400`, upright Roman, `-0.02em` to `-0.026em` tracking, `text-wrap: balance`), echoing the Didone `K` monogram in the official owner-supplied logo. Never accented with mid-sentence single-word italics or tracked-out all-caps eyebrows.
-- **UI & Bilingual Thai/Latin (`--kg-font-sans`):** `Anuphan` (`300`, `400`, `500`, `600`) — contemporary Thai neo-grotesque providing crisp Thai diacritic legibility and restrained fashion weights.
+- **UI & Bilingual Thai/Latin (`--kg-font-sans`):** `Anuphan` (`400`, `500`, `600`) — contemporary Thai neo-grotesque providing crisp Thai diacritic legibility and restrained fashion weights.
 - **Numerals:** `font-variant-numeric: tabular-nums` enforced across all prices, quantities, surcharge tags, and counters.
 - **Display Formatting:** `formatEditorialTitle()` converts shouting uppercase DB names (e.g., `JET BLACK JERSEY`, `BANGMOD`) into calm editorial title case (`Jet Black Jersey`, `Bangmod`) for display while preserving exact raw strings for order persistence.
 
