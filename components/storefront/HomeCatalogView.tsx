@@ -504,7 +504,6 @@ export function HomeCatalogView({
                             university={university}
                             collection={collection}
                             product={product}
-                            colorways={collection.products}
                             sizeSurcharges={collection.sizeSurcharges}
                             rules={catalog.rules}
                             priority={colIndex === 0 && prodIndex < 3}

@@ -34,8 +34,6 @@ type ProductCardProps = {
     productImageFit: ImageFitMode;
   };
   product: StoreProductSummary;
-  /** Sibling colorways of the same collection, offered inside Quick Add. */
-  colorways?: readonly StoreProductSummary[];
   sizeSurcharges: SizeSurchargeMap;
   rules: StoreOrderRules;
   priority?: boolean;
@@ -51,7 +49,6 @@ export function ProductCard({
   university,
   collection,
   product,
-  colorways,
   sizeSurcharges,
   rules,
   priority = false,
@@ -192,7 +189,6 @@ export function ProductCard({
           university={university}
           collection={collection}
           product={product}
-          colorways={colorways}
           sizeSurcharges={sizeSurcharges}
           rules={rules}
         />

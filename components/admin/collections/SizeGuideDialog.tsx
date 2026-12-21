@@ -1,6 +1,12 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type FormEvent
+} from "react";
 import {
   ArrowDown,
   ArrowLeft,
@@ -10,9 +16,11 @@ import {
   Ruler,
   Sparkles,
   Trash2,
+  Upload,
   X
 } from "lucide-react";
 import { StoreImage } from "@/components/StoreImage";
+import { validatePublicImageClientFile } from "@/lib/media/limits";
 import { JERSEY_SIZES, type JerseySize } from "@/lib/domain/sizes";
 import {
   MAX_SIZE_GUIDE_COLUMNS,
@@ -94,19 +102,107 @@ export function SizeGuideDialog({
   const [columns, setColumns] = useState<DraftColumn[]>(initial.columns);
   const [rows, setRows] = useState<DraftRow[]>(initial.rows);
   const [note, setNote] = useState<string>(initial.note);
+  const [illustrationUrl, setIllustrationUrl] = useState<string | null>(
+    collection.sizeChartImageUrl
+  );
+  const [mediaBusy, setMediaBusy] = useState(false);
+  const [mediaMessage, setMediaMessage] = useState("");
+  const [mediaError, setMediaError] = useState("");
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !submitting) {
+      if (event.key === "Escape" && !submitting && !mediaBusy) {
         onClose();
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [onClose, submitting]);
+  }, [onClose, submitting, mediaBusy]);
+
+  async function handleIllustrationUpload(
+    event: ChangeEvent<HTMLInputElement>
+  ) {
+    const selected = event.target.files?.[0];
+    event.target.value = "";
+    if (!selected) return;
+
+    const check = validatePublicImageClientFile(selected);
+    if (!check.ok) {
+      setMediaError(check.message);
+      return;
+    }
+
+    setMediaBusy(true);
+    setMediaError("");
+    setMediaMessage("");
+    try {
+      const formData = new FormData();
+      formData.append("slot", "size_chart");
+      formData.append("file", selected);
+      const response = await fetch(
+        `/api/admin/collections/${collection.id}/media`,
+        { method: "POST", body: formData }
+      );
+      const payload = (await response.json().catch(() => ({}))) as {
+        ok?: boolean;
+        collection?: AdminCollectionRecord;
+        message?: string;
+      };
+      if (!response.ok || !payload.ok || !payload.collection) {
+        setMediaError(
+          payload.message || "Unable to upload measurement illustration."
+        );
+        return;
+      }
+      setIllustrationUrl(payload.collection.sizeChartImageUrl);
+      setMediaMessage("Updated measurement illustration.");
+      await onSaved(
+        `Updated size chart illustration for "${collection.name}".`,
+        payload.collection
+      );
+    } catch {
+      setMediaError("Network error while uploading measurement illustration.");
+    } finally {
+      setMediaBusy(false);
+    }
+  }
+
+  async function handleIllustrationRemove() {
+    setMediaBusy(true);
+    setMediaError("");
+    setMediaMessage("");
+    try {
+      const response = await fetch(
+        `/api/admin/collections/${collection.id}/media?slot=size_chart`,
+        { method: "DELETE" }
+      );
+      const payload = (await response.json().catch(() => ({}))) as {
+        ok?: boolean;
+        collection?: AdminCollectionRecord;
+        message?: string;
+      };
+      if (!response.ok || !payload.ok || !payload.collection) {
+        setMediaError(
+          payload.message || "Unable to remove measurement illustration."
+        );
+        return;
+      }
+      setIllustrationUrl(null);
+      setMediaMessage("Removed measurement illustration.");
+      await onSaved(
+        `Removed size chart illustration for "${collection.name}".`,
+        payload.collection
+      );
+    } catch {
+      setMediaError("Network error while removing measurement illustration.");
+    } finally {
+      setMediaBusy(false);
+    }
+  }
 
   const usedSizes = new Set(rows.map((r) => r.size));
   const nextAvailableSize =
@@ -644,8 +740,8 @@ export function SizeGuideDialog({
                   {previewGuide
                     ? `Rendered as an accessible responsive table (${unitMeta.labelTh}) with automatic surcharge integration.`
                     : columns.length === 0 && rows.length === 0
-                      ? collection.sizeChartImageUrl
-                        ? "Table is empty — storefront will show the legacy Size Chart image and surcharge grid."
+                      ? illustrationUrl
+                        ? "Table is empty — storefront will show the uploaded Size Chart image and surcharge grid."
                         : "Table is empty — storefront will show the surcharge grid only."
                       : "Complete all empty or invalid cells above to preview the storefront table."}
                 </p>
@@ -698,23 +794,72 @@ export function SizeGuideDialog({
               </div>
             ) : null}
 
-            {collection.sizeChartImageUrl ? (
-              <div className="sg-preview-illustration">
+            <div className="sg-preview-illustration">
+              <div className="sg-preview-head">
                 <span className="caption">
-                  Optional Measurement Illustration (retained from collection
-                  media)
+                  Optional Measurement Illustration / Legacy Size Chart Image
+                  (Lossless PNG/WebP/JPG ≤ 4.4 MB)
                 </span>
+                <div className="sg-toolbar-actions">
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    className="sr-only"
+                    aria-label="Upload size chart illustration"
+                    disabled={submitting || mediaBusy}
+                    onChange={handleIllustrationUpload}
+                  />
+                  <button
+                    type="button"
+                    className="admin-btn admin-btn-sm"
+                    disabled={submitting || mediaBusy}
+                    onClick={() => fileInputRef.current?.click()}
+                  >
+                    <Upload size={13} strokeWidth={1.75} aria-hidden="true" />
+                    <span>
+                      {mediaBusy
+                        ? "Working…"
+                        : illustrationUrl
+                          ? "Replace Image"
+                          : "Upload Image"}
+                    </span>
+                  </button>
+                  {illustrationUrl ? (
+                    <button
+                      type="button"
+                      className="admin-btn admin-btn-sm admin-btn-danger"
+                      disabled={submitting || mediaBusy}
+                      onClick={handleIllustrationRemove}
+                    >
+                      <Trash2 size={13} strokeWidth={1.75} aria-hidden="true" />
+                      <span>Remove</span>
+                    </button>
+                  ) : null}
+                </div>
+              </div>
+              {mediaMessage ? (
+                <p className="caption flush-bottom" style={{ color: "var(--ok, #195937)" }}>
+                  {mediaMessage}
+                </p>
+              ) : null}
+              {mediaError ? (
+                <p className="admin-field-error" role="alert">
+                  {mediaError}
+                </p>
+              ) : null}
+              {illustrationUrl ? (
                 <div className="sg-preview-illustration-box">
                   <StoreImage
-                    src={collection.sizeChartImageUrl}
+                    src={illustrationUrl}
                     alt={`${collection.name} size illustration`}
                     sizes="280px"
                     fit="contain"
                     autoAspect
                   />
                 </div>
-              </div>
-            ) : null}
+              ) : null}
+            </div>
           </div>
 
           {formError ? (

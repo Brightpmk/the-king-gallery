@@ -158,7 +158,6 @@ export function UniversityCatalogView({ view }: UniversityCatalogViewProps) {
                           university={university}
                           collection={collection}
                           product={product}
-                          colorways={collection.products}
                           sizeSurcharges={collection.sizeSurcharges}
                           rules={rules}
                           priority={colIndex === 0 && prodIndex < 3}

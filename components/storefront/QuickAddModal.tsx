@@ -40,8 +40,6 @@ type QuickAddModalProps = {
     purchasable: boolean;
   };
   product: StoreProductSummary;
-  /** Sibling colorways of the same collection (includes `product`). */
-  colorways?: readonly StoreProductSummary[];
   sizeSurcharges: SizeSurchargeMap;
   rules: StoreOrderRules;
 };
@@ -50,10 +48,10 @@ const FOCUSABLE =
   'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 /**
- * Quick Add — a quiet product panel: centered dialog on larger screens,
- * bottom sheet on phones. Colour, size, quantity, then Add to Bag.
- * All cart rules (university lock, order cap, surcharges) run through the
- * same helpers as the product page.
+ * Quick Add — focused single-product panel for the exact garment and colourway
+ * opened from a catalog card: centered dialog on tablet/desktop, bottom sheet
+ * on phones. Colourway and university switching remain on the full Product
+ * Detail page.
  */
 export function QuickAddModal({
   open,
@@ -61,14 +59,12 @@ export function QuickAddModal({
   university,
   collection,
   product,
-  colorways,
   sizeSurcharges,
   rules
 }: QuickAddModalProps) {
   const { cart, totalQuantity, addItem } = useCart();
   const { openBag } = useBagDrawer();
 
-  const [activeId, setActiveId] = useState<string | null>(null);
   const [chosenSize, setChosenSize] = useState<JerseySize | null>(null);
   const [quantity, setQuantity] = useState(1);
   const [errorMessage, setErrorMessage] = useState("");
@@ -77,16 +73,10 @@ export function QuickAddModal({
   const panelRef = useRef<HTMLDivElement | null>(null);
   const returnFocusRef = useRef<HTMLElement | null>(null);
 
-  const options =
-    colorways && colorways.length > 1 ? colorways : null;
-  const active =
-    options?.find((item) => item.productId === activeId) ?? product;
-
-  // Derived so switching colourway can never leave an unavailable size selected.
   const selectedSize: JerseySize =
-    chosenSize && active.availableSizes.includes(chosenSize)
+    chosenSize && product.availableSizes.includes(chosenSize)
       ? chosenSize
-      : (active.availableSizes[0] ?? "M");
+      : (product.availableSizes[0] ?? "M");
 
   const isSameUniversityCart =
     !cart.university || cart.university.id === university.id;
@@ -98,18 +88,20 @@ export function QuickAddModal({
   const qty = Math.min(quantity, maxAllowedQty);
 
   const activePrice = calculateJerseyPrice({
-    basePriceThb: active.basePriceThb,
+    basePriceThb: product.basePriceThb,
     size: selectedSize,
     collectionSizeSurcharges: sizeSurcharges
   });
   const lineTotalThb = activePrice.unitPriceThb * qty;
 
-  const activeTitle = formatEditorialTitle(active.name);
-  const colourLabel = resolveDisplayColourLabel(active.color, active.name);
-  const productHref = `/products/${encodeURIComponent(active.productId)}`;
+  const productTitle = formatEditorialTitle(product.name);
+  const colourLabel = resolveDisplayColourLabel(product.color, product.name);
+  const swatch = resolveGarmentSwatch(product.color, product.name, {
+    preferName: true
+  });
+  const productHref = `/products/${encodeURIComponent(product.productId)}`;
 
   const handleClose = useCallback(() => {
-    setActiveId(null);
     setChosenSize(null);
     setQuantity(1);
     setErrorMessage("");
@@ -117,7 +109,6 @@ export function QuickAddModal({
     onClose();
   }, [onClose]);
 
-  // Scroll lock, Escape, focus management and a light focus trap.
   useEffect(() => {
     if (!open) return;
 
@@ -198,12 +189,12 @@ export function QuickAddModal({
           name: collection.name
         },
         product: {
-          productId: active.productId,
-          name: active.name,
-          color: active.color,
-          basePriceThb: active.basePriceThb,
-          availableSizes: active.availableSizes,
-          coverImageUrl: active.coverImageUrl
+          productId: product.productId,
+          name: product.name,
+          color: product.color,
+          basePriceThb: product.basePriceThb,
+          availableSizes: product.availableSizes,
+          coverImageUrl: product.coverImageUrl
         },
         sizeSurcharges,
         size: selectedSize,
@@ -221,7 +212,7 @@ export function QuickAddModal({
     setErrorMessage("");
     handleClose();
     openBag({
-      addedLabel: `${activeTitle} (${selectedSize})`,
+      addedLabel: `${productTitle} (${selectedSize})`,
       rules
     });
   }
@@ -286,77 +277,43 @@ export function QuickAddModal({
               </header>
 
               <div className="qa-body">
-                <div className="qa-identity">
-                  <p className="qa-eyebrow">
-                    {formatEditorialTitle(university.nameEn)} ·{" "}
-                    {collection.name}
-                  </p>
-                  <p className="qa-name">{activeTitle}</p>
-                  <p className="qa-price" aria-live="polite">
-                    <AnimatedValue
-                      value={formatThb(activePrice.unitPriceThb)}
-                    />
-                    {activePrice.sizeSurchargeThb > 0 ? (
-                      <span className="qa-fee">
-                        {` (+${formatThb(activePrice.sizeSurchargeThb)} ${selectedSize})`}
-                      </span>
-                    ) : null}
-                  </p>
-                  <p className="qa-colour">Colour: {colourLabel}</p>
-                </div>
-
-                <div
-                  className="qa-thumbs"
-                  role={options ? "group" : undefined}
-                  aria-label={options ? "Colour" : undefined}
-                >
-                  {(options ?? [active]).map((item) => {
-                    const isSelected = item.productId === active.productId;
-                    const itemTitle = formatEditorialTitle(item.name);
-                    const sw = resolveGarmentSwatch(item.color, item.name, {
-                      preferName: true
-                    });
-                    const content = item.coverImageUrl ? (
+                <div className="qa-product-row">
+                  <div className="qa-product-media">
+                    {product.coverImageUrl ? (
                       <StoreImage
-                        src={item.coverImageUrl}
-                        alt={options ? "" : activeTitle}
-                        sizes="84px"
-                        fit={options ? "cover" : "contain"}
-                        className={options ? "qa-thumb-img" : undefined}
+                        src={product.coverImageUrl}
+                        alt={`${productTitle} — ${colourLabel}`}
+                        sizes="96px"
+                        fit="contain"
                       />
                     ) : (
                       <span
-                        className="swatch-disc is-lg"
-                        style={{ backgroundColor: sw.hex }}
-                        data-light={sw.isLight ? "true" : "false"}
+                        className="swatch-disc is-xl"
+                        style={{ backgroundColor: swatch.hex }}
+                        data-light={swatch.isLight ? "true" : "false"}
                         aria-hidden="true"
                       />
-                    );
+                    )}
+                  </div>
 
-                    return options ? (
-                      <button
-                        key={item.productId}
-                        type="button"
-                        className={`qa-thumb${isSelected ? " is-selected" : ""}`}
-                        aria-pressed={isSelected}
-                        aria-label={itemTitle}
-                        title={itemTitle}
-                        onClick={() => {
-                          setActiveId(item.productId);
-                          setErrorMessage("");
-                        }}
-                      >
-                        {content}
-                      </button>
-                    ) : (
-                      <span
-                        key={item.productId}
-                        className="qa-thumb is-selected is-static"
-                      >
-                        {content}
-                      </span>
-                    );
-                  })}
+                  <div className="qa-identity">
+                    <p className="qa-eyebrow">
+                      {formatEditorialTitle(university.nameEn)} ·{" "}
+                      {collection.name}
+                    </p>
+                    <p className="qa-name">{productTitle}</p>
+                    <p className="qa-colour">Colour: {colourLabel}</p>
+                    <p className="qa-price" aria-live="polite">
+                      <AnimatedValue
+                        value={formatThb(activePrice.unitPriceThb)}
+                      />
+                      {activePrice.sizeSurchargeThb > 0 ? (
+                        <span className="qa-fee">
+                          {` (+${formatThb(activePrice.sizeSurchargeThb)} ${selectedSize})`}
+                        </span>
+                      ) : null}
+                    </p>
+                  </div>
                 </div>
 
                 <div className="qa-field">
@@ -368,7 +325,7 @@ export function QuickAddModal({
                     role="group"
                     aria-labelledby="quick-size-label"
                   >
-                    {active.availableSizes.map((size) => {
+                    {product.availableSizes.map((size) => {
                       const surcharge = sizeSurcharges[size] ?? 0;
                       const isSelected = selectedSize === size;
                       return (

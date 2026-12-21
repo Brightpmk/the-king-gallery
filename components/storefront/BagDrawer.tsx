@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, m } from "motion/react";
 import { Check, Minus, Plus, ShoppingBag, X } from "lucide-react";
 import { useBagDrawer } from "@/components/BagDrawerProvider";
@@ -20,7 +20,13 @@ import {
 } from "@/lib/domain/pricing";
 import { isJerseySize, type JerseySize } from "@/lib/domain/sizes";
 import { formatThb } from "@/lib/format";
-import { formatEditorialTitle } from "@/lib/storefront/color-swatch";
+import {
+  formatEditorialTitle,
+  resolveDisplayColourLabel
+} from "@/lib/storefront/color-swatch";
+
+const BAG_FOCUSABLE =
+  'a[href], button:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 export function BagDrawer() {
   const pathname = usePathname();
@@ -36,13 +42,15 @@ export function BagDrawer() {
   } = useCart();
 
   const [limitFeedback, setLimitFeedback] = useState("");
+  const drawerRef = useRef<HTMLElement | null>(null);
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
+  const returnFocusRef = useRef<HTMLElement | null>(null);
   const prevPathRef = useRef(pathname);
 
-  const handleClose = () => {
+  const handleClose = useCallback(() => {
     setLimitFeedback("");
     closeBag();
-  };
+  }, [closeBag]);
 
   // Close drawer cleanly on route navigation.
   useEffect(() => {
@@ -59,15 +67,32 @@ export function BagDrawer() {
       return;
     }
 
+    returnFocusRef.current = document.activeElement as HTMLElement | null;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     const raf = window.requestAnimationFrame(() => {
-      closeButtonRef.current?.focus();
+      closeButtonRef.current?.focus({ preventScroll: true });
     });
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
-        closeBag();
+        handleClose();
+        return;
+      }
+      if (event.key !== "Tab" || !drawerRef.current) return;
+      const nodes = Array.from(
+        drawerRef.current.querySelectorAll<HTMLElement>(BAG_FOCUSABLE)
+      ).filter((node) => node.offsetParent !== null);
+      const first = nodes[0];
+      const last = nodes[nodes.length - 1];
+      if (!first || !last) return;
+      const current = document.activeElement;
+      if (event.shiftKey && current === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && current === last) {
+        event.preventDefault();
+        first.focus();
       }
     };
 
@@ -76,8 +101,9 @@ export function BagDrawer() {
       window.cancelAnimationFrame(raf);
       document.body.style.overflow = previousOverflow;
       window.removeEventListener("keydown", handleKeyDown);
+      returnFocusRef.current?.focus({ preventScroll: true });
     };
-  }, [isOpen, closeBag]);
+  }, [isOpen, handleClose]);
 
   // Never render the storefront bag drawer on Admin routes.
   if (pathname.startsWith("/admin")) {
@@ -121,6 +147,10 @@ export function BagDrawer() {
     updateQuantity(line.lineId, nextQty);
   }
 
+  const isMobilePopup =
+    typeof window !== "undefined" &&
+    window.matchMedia("(max-width: 767px)").matches;
+
   return (
     <AnimatePresence>
       {isOpen ? (
@@ -143,14 +173,31 @@ export function BagDrawer() {
           }}
         >
           <m.aside
+            ref={drawerRef}
             className="bag-drawer"
-            initial={{ x: "100%" }}
-            animate={{ x: 0 }}
-            exit={{
-              x: "100%",
-              transition: { duration: 0.24, ease: EXIT_EASE }
+            initial={
+              isMobilePopup ? { opacity: 0, y: 16, scale: 0.98 } : { x: "100%" }
+            }
+            animate={
+              isMobilePopup ? { opacity: 1, y: 0, scale: 1 } : { x: 0 }
+            }
+            exit={
+              isMobilePopup
+                ? {
+                    opacity: 0,
+                    y: 10,
+                    scale: 0.985,
+                    transition: { duration: 0.18, ease: EXIT_EASE }
+                  }
+                : {
+                    x: "100%",
+                    transition: { duration: 0.24, ease: EXIT_EASE }
+                  }
+            }
+            transition={{
+              duration: isMobilePopup ? 0.3 : 0.36,
+              ease: LUXURY_EASE
             }}
-            transition={{ duration: 0.36, ease: LUXURY_EASE }}
           >
             <header className="bag-drawer-head">
               <div className="bag-drawer-title-group">
@@ -276,7 +323,10 @@ export function BagDrawer() {
                                   </Link>
                                   <p className="bag-drawer-item-sub">
                                     {line.collectionName} —{" "}
-                                    {formatEditorialTitle(line.color)}
+                                    {resolveDisplayColourLabel(
+                                      line.color,
+                                      line.productName
+                                    )}
                                   </p>
                                 </div>
 
