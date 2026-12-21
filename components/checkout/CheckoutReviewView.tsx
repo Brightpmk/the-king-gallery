@@ -283,6 +283,28 @@ export function CheckoutReviewView({ initialRules }: CheckoutReviewViewProps) {
   const isSubmitting = submitStage !== "idle";
   const isSlipPending =
     slipUpload.status === "optimizing" || slipUpload.status === "uploading";
+  const isConfirmDisabled =
+    isSubmitting ||
+    slipUpload.status !== "ready" ||
+    hasCatalogBlocker ||
+    !capCheck.ok ||
+    pickupMissingAfterSync;
+
+  const confirmButtonLabel = isSubmitting ? (
+    <>
+      <span className="spinner" aria-hidden="true" />
+      กำลังบันทึกคำสั่งซื้อ
+    </>
+  ) : isSlipPending ? (
+    <>
+      <span className="spinner" aria-hidden="true" />
+      กำลังอัปโหลดสลิป…
+    </>
+  ) : quoteChangeAlert ? (
+    "ยืนยันคำสั่งซื้อตามยอดล่าสุด"
+  ) : (
+    "ยืนยันคำสั่งซื้อ"
+  );
 
   function stopProgressAnimation() {
     if (progressRafRef.current !== null) {
@@ -579,7 +601,7 @@ export function CheckoutReviewView({ initialRules }: CheckoutReviewViewProps) {
   }
 
   return (
-    <div className="checkout-narrow-flow">
+    <div className="checkout-narrow-flow review-flow">
       <div className="section-head">
         <div className="section-head-text">
           <h1 className="sf-heading">Order Review</h1>
@@ -857,7 +879,7 @@ export function CheckoutReviewView({ initialRules }: CheckoutReviewViewProps) {
         </div>
       )}
 
-      <div className="checkout-footer-bar">
+      <div className="checkout-footer-bar review-desktop-footer-bar">
         <dl className="action-bar-total">
           <dt>ยอดรวมทั้งหมด</dt>
           <dd>{formatThb(displayTotalThb)}</dd>
@@ -874,32 +896,43 @@ export function CheckoutReviewView({ initialRules }: CheckoutReviewViewProps) {
           <button
             className="btn btn-primary is-thai"
             type="button"
-            disabled={
-              isSubmitting ||
-              slipUpload.status !== "ready" ||
-              hasCatalogBlocker ||
-              !capCheck.ok ||
-              pickupMissingAfterSync
-            }
+            disabled={isConfirmDisabled}
             aria-busy={isSubmitting || isSlipPending}
             onClick={handleConfirmOrder}
           >
-            {isSubmitting ? (
-              <>
-                <span className="spinner" aria-hidden="true" />
-                กำลังบันทึกคำสั่งซื้อ
-              </>
-            ) : isSlipPending ? (
-              <>
-                <span className="spinner" aria-hidden="true" />
-                กำลังอัปโหลดสลิป…
-              </>
-            ) : quoteChangeAlert ? (
-              "ยืนยันคำสั่งซื้อตามยอดล่าสุด"
-            ) : (
-              "ยืนยันคำสั่งซื้อ"
-            )}
+            {confirmButtonLabel}
           </button>
+        </div>
+      </div>
+
+      <div className="action-bar checkout-mobile-action-bar review-mobile-action-bar">
+        <p className="review-action-note">
+          กด &ldquo;ยืนยันคำสั่งซื้อ&rdquo; เพื่อดำเนินการสั่งซื้อให้เสร็จสมบูรณ์
+        </p>
+        <div className="action-bar-inner">
+          <dl className="action-bar-total">
+            <dt>ยอดรวมทั้งหมด</dt>
+            <dd>{formatThb(displayTotalThb)}</dd>
+          </dl>
+
+          <div className="action-bar-row">
+            <Link
+              href={paymentHref}
+              className="btn btn-secondary is-thai"
+              aria-disabled={isSubmitting ? "true" : undefined}
+            >
+              ย้อนกลับ
+            </Link>
+            <button
+              className="btn btn-primary is-thai"
+              type="button"
+              disabled={isConfirmDisabled}
+              aria-busy={isSubmitting || isSlipPending}
+              onClick={handleConfirmOrder}
+            >
+              {confirmButtonLabel}
+            </button>
+          </div>
         </div>
       </div>
     </div>

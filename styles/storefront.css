@@ -5292,6 +5292,24 @@ body:has(.site-header),
   }
 }
 
+@media (max-width: 959px) {
+  .review-desktop-footer-bar {
+    display: none;
+  }
+
+  .review-flow {
+    padding-bottom: calc(116px + env(safe-area-inset-bottom));
+  }
+}
+
+.review-mobile-action-bar .review-action-note {
+  max-width: var(--kg-maxw);
+  margin: 0 auto 8px;
+  font-size: 0.75rem;
+  line-height: 1.4;
+  color: var(--kg-ink-2);
+}
+
 @media (min-width: 960px) {
   .cart-mobile-action-bar,
   .checkout-mobile-action-bar {
