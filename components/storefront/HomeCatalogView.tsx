@@ -8,6 +8,7 @@ import { useBagDrawer } from "@/components/BagDrawerProvider";
 import { useCart } from "@/components/CartProvider";
 import { StoreImage } from "@/components/StoreImage";
 import { CampusSwitchNotice } from "@/components/storefront/CampusSwitchNotice";
+import { HomeServiceStrip } from "@/components/storefront/HomeServiceStrip";
 import { ProductCard } from "@/components/storefront/ProductCard";
 import { Reveal, RevealHeading } from "@/components/storefront/Reveal";
 import { SizeChartModal } from "@/components/storefront/SizeChartModal";
@@ -556,43 +557,7 @@ export function HomeCatalogView({
         )}
 
         {/* Quiet Factual Atelier Service Strip */}
-        <section
-          className="atelier-service-strip"
-          aria-label="รายละเอียดการสั่งพรีออเดอร์และการจัดส่ง"
-        >
-          <Reveal className="atelier-service-col">
-            <h2 className="atelier-service-title">Personalization Included</h2>
-            <p className="atelier-service-body">
-              เสื้อทุกตัวรวมบริการสกรีนชื่อภาษาอังกฤษ (สูงสุด 15 ตัวอักษร)
-              และหมายเลขตามต้องการ ระบุแยกทีละตัวในขั้นตอนสั่งซื้อ
-            </p>
-          </Reveal>
-
-          <Reveal className="atelier-service-col" delay={90}>
-            <h2 className="atelier-service-title">
-              Delivery &amp; Campus Pickup
-            </h2>
-            <p className="atelier-service-body">
-              จัดส่งพัสดุตัวแรก{" "}
-              {formatThb(catalog.rules.shippingRates.firstItemThb)} ตัวถัดไปตัวละ{" "}
-              {formatThb(catalog.rules.shippingRates.additionalItemThb)}{" "}
-              หรือรับสินค้าด้วยตนเองที่จุดนัดรับของมหาวิทยาลัย ฟรี
-            </p>
-          </Reveal>
-
-          <Reveal className="atelier-service-col" delay={180}>
-            <h2 className="atelier-service-title">
-              Order Verification &amp; Tracking
-            </h2>
-            <p className="atelier-service-body">
-              ชำระผ่าน QR พร้อมเพย์และแนบสลิป
-              ทีมงานตรวจสอบทุกรายการพร้อมตรวจสอบสถานะได้ตลอดเวลาที่{" "}
-              <Link href="/tracking" className="inline-editorial-link">
-                Track Order
-              </Link>
-            </p>
-          </Reveal>
-        </section>
+        <HomeServiceStrip shippingRates={catalog.rules.shippingRates} />
       </div>
     </div>
   );

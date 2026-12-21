@@ -19,7 +19,7 @@ export function SiteFooter({ nav }: SiteFooterProps = {}) {
               {BRAND.wordmark}
             </Link>
             <p className="site-footer-note">
-              เสื้อเจอร์ซีย์พรีออเดอร์ประจำมหาวิทยาลัย พร้อมบริการสกรีนชื่อและหมายเลขรายตัว
+              University Jersey Atelier · Pre-order
             </p>
           </div>
 

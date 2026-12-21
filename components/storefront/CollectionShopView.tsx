@@ -35,7 +35,7 @@ export function CollectionShopView({ view, rules }: CollectionShopViewProps) {
       aria-labelledby="collection-heading"
     >
       <nav className="breadcrumb-trail" aria-label="Breadcrumb">
-        <Link href="/">Home</Link>
+        <Link href="/">Store</Link>
         <span aria-hidden="true">/</span>
         <Link href={`/shop/${university.slug}`}>
           {formatEditorialTitle(university.nameEn)}

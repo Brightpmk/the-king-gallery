@@ -35,7 +35,7 @@ export function UniversityCatalogView({ view }: UniversityCatalogViewProps) {
     <div className="content-container">
       <section className="catalog-page-section" aria-labelledby="uni-heading">
         <nav className="breadcrumb-trail" aria-label="Breadcrumb">
-          <Link href="/">Home</Link>
+          <Link href="/">Store</Link>
           <span aria-hidden="true">/</span>
           <span aria-current="page">
             {formatEditorialTitle(university.nameEn)}

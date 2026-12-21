@@ -31,22 +31,35 @@ export function CampusSwitchNotice({
     <>
       <div className="campus-notice-bar" role="status">
         <p className="campus-notice-text">
-          ในตะกร้ามีสินค้าของ <strong>{cartUniLabel}</strong> ({totalQuantity}{" "}
-          ตัว) — แต่ละคำสั่งซื้อสั่งได้ครั้งละ 1 มหาวิทยาลัย
+          <span className="campus-notice-dot" aria-hidden="true" />
+          <span>
+            ตะกร้ามีสินค้า <strong>{cartUniLabel}</strong> ({totalQuantity} ตัว)
+            <span className="campus-notice-sep" aria-hidden="true">
+              {" "}
+              ·{" "}
+            </span>
+            <span className="campus-notice-rule">
+              สั่งได้ครั้งละ 1 มหาวิทยาลัย
+            </span>
+          </span>
         </p>
+
         <div className="campus-notice-actions">
           <Link
             href={`/shop/${cart.university.slug}`}
-            className="btn btn-secondary btn-sm is-thai"
+            className="campus-notice-link is-primary"
           >
             กลับไปที่ {cartUniLabel}
           </Link>
+          <span className="campus-notice-divider" aria-hidden="true">
+            /
+          </span>
           <button
             type="button"
-            className="btn btn-quiet btn-sm is-thai"
+            className="campus-notice-link"
             onClick={() => setConfirmOpen(true)}
           >
-            ล้างตะกร้าเพื่อสั่ง {viewingUniLabel}
+            เปลี่ยนเป็น {viewingUniLabel}
           </button>
         </div>
       </div>
