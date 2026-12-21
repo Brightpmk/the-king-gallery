@@ -148,7 +148,8 @@ export function CheckoutReviewView({ initialRules }: CheckoutReviewViewProps) {
   const progressValueRef = useRef(0);
   const uploadFractionRef = useRef(0);
   const uploadDoneRef = useRef(false);
-  const submitStartedAtRef = useRef(0);
+  const uploadDoneAtRef = useRef(0);
+  const [uploadPhaseDone, setUploadPhaseDone] = useState(false);
   const [submissionError, setSubmissionError] = useState("");
   const [submissionFieldErrors, setSubmissionFieldErrors] = useState<string[]>(
     []
@@ -353,23 +354,28 @@ export function CheckoutReviewView({ initialRules }: CheckoutReviewViewProps) {
 
   function startSmoothProgressAnimation() {
     stopProgressAnimation();
-    progressValueRef.current = 8;
+    progressValueRef.current = 6;
     uploadFractionRef.current = 0;
     uploadDoneRef.current = false;
-    submitStartedAtRef.current = performance.now();
-    setSubmitProgress(8);
+    uploadDoneAtRef.current = 0;
+    setUploadPhaseDone(false);
+    setSubmitProgress(6);
 
     const tick = (now: number) => {
-      const elapsedSec = Math.max(0, (now - submitStartedAtRef.current) / 1000);
-      const uploadTarget = 8 + uploadFractionRef.current * 50;
-      const processingTarget = uploadDoneRef.current
-        ? 58 + (93 - 58) * (1 - Math.exp(-elapsedSec * 0.55))
-        : 8 + (88 - 8) * (1 - Math.exp(-elapsedSec * 0.45));
-      const target = Math.min(94, Math.max(uploadTarget, processingTarget));
+      let target: number;
+      if (!uploadDoneRef.current) {
+        // Phase 1: honest upload progress driven directly by XHR bytes sent (6% -> 48%).
+        target = 6 + uploadFractionRef.current * 42;
+      } else {
+        // Phase 2: calm server verification & persistence phase (48% -> 86%)
+        // starting strictly when upload finishes, never racing ahead to stall at 92%.
+        const postUploadSec = Math.max(0, (now - uploadDoneAtRef.current) / 1000);
+        target = 48 + (86 - 48) * (1 - Math.exp(-postUploadSec * 0.28));
+      }
 
       const current = progressValueRef.current;
-      const next = current + (target - current) * 0.085;
-      progressValueRef.current = Math.min(94, Math.max(current, next));
+      const next = current + (target - current) * 0.12;
+      progressValueRef.current = Math.min(86, Math.max(current, next));
       setSubmitProgress(Math.round(progressValueRef.current));
 
       progressRafRef.current = window.requestAnimationFrame(tick);
@@ -440,6 +446,8 @@ export function CheckoutReviewView({ initialRules }: CheckoutReviewViewProps) {
         () => {
           uploadFractionRef.current = 1;
           uploadDoneRef.current = true;
+          uploadDoneAtRef.current = performance.now();
+          setUploadPhaseDone(true);
         }
       );
 
@@ -877,9 +885,9 @@ export function CheckoutReviewView({ initialRules }: CheckoutReviewViewProps) {
         <div className="submit-status" role="status" aria-live="polite">
           <div className="submit-status-head">
             <span className="submit-status-label">
-              {submitProgress < 55
+              {!uploadPhaseDone
                 ? "กำลังส่งข้อมูลและสลิปการโอนเงิน…"
-                : "กำลังตรวจสอบและยืนยันคำสั่งซื้อ…"}
+                : "กำลังตรวจสอบและบันทึกคำสั่งซื้อ…"}
             </span>
             <span className="submit-status-percent">{`${submitProgress}%`}</span>
           </div>

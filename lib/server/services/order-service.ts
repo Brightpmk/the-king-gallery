@@ -38,10 +38,8 @@ import {
   type PrivatePaymentSlipStorage
 } from "@/lib/server/storage/private-slip-blob";
 import {
-  getCollectionsByIds,
+  getOrderCatalogProductsByPublicIds,
   getPickupPointById,
-  getProductsByPublicIds,
-  getSizeSurchargesByCollectionIds,
   getStoreSettings,
   getUniversityBySlug
 } from "@/lib/server/supabase/catalog-repository";
@@ -49,7 +47,8 @@ import {
   createOrderWithItemsAtomic,
   deleteOrderByOrderIdAtomic,
   findOrderBySubmissionKey,
-  type DeleteOrderAtomicResult
+  type DeleteOrderAtomicResult,
+  type ExistingSubmissionLookup
 } from "@/lib/server/supabase/order-repository";
 
 const MAX_FULL_NAME_LENGTH = 120;
@@ -57,19 +56,28 @@ const MAX_PHONE_LENGTH = 32;
 const MAX_INSTAGRAM_LENGTH = 64;
 const MAX_ADDRESS_LENGTH = 600;
 
+export type PreparedOrderSubmission = {
+  snapshot: ValidatedOrderSnapshot;
+  existingSubmission: ExistingSubmissionLookup | null;
+};
+
 /**
  * Authoritatively validates a guest order draft against live Supabase catalog,
  * active hierarchy, delivery/pickup eligibility, per-jersey customization,
  * quantity caps, and current store settings — then builds an immutable server
  * order snapshot with deterministic integer-THB pricing.
  *
+ * Fetches settings, university, optional pickup point, joined catalog
+ * products/collections/surcharges, and submission-key idempotency state in one
+ * parallel Supabase round trip.
+ *
  * Client-submitted prices, surcharges, discounts, shipping fees, and totals
  * are NEVER trusted.
  */
-export async function prepareAuthoritativeOrderSnapshot(
+export async function prepareAuthoritativeOrderSubmission(
   draft: OrderSubmissionDraft,
   now = new Date()
-): Promise<ValidatedOrderSnapshot> {
+): Promise<PreparedOrderSubmission> {
   const fieldErrors: Record<string, string> = {};
 
   const submissionKey = draft.submissionKey.trim();
@@ -141,11 +149,21 @@ export async function prepareAuthoritativeOrderSnapshot(
     );
   }
 
-  // Load authoritative store settings and target university from Supabase.
-  const [settings, university] = await Promise.all([
-    getStoreSettings(),
-    getUniversityBySlug(draft.universitySlug.trim())
-  ]);
+  const requestedProductIds = draft.items.map((item) => item.productId.trim());
+
+  // Execute all authoritative live read queries in a single parallel wave:
+  // store settings, target university, optional pickup point, joined
+  // products+collections+surcharges, and idempotency submission lookup.
+  const [settings, university, pickupPoint, catalogLookup, existingSubmission] =
+    await Promise.all([
+      getStoreSettings(),
+      getUniversityBySlug(draft.universitySlug.trim()),
+      deliveryMethod === "pickup"
+        ? getPickupPointById(pickupPointId)
+        : Promise.resolve(null),
+      getOrderCatalogProductsByPublicIds(requestedProductIds),
+      findOrderBySubmissionKey(submissionKey)
+    ]);
 
   if (!university || !university.active) {
     throw new ValidationError(
@@ -171,7 +189,6 @@ export async function prepareAuthoritativeOrderSnapshot(
   let pickupPointIdSnapshot: string | null = null;
 
   if (deliveryMethod === "pickup") {
-    const pickupPoint = await getPickupPointById(pickupPointId);
     if (!pickupPoint || !isPickupPointEligible(pickupPoint, university.id)) {
       throw new ValidationError(
         "จุดรับสินค้าที่เลือกไม่เปิดให้บริการสำหรับมหาวิทยาลัยนี้",
@@ -183,17 +200,8 @@ export async function prepareAuthoritativeOrderSnapshot(
     pickupPointLocationSnapshot = pickupPoint.locationInstructions;
   }
 
-  // Resolve all referenced products, parent collections, and collection surcharges.
-  const requestedProductIds = draft.items.map((item) => item.productId.trim());
-  const productsByPublicId = await getProductsByPublicIds(requestedProductIds);
-
-  const collectionIds = Array.from(productsByPublicId.values()).map(
-    (product) => product.collectionId
-  );
-  const [collectionsById, surchargesByCollectionId] = await Promise.all([
-    getCollectionsByIds(collectionIds),
-    getSizeSurchargesByCollectionIds(collectionIds)
-  ]);
+  const { productsByPublicId, collectionsById, surchargesByCollectionId } =
+    catalogLookup;
 
   const orderId = createServerOrderId(now);
   const pricingInputs: JerseyPricingInput[] = [];
@@ -352,7 +360,6 @@ export async function prepareAuthoritativeOrderSnapshot(
     draft.reviewedTotalThb !== undefined &&
     draft.reviewedTotalThb !== pricing.totalThb
   ) {
-    const existingSubmission = await findOrderBySubmissionKey(submissionKey);
     if (existingSubmission) {
       if (existingSubmission.requestFingerprint !== requestFingerprint) {
         throw new ConflictError(
@@ -375,7 +382,7 @@ export async function prepareAuthoritativeOrderSnapshot(
     }
   }
 
-  return {
+  const snapshot: ValidatedOrderSnapshot = {
     orderId,
     submissionKey,
     requestFingerprint,
@@ -415,7 +422,25 @@ export async function prepareAuthoritativeOrderSnapshot(
     transferAt: parsedTransfer.iso,
     items
   };
+
+  return {
+    snapshot,
+    existingSubmission
+  };
 }
+
+export async function prepareAuthoritativeOrderSnapshot(
+  draft: OrderSubmissionDraft,
+  now = new Date()
+): Promise<ValidatedOrderSnapshot> {
+  const prepared = await prepareAuthoritativeOrderSubmission(draft, now);
+  return prepared.snapshot;
+}
+
+export type PersistOrderTimings = {
+  blobUploadMs: number;
+  rpcCommitMs: number;
+};
 
 /**
  * Coordinates durable idempotency check, private Blob payment-slip upload,
@@ -431,19 +456,25 @@ export async function persistOrderWithPaymentSlip(params: {
   snapshot: ValidatedOrderSnapshot;
   slip: Omit<PaymentSlipUploadInput, "orderId">;
   slipStorage?: PrivatePaymentSlipStorage;
+  /** Optional pre-fetched idempotency result from Wave 1 to avoid a redundant DB RTT. */
+  preloadedExistingSubmission?: ExistingSubmissionLookup | null;
+  onTimings?: (timings: PersistOrderTimings) => void;
 }): Promise<OrderPersistenceConfirmation> {
   const slipStorage =
     params.slipStorage ?? new VercelBlobPaymentSlipStorage();
 
   // Fast-path idempotency check prior to uploading a new Blob object.
-  const existingBeforeUpload = await findOrderBySubmissionKey(
-    params.snapshot.submissionKey
-  );
+  const existingBeforeUpload =
+    params.preloadedExistingSubmission !== undefined
+      ? params.preloadedExistingSubmission
+      : await findOrderBySubmissionKey(params.snapshot.submissionKey);
+
   if (existingBeforeUpload) {
     if (
       existingBeforeUpload.requestFingerprint ===
       params.snapshot.requestFingerprint
     ) {
+      params.onTimings?.({ blobUploadMs: 0, rpcCommitMs: 0 });
       return existingBeforeUpload.confirmation;
     }
     throw new ConflictError(
@@ -451,18 +482,23 @@ export async function persistOrderWithPaymentSlip(params: {
     );
   }
 
+  const blobStartedAt = Date.now();
   const uploaded = await slipStorage.upload({
     orderId: params.snapshot.orderId,
     buffer: params.slip.buffer,
     mimeType: params.slip.mimeType,
     extension: params.slip.extension
   });
+  const blobUploadMs = Date.now() - blobStartedAt;
 
+  const rpcStartedAt = Date.now();
   try {
     const confirmation = await createOrderWithItemsAtomic(
       params.snapshot,
       uploaded.fileId
     );
+    const rpcCommitMs = Date.now() - rpcStartedAt;
+    params.onTimings?.({ blobUploadMs, rpcCommitMs });
 
     // A concurrent request won the submission_key lock and committed first:
     // clean up this losing attempt's newly uploaded slip on a best-effort basis.
@@ -472,6 +508,8 @@ export async function persistOrderWithPaymentSlip(params: {
 
     return confirmation;
   } catch (error) {
+    const rpcCommitMs = Date.now() - rpcStartedAt;
+    params.onTimings?.({ blobUploadMs, rpcCommitMs });
     // Re-check whether the RPC actually committed despite a transient error
     // before attempting to delete the uploaded slip.
     let committedOnRetryCheck: Awaited<

@@ -4705,26 +4705,29 @@ body:has(.site-header),
 
 .pay-amount {
   margin: 0 0 22px;
-  padding: 18px 20px;
+  padding: clamp(16px, 2.4vw, 22px) clamp(18px, 2.8vw, 24px);
   background: var(--kg-surface);
   border: 1px solid var(--kg-hairline);
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 8px 20px;
 }
 
 .pay-amount dt {
-  font-size: 0.875rem;
-  color: var(--kg-ink-2);
+  font-size: clamp(1.0625rem, 2.1vw, 1.25rem);
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--kg-ink);
 }
 
 .pay-amount dd {
   margin: 0;
   font-family: var(--kg-font-display);
-  font-size: clamp(1.85rem, 4.5vw, 2.5rem);
+  font-size: clamp(1.9rem, 4.2vw, 2.5rem);
   font-weight: 400;
+  line-height: 1.05;
   color: var(--kg-ink);
   font-variant-numeric: tabular-nums;
 }
@@ -4803,15 +4806,6 @@ body:has(.site-header),
   font-size: 0.9rem;
   line-height: 1.6;
   color: var(--kg-ink-2);
-}
-
-.pay-disclaimer {
-  margin: 18px 0 0;
-  padding-top: 16px;
-  border-top: 1px solid var(--kg-hairline);
-  font-size: 0.8125rem;
-  line-height: 1.65;
-  color: var(--kg-ink-3);
 }
 
 .pay-forms-stack {
@@ -5276,6 +5270,14 @@ body:has(.site-header),
   font-size: 0.96875rem;
   line-height: 1.7;
   color: var(--kg-ink-2);
+  max-width: 38ch;
+}
+
+.order-success-status {
+  margin: -8px 0 0;
+  font-size: 0.875rem;
+  line-height: 1.6;
+  color: var(--kg-ink-3);
   max-width: 38ch;
 }
 

@@ -3,6 +3,7 @@ import type { OrderJerseyRequestItem, OrderSubmissionDraft } from "@/lib/domain/
 import { VERCEL_FUNCTION_BODY_LIMIT_BYTES } from "@/lib/media/limits";
 import {
   AppError,
+  RateLimitError,
   ValidationError,
   toSafeErrorResponse
 } from "@/lib/server/errors";
@@ -14,11 +15,12 @@ import {
 } from "@/lib/server/security/request";
 import {
   persistOrderWithPaymentSlip,
-  prepareAuthoritativeOrderSnapshot
+  prepareAuthoritativeOrderSubmission,
+  type PersistOrderTimings
 } from "@/lib/server/services/order-service";
 import {
   RATE_LIMIT_POLICIES,
-  enforceRequestRateLimit
+  consumeRequestRateLimit
 } from "@/lib/server/services/rate-limit-service";
 import type { StoreConfirmedOrder } from "@/lib/storefront/types";
 
@@ -119,6 +121,9 @@ function parseOrderSubmissionPayload(rawPayload: unknown): OrderSubmissionDraft 
 
 export async function POST(request: Request) {
   const startedAt = Date.now();
+  let parseMs = 0;
+  let wave1Ms = 0;
+  let persistTimings: PersistOrderTimings = { blobUploadMs: 0, rpcCommitMs: 0 };
 
   try {
     assertSameOriginRequest(request, "ไม่อนุญาตให้ส่งคำสั่งซื้อจากโดเมนภายนอก");
@@ -128,43 +133,97 @@ export async function POST(request: Request) {
       "ขนาดข้อมูลคำสั่งซื้อและไฟล์สลิปเกินขีดจำกัดของระบบ กรุณาลดขนาดรูปสลิปหรือติดต่อทีมงาน"
     );
 
-    await enforceRequestRateLimit(
+    // Start durable rate-limit check immediately so it overlaps with multipart
+    // parsing and read-only catalog/slip validation. Rate-limit rejection still
+    // takes strict precedence before any validation feedback, Blob upload, or DB write.
+    const rateLimitPromise = consumeRequestRateLimit(
       request,
-      RATE_LIMIT_POLICIES.checkoutSubmit,
-      "มีการส่งคำสั่งซื้อถี่เกินไป กรุณารอสักครู่แล้วลองใหม่อีกครั้ง"
+      RATE_LIMIT_POLICIES.checkoutSubmit
     );
 
     let formData: FormData;
     try {
       formData = await request.formData();
     } catch {
+      const limitCheck = await rateLimitPromise;
+      if (!limitCheck.allowed) {
+        throw new RateLimitError(
+          "มีการส่งคำสั่งซื้อถี่เกินไป กรุณารอสักครู่แล้วลองใหม่อีกครั้ง",
+          Math.max(1, limitCheck.retryAfterSeconds)
+        );
+      }
       throw new ValidationError(
         "ไม่สามารถอ่านข้อมูลคำสั่งซื้อและไฟล์สลิปได้ กรุณาลองใหม่อีกครั้ง"
       );
     }
+    parseMs = Date.now() - startedAt;
 
-    const draft = parseOrderSubmissionPayload(formData.get("payload"));
+    let draft: OrderSubmissionDraft;
+    try {
+      draft = parseOrderSubmissionPayload(formData.get("payload"));
+    } catch (parseError) {
+      const limitCheck = await rateLimitPromise;
+      if (!limitCheck.allowed) {
+        throw new RateLimitError(
+          "มีการส่งคำสั่งซื้อถี่เกินไป กรุณารอสักครู่แล้วลองใหม่อีกครั้ง",
+          Math.max(1, limitCheck.retryAfterSeconds)
+        );
+      }
+      throw parseError;
+    }
+
     const slipEntry = formData.get("slip");
     const slipFile = slipEntry instanceof File ? slipEntry : null;
 
-    // Validate actual image bytes, MIME, and dimensions BEFORE uploading.
-    const slipCheck = await validatePaymentSlipUpload(slipFile);
-    if (!slipCheck.ok) {
-      throw new ValidationError(slipCheck.message, { slip: slipCheck.message });
+    // Wave 1 (all read-only checks overlapped in 1 single DB round trip):
+    // durable rate limit + Sharp slip header validation + live catalog/pricing/idempotency reads.
+    const wave1StartedAt = Date.now();
+    const [rateLimitOutcome, slipOutcome, preparedOutcome] =
+      await Promise.allSettled([
+        rateLimitPromise,
+        validatePaymentSlipUpload(slipFile),
+        prepareAuthoritativeOrderSubmission(draft)
+      ]);
+    wave1Ms = Date.now() - wave1StartedAt;
+
+    if (rateLimitOutcome.status === "rejected") {
+      throw rateLimitOutcome.reason;
+    }
+    if (!rateLimitOutcome.value.allowed) {
+      throw new RateLimitError(
+        "มีการส่งคำสั่งซื้อถี่เกินไป กรุณารอสักครู่แล้วลองใหม่อีกครั้ง",
+        Math.max(1, rateLimitOutcome.value.retryAfterSeconds)
+      );
     }
 
-    // Authoritatively validate active catalog, pickup eligibility, customization,
-    // quantity limits, Bangkok transfer time, and recompute every THB total.
-    const snapshot = await prepareAuthoritativeOrderSnapshot(draft);
+    if (slipOutcome.status === "rejected") {
+      throw slipOutcome.reason;
+    }
+    if (!slipOutcome.value.ok) {
+      throw new ValidationError(slipOutcome.value.message, {
+        slip: slipOutcome.value.message
+      });
+    }
 
-    // Durable idempotency check, private Blob OIDC upload, atomic PostgreSQL
-    // RPC commit, and safe compensating cleanup on failure/replay.
+    if (preparedOutcome.status === "rejected") {
+      throw preparedOutcome.reason;
+    }
+
+    const { snapshot, existingSubmission } = preparedOutcome.value;
+    const validSlip = slipOutcome.value.slip;
+
+    // Wave 2 + Wave 3: fast-path idempotency reuse (0 RTT if already committed),
+    // private Blob OIDC upload, atomic PostgreSQL RPC commit, and safe cleanup.
     const confirmation = await persistOrderWithPaymentSlip({
       snapshot,
+      preloadedExistingSubmission: existingSubmission,
       slip: {
-        buffer: slipCheck.slip.buffer,
-        mimeType: slipCheck.slip.mimeType,
-        extension: slipCheck.slip.extension
+        buffer: validSlip.buffer,
+        mimeType: validSlip.mimeType,
+        extension: validSlip.extension
+      },
+      onTimings: (timings) => {
+        persistTimings = timings;
       }
     });
 
@@ -203,6 +262,11 @@ export async function POST(request: Request) {
       operation: "create-order",
       outcome: confirmation.outcome,
       itemCount: confirmation.itemCount,
+      slipBytes: validSlip.bytes,
+      parseMs,
+      wave1Ms,
+      blobUploadMs: persistTimings.blobUploadMs,
+      rpcCommitMs: persistTimings.rpcCommitMs,
       durationMs: Date.now() - startedAt
     });
 
@@ -218,6 +282,10 @@ export async function POST(request: Request) {
       operation: "create-order",
       code: error instanceof AppError ? error.code : "INTERNAL_ERROR",
       status: error instanceof AppError ? error.status : 500,
+      parseMs,
+      wave1Ms,
+      blobUploadMs: persistTimings.blobUploadMs,
+      rpcCommitMs: persistTimings.rpcCommitMs,
       durationMs: Date.now() - startedAt
     });
 

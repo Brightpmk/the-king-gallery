@@ -621,6 +621,92 @@ export async function getProductsByPublicIds(
   return result;
 }
 
+type ProductWithEmbeddedCollectionRow = ProductRow & {
+  collection?:
+    | (CollectionRow & {
+        collection_size_surcharges?: CollectionSizeSurchargeRow[] | null;
+      })
+    | Array<
+        CollectionRow & {
+          collection_size_surcharges?: CollectionSizeSurchargeRow[] | null;
+        }
+      >
+    | null;
+};
+
+export type OrderCatalogLookupResult = {
+  productsByPublicId: Map<string, Product>;
+  collectionsById: Map<string, Collection>;
+  surchargesByCollectionId: Map<string, SizeSurchargeMap>;
+};
+
+/**
+ * Fetches requested products along with their parent collections and collection
+ * size surcharges in a single PostgREST embedded-join round trip for low-latency
+ * authoritative checkout validation.
+ */
+export async function getOrderCatalogProductsByPublicIds(
+  productIds: readonly string[]
+): Promise<OrderCatalogLookupResult> {
+  const uniqueIds = Array.from(new Set(productIds));
+  const productsByPublicId = new Map<string, Product>();
+  const collectionsById = new Map<string, Collection>();
+  const surchargesByCollectionId = new Map<string, SizeSurchargeMap>();
+
+  if (uniqueIds.length === 0) {
+    return {
+      productsByPublicId,
+      collectionsById,
+      surchargesByCollectionId
+    };
+  }
+
+  const client = getSupabaseServiceClient();
+  const { data, error } = await client
+    .from("products")
+    .select(
+      "*, collection:collections(*, collection_size_surcharges(collection_id, size, surcharge_thb))"
+    )
+    .in("product_id", uniqueIds);
+
+  if (error) {
+    throwCatalogDbError(error, "get-order-catalog-products-by-public-ids");
+  }
+
+  for (const row of (data ?? []) as unknown as ProductWithEmbeddedCollectionRow[]) {
+    const mappedProduct = mapProduct(row);
+    productsByPublicId.set(mappedProduct.productId, mappedProduct);
+
+    const embeddedCollection = Array.isArray(row.collection)
+      ? row.collection[0]
+      : row.collection;
+
+    if (embeddedCollection && !collectionsById.has(embeddedCollection.id)) {
+      collectionsById.set(
+        embeddedCollection.id,
+        mapCollection(embeddedCollection)
+      );
+
+      const surchargeEntries = (
+        embeddedCollection.collection_size_surcharges ?? []
+      ).map((s) => ({
+        size: s.size,
+        surchargeThb: s.surcharge_thb
+      }));
+      surchargesByCollectionId.set(
+        embeddedCollection.id,
+        resolveSizeSurchargeMap(surchargeEntries)
+      );
+    }
+  }
+
+  return {
+    productsByPublicId,
+    collectionsById,
+    surchargesByCollectionId
+  };
+}
+
 export async function reorderProductImagesAtomic(
   productUuid: string,
   orderedImageUrls: string[]
