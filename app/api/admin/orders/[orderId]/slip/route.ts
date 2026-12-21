@@ -48,9 +48,17 @@ export async function GET(_request: Request, context: RouteContext) {
       throw new NotFoundError("Payment slip not found.");
     }
 
-    // Bind the resolved private Blob path strictly to the requested orderId.
+    // Allow either the legacy per-order prefix (`payment-slips/{orderId}/`)
+    // or the direct early-upload prefix (`payment-slips/direct/`) recorded
+    // authoritatively on `orders.slip_file_id` during atomic order creation.
     const pathname = decodeBlobSlipReference(record.slipFileId);
-    if (!pathname.startsWith(`${PAYMENT_SLIP_BLOB_PREFIX}${orderId}/`)) {
+    const isOrderScopedPath = pathname.startsWith(
+      `${PAYMENT_SLIP_BLOB_PREFIX}${orderId}/`
+    );
+    const isDirectUploadPath = pathname.startsWith(
+      `${PAYMENT_SLIP_BLOB_PREFIX}direct/`
+    );
+    if (!isOrderScopedPath && !isDirectUploadPath) {
       throw new NotFoundError("Payment slip not found.");
     }
 
