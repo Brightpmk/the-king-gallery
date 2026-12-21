@@ -10,9 +10,17 @@ import {
   ShoppingBag,
   Upload
 } from "lucide-react";
-import { useCart } from "@/components/CartProvider";
-import { useCheckout } from "@/components/checkout/CheckoutProvider";
-import { expandCartToJerseyInstances } from "@/lib/domain/cart";
+import {
+  buildCheckoutStepHref,
+  useActiveCheckoutCart,
+  useCheckout
+} from "@/components/checkout/CheckoutProvider";
+import { CheckoutUniversityPicker } from "@/components/checkout/CheckoutUniversityGate";
+import {
+  expandUniversityCartToJerseyInstances,
+  getUniversityCartQuantity,
+  getUniversityCartSubtotalThb
+} from "@/lib/domain/cart";
 import {
   validatePrintedName,
   validatePrintedNumber
@@ -27,6 +35,7 @@ import {
   ACCEPTED_IMAGE_MIME_TYPES,
   validatePaymentSlipClientFile
 } from "@/lib/media/limits";
+import { formatEditorialTitle } from "@/lib/storefront/color-swatch";
 import type {
   StoreCheckoutContextResponse,
   StoreOrderRules,
@@ -49,9 +58,13 @@ export function CheckoutPaymentView({
   initialPayment
 }: CheckoutPaymentViewProps) {
   const router = useRouter();
-  const { hydrated, cart, totalQuantity, merchandiseSubtotalThb } = useCart();
-  const { details, payment, updateTransferDateTime, setSlipFile } =
-    useCheckout();
+  const resolution = useActiveCheckoutCart();
+  const { getSession, updateTransferDateTime, setSlipFile } = useCheckout();
+
+  const activeCart =
+    resolution.status === "ready" ? resolution.universityCart : null;
+  const universitySlug = activeCart?.university.slug ?? "";
+  const { details, payment } = getSession(universitySlug);
 
   const [rules, setRules] = useState<StoreOrderRules>(initialRules);
   const [merchantPayment, setMerchantPayment] =
@@ -63,8 +76,18 @@ export function CheckoutPaymentView({
   const dateRef = useRef<HTMLInputElement | null>(null);
   const timeRef = useRef<HTMLInputElement | null>(null);
 
-  const universitySlug = cart.university?.slug ?? "";
-  const instances = useMemo(() => expandCartToJerseyInstances(cart), [cart]);
+  const instances = useMemo(
+    () => expandUniversityCartToJerseyInstances(activeCart),
+    [activeCart]
+  );
+  const totalQuantity = useMemo(
+    () => getUniversityCartQuantity(activeCart),
+    [activeCart]
+  );
+  const merchandiseSubtotalThb = useMemo(
+    () => getUniversityCartSubtotalThb(activeCart),
+    [activeCart]
+  );
 
   const allCustomized = useMemo(() => {
     if (instances.length === 0) return false;
@@ -75,19 +98,15 @@ export function CheckoutPaymentView({
     );
   }, [instances]);
 
-  const detailsComplete = useMemo(() => {
-    const hasContact =
-      details.fullName.trim().length > 0 &&
-      details.phone.replace(/[^0-9]+/g, "").length >= 9;
-    if (!hasContact) return false;
-    if (details.deliveryMethod === "shipping") {
-      return details.shippingAddress.trim().length > 0;
-    }
-    return details.pickupPointId.trim().length > 0;
-  }, [details]);
+  const detailsComplete =
+    details.fullName.trim().length > 0 &&
+    details.phone.replace(/[^0-9]+/g, "").length >= 9 &&
+    (details.deliveryMethod === "shipping"
+      ? details.shippingAddress.trim().length > 0
+      : details.pickupPointId.trim().length > 0);
 
   useEffect(() => {
-    if (!hydrated || !universitySlug) return;
+    if (resolution.status !== "ready" || !universitySlug) return;
     let cancelled = false;
 
     async function refreshContext() {
@@ -111,7 +130,7 @@ export function CheckoutPaymentView({
     return () => {
       cancelled = true;
     };
-  }, [hydrated, universitySlug]);
+  }, [resolution.status, universitySlug]);
 
   const discountThb = calculateQuantityDiscountThb(
     totalQuantity,
@@ -128,7 +147,7 @@ export function CheckoutPaymentView({
 
   function handleSelectSlip(file: File | null) {
     if (!file) {
-      setSlipFile(null);
+      setSlipFile(universitySlug, null);
       setSlipError("");
       return;
     }
@@ -140,11 +159,12 @@ export function CheckoutPaymentView({
     }
 
     setSlipError("");
-    setSlipFile(file);
+    setSlipFile(universitySlug, file);
   }
 
   function handleContinue(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!activeCart) return;
 
     const parsedTransfer = parseBangkokTransferDateTime(
       payment.transferDate,
@@ -178,10 +198,10 @@ export function CheckoutPaymentView({
     }
 
     if (hasError) return;
-    router.push("/checkout/review");
+    router.push(buildCheckoutStepHref("review", activeCart.university.slug));
   }
 
-  if (!hydrated) {
+  if (resolution.status === "loading") {
     return (
       <div className="checkout-main" aria-busy="true">
         <div
@@ -192,7 +212,20 @@ export function CheckoutPaymentView({
     );
   }
 
-  if (cart.lines.length === 0 || !cart.university) {
+  if (resolution.status === "select_university") {
+    return <CheckoutUniversityPicker carts={resolution.carts} />;
+  }
+
+  if (resolution.status === "missing_university") {
+    return (
+      <CheckoutUniversityPicker
+        carts={resolution.remainingCarts}
+        missingRequestedSlug={resolution.requestedSlug}
+      />
+    );
+  }
+
+  if (!activeCart || activeCart.lines.length === 0) {
     return (
       <div className="state">
         <span className="state-mark" aria-hidden="true">
@@ -207,6 +240,15 @@ export function CheckoutPaymentView({
     );
   }
 
+  const customizeHref = buildCheckoutStepHref(
+    "customize",
+    activeCart.university.slug
+  );
+  const detailsHref = buildCheckoutStepHref(
+    "details",
+    activeCart.university.slug
+  );
+
   if (!allCustomized) {
     return (
       <div className="state">
@@ -215,10 +257,7 @@ export function CheckoutPaymentView({
         </span>
         <h2>กรุณากรอกข้อมูลสกรีนให้ครบก่อน</h2>
         <p>กรุณาระบุชื่อและหมายเลขสกรีนสำหรับเสื้อทุกตัวก่อนชำระเงิน</p>
-        <Link
-          href="/checkout/customize"
-          className="btn btn-primary btn-sm is-thai"
-        >
+        <Link href={customizeHref} className="btn btn-primary btn-sm is-thai">
           กลับไปกรอกข้อมูลสกรีน
         </Link>
       </div>
@@ -233,10 +272,7 @@ export function CheckoutPaymentView({
         </span>
         <h2>กรุณากรอกข้อมูลผู้สั่งซื้อและจัดส่งก่อน</h2>
         <p>กรุณากรอกชื่อ เบอร์โทรศัพท์ และวิธีรับสินค้าให้ครบถ้วนก่อนชำระเงิน</p>
-        <Link
-          href="/checkout/details"
-          className="btn btn-primary btn-sm is-thai"
-        >
+        <Link href={detailsHref} className="btn btn-primary btn-sm is-thai">
           กลับไปกรอกข้อมูลผู้สั่งซื้อ
         </Link>
       </div>
@@ -256,7 +292,8 @@ export function CheckoutPaymentView({
         <div className="section-head-text">
           <h1 className="sf-heading">Payment</h1>
           <p className="sf-lede">
-            โอนเงินตามยอดด้านล่าง กรอกวันเวลาโอน และอัปโหลดสลิปเพื่อยืนยัน
+            โอนเงินตามยอดด้านล่าง กรอกวันเวลาโอน และอัปโหลดสลิปเพื่อยืนยัน (
+            {formatEditorialTitle(activeCart.university.nameEn)})
           </p>
         </div>
       </div>
@@ -343,7 +380,9 @@ export function CheckoutPaymentView({
 
       <div className="pay-forms-stack">
         <section className="form-block" aria-label="วันและเวลาที่โอนเงิน">
-          <h2 className="form-block-title">วันและเวลาที่โอนเงิน (Asia/Bangkok)</h2>
+          <h2 className="form-block-title">
+            วันและเวลาที่โอนเงิน (Asia/Bangkok)
+          </h2>
 
           <div className="field-grid">
             <div className="field">
@@ -358,7 +397,9 @@ export function CheckoutPaymentView({
                 className="field-input"
                 value={payment.transferDate}
                 onChange={(event) => {
-                  updateTransferDateTime({ transferDate: event.target.value });
+                  updateTransferDateTime(universitySlug, {
+                    transferDate: event.target.value
+                  });
                   setTransferError("");
                 }}
                 aria-invalid={Boolean(transferError)}
@@ -377,7 +418,9 @@ export function CheckoutPaymentView({
                 className="field-input"
                 value={payment.transferTime}
                 onChange={(event) => {
-                  updateTransferDateTime({ transferTime: event.target.value });
+                  updateTransferDateTime(universitySlug, {
+                    transferTime: event.target.value
+                  });
                   setTransferError("");
                 }}
                 aria-invalid={Boolean(transferError)}
@@ -483,16 +526,10 @@ export function CheckoutPaymentView({
         </dl>
 
         <div className="action-bar-row">
-          <Link
-            href="/checkout/details"
-            className="btn btn-secondary is-thai"
-          >
+          <Link href={detailsHref} className="btn btn-secondary is-thai">
             ย้อนกลับ
           </Link>
-          <button
-            className="btn btn-primary is-thai"
-            type="submit"
-          >
+          <button className="btn btn-primary is-thai" type="submit">
             ตรวจสอบคำสั่งซื้อ
           </button>
         </div>

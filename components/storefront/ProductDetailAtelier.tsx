@@ -14,8 +14,11 @@ import {
   EditorialAccordion,
   LUXURY_EASE
 } from "@/components/storefront/StorefrontMotion";
-import { UniversitySwitchModal } from "@/components/storefront/UniversitySwitchModal";
-import { checkOrderQuantityBounds } from "@/lib/domain/cart";
+import {
+  checkOrderQuantityBounds,
+  getUniversityCartById,
+  getUniversityCartQuantity
+} from "@/lib/domain/cart";
 import { calculateJerseyPrice } from "@/lib/domain/pricing";
 import type { JerseySize } from "@/lib/domain/sizes";
 import { formatThb } from "@/lib/format";
@@ -48,7 +51,7 @@ export function ProductDetailAtelier({
     sizeSurcharges,
     purchasable
   } = view;
-  const { hydrated, cart, totalQuantity, addItem } = useCart();
+  const { hydrated, cart, addItem } = useCart();
   const { openBag, setRules } = useBagDrawer();
 
   const initialColorway: StoreProductColorway = useMemo(() => {
@@ -68,7 +71,6 @@ export function ProductDetailAtelier({
   );
   const [quantity, setQuantity] = useState(1);
   const [errorMessage, setErrorMessage] = useState("");
-  const [pendingSwitchConfirm, setPendingSwitchConfirm] = useState(false);
 
   useEffect(() => {
     setRules(rules);
@@ -94,9 +96,9 @@ export function ProductDetailAtelier({
       };
 
   const lineTotalThb = activePrice.unitPriceThb * quantity;
-  const isSameUniversityCart =
-    !cart.university || cart.university.id === university.id;
-  const existingQtyForCap = hydrated && isSameUniversityCart ? totalQuantity : 0;
+  const existingQtyForCap = hydrated
+    ? getUniversityCartQuantity(getUniversityCartById(cart, university.id))
+    : 0;
 
   const maxAllowedQty =
     rules.maxOrderQuantity !== null
@@ -104,11 +106,6 @@ export function ProductDetailAtelier({
       : rules.serverMaxJerseys;
 
   const hasColorwayThumbnails = colorways.some((c) => Boolean(c.coverImageUrl));
-  const hasOtherUniversityInBag =
-    hydrated &&
-    cart.lines.length > 0 &&
-    Boolean(cart.university) &&
-    cart.university?.id !== university.id;
 
   function handleSelectColorway(next: StoreProductColorway) {
     if (next.productId === activeProduct.productId) return;
@@ -129,59 +126,49 @@ export function ProductDetailAtelier({
     }
   }
 
-  function commitAdd(replaceCrossUniversityCart: boolean) {
+  function commitAdd() {
     if (!purchasable || !selectedSize) return;
 
-    const baseCount = replaceCrossUniversityCart ? 0 : existingQtyForCap;
     const capCheck = checkOrderQuantityBounds({
-      nextTotalQuantity: baseCount + quantity,
+      nextTotalQuantity: existingQtyForCap + quantity,
       maxOrderQuantity: rules.maxOrderQuantity,
       serverMaxJerseys: rules.serverMaxJerseys
     });
 
     if (!capCheck.ok) {
       setErrorMessage(capCheck.message);
-      setPendingSwitchConfirm(false);
       return;
     }
 
-    const result = addItem(
-      {
-        university: {
-          id: university.id,
-          slug: university.slug,
-          nameTh: university.nameTh,
-          nameEn: university.nameEn
-        },
-        collection: {
-          id: collection.id,
-          slug: collection.slug,
-          name: collection.name
-        },
-        product: {
-          productId: activeProduct.productId,
-          name: activeProduct.name,
-          color: activeProduct.color,
-          basePriceThb: activeProduct.basePriceThb,
-          availableSizes: activeProduct.availableSizes,
-          coverImageUrl: activeProduct.coverImageUrl
-        },
-        sizeSurcharges,
-        size: selectedSize,
-        quantity
+    addItem({
+      university: {
+        id: university.id,
+        slug: university.slug,
+        nameTh: university.nameTh,
+        nameEn: university.nameEn
       },
-      { replaceCrossUniversityCart }
-    );
+      collection: {
+        id: collection.id,
+        slug: collection.slug,
+        name: collection.name
+      },
+      product: {
+        productId: activeProduct.productId,
+        name: activeProduct.name,
+        color: activeProduct.color,
+        basePriceThb: activeProduct.basePriceThb,
+        availableSizes: activeProduct.availableSizes,
+        coverImageUrl: activeProduct.coverImageUrl
+      },
+      sizeSurcharges,
+      size: selectedSize,
+      quantity
+    });
 
-    if (result.status === "university_conflict") {
-      setPendingSwitchConfirm(true);
-      return;
-    }
-
-    setPendingSwitchConfirm(false);
     setErrorMessage("");
     openBag({
       addedLabel: `${formatEditorialTitle(activeProduct.name)} (${selectedSize})`,
+      addedUniversityId: university.id,
       rules
     });
   }
@@ -244,16 +231,6 @@ export function ProductDetailAtelier({
                   <p className="flush-bottom" style={{ margin: 0 }}>
                     คอลเลกชันนี้ปิดรับพรีออเดอร์แล้ว ไม่สามารถเพิ่มลงตะกร้าได้
                   </p>
-                </div>
-              ) : null}
-
-              {hasOtherUniversityInBag && cart.university ? (
-                <div className="pdp-campus-alert" role="note">
-                  ตะกร้าของคุณมีสินค้าของ{" "}
-                  <strong>{formatEditorialTitle(cart.university.nameEn)}</strong>{" "}
-                  อยู่ การเพิ่มสินค้าของ{" "}
-                  <strong>{formatEditorialTitle(university.nameEn)}</strong>{" "}
-                  จะขอให้ยืนยันการล้างตะกร้าเดิม
                 </div>
               ) : null}
 
@@ -527,7 +504,7 @@ export function ProductDetailAtelier({
                       className="btn btn-primary pdp-add-btn"
                       type="button"
                       disabled={!selectedSize}
-                      onClick={() => commitAdd(false)}
+                      onClick={commitAdd}
                     >
                       <span>Add to Bag —</span>
                       <AnimatedValue value={formatThb(lineTotalThb)} />
@@ -631,16 +608,6 @@ export function ProductDetailAtelier({
           </section>
         ) : null}
       </section>
-
-      {pendingSwitchConfirm && cart.university ? (
-        <UniversitySwitchModal
-          currentUniversityName={`${formatEditorialTitle(cart.university.nameEn)} (${cart.university.nameTh})`}
-          targetUniversityName={`${formatEditorialTitle(university.nameEn)} (${university.nameTh})`}
-          confirmLabel="ล้างตะกร้าเดิมและเพิ่มสินค้านี้"
-          onCancel={() => setPendingSwitchConfirm(false)}
-          onConfirm={() => commitAdd(true)}
-        />
-      ) : null}
     </div>
   );
 }

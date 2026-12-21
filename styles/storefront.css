@@ -1264,6 +1264,114 @@ body:has(.site-header),
   gap: 8px;
 }
 
+/* Multi-University Bag Groups (only rendered when 2+ universities have items) */
+.bag-drawer-multi-note {
+  flex: 0 0 auto;
+  padding: 9px 22px;
+  background: var(--kg-surface);
+  border-bottom: 1px solid var(--kg-hairline);
+  font-size: 0.78125rem;
+  color: var(--kg-ink-2);
+}
+
+.bag-drawer-body.is-multi {
+  padding: 0;
+}
+
+.bag-uni-groups {
+  display: grid;
+}
+
+.bag-uni-group {
+  padding: 16px 22px 18px;
+  border-bottom: 1px solid var(--kg-hairline-strong);
+  display: grid;
+  gap: 4px;
+}
+
+.bag-uni-group:last-child {
+  border-bottom: 0;
+}
+
+.bag-uni-group-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--kg-hairline);
+}
+
+.bag-uni-group-title-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  min-width: 0;
+}
+
+.bag-uni-group-title {
+  margin: 0;
+  font-family: var(--kg-font-display);
+  font-size: 1.15rem;
+  font-weight: 400;
+  color: var(--kg-ink);
+  line-height: 1.2;
+}
+
+.bag-uni-group-th {
+  font-size: 0.75rem;
+  color: var(--kg-ink-3);
+}
+
+.bag-uni-group-count {
+  font-size: 0.78125rem;
+  color: var(--kg-ink-3);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.bag-drawer-alert.is-inline {
+  padding: 8px 10px;
+  margin-top: 6px;
+  border: 1px solid var(--kg-warn-line);
+}
+
+.bag-uni-group .bag-drawer-item:last-child {
+  border-bottom: 0;
+}
+
+.bag-uni-group-foot {
+  display: grid;
+  gap: 10px;
+  margin-top: 4px;
+  padding: 12px 14px;
+  background: var(--kg-surface);
+  border: 1px solid var(--kg-hairline);
+}
+
+.bag-drawer-promo.is-compact {
+  padding: 6px 10px;
+  font-size: 0.78125rem;
+}
+
+.bag-drawer-totals.is-compact {
+  gap: 4px;
+}
+
+.bag-drawer-totals.is-compact .bag-drawer-total-row {
+  font-size: 0.875rem;
+}
+
+.bag-drawer-totals.is-compact .bag-drawer-total-row.is-sub {
+  font-size: 0.78125rem;
+}
+
+.bag-drawer-foot.is-multi {
+  padding: 14px 22px calc(14px + env(safe-area-inset-bottom));
+  gap: 10px;
+}
+
 /* Mobile (< 768px): centered white inset popup modal adapting to content height
    with dimmed backdrop and comfortable margins; desktop slide-over stays unchanged. */
 @media (max-width: 767px) {
@@ -1298,12 +1406,25 @@ body:has(.site-header),
 
   .bag-drawer-toast,
   .bag-drawer-campus,
+  .bag-drawer-multi-note,
   .bag-drawer-alert {
     padding: 10px 16px;
   }
 
   .bag-drawer-body {
     padding: 12px 16px;
+  }
+
+  .bag-drawer-body.is-multi {
+    padding: 0;
+  }
+
+  .bag-uni-group {
+    padding: 14px 16px 16px;
+  }
+
+  .bag-uni-group-foot {
+    padding: 10px 12px;
   }
 
   .bag-drawer-empty {
@@ -1320,6 +1441,10 @@ body:has(.site-header),
   .bag-drawer-foot {
     padding: 14px 16px 16px;
     gap: 10px;
+  }
+
+  .bag-drawer-foot.is-multi {
+    padding: 12px 16px 14px;
   }
 }
 
@@ -1711,20 +1836,6 @@ body:has(.site-header),
 }
 
 /* ── Collection-Grouped Sections & Minimal Fashion Grid ─────────────────── */
-
-.home-catalog-notice {
-  padding-top: 0;
-}
-
-.home-catalog-notice .campus-notice-bar {
-  border-top: 0;
-  padding: 10px 0;
-  margin-bottom: 0;
-}
-
-.home-catalog-notice:empty {
-  display: none;
-}
 
 .home-collections-stack {
   display: grid;
@@ -2378,109 +2489,6 @@ body:has(.site-header),
   background: var(--kg-ink);
 }
 
-.campus-notice-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 2px 20px;
-  padding: 8px 0;
-  margin-bottom: 18px;
-  border-top: 1px solid var(--kg-hairline);
-  border-bottom: 1px solid var(--kg-hairline);
-  background: transparent;
-}
-
-.campus-notice-text {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 8px;
-  margin: 0;
-  font-size: 0.8125rem;
-  line-height: 1.45;
-  color: var(--kg-ink-2);
-}
-
-.campus-notice-text strong {
-  color: var(--kg-ink);
-  font-weight: 500;
-}
-
-.campus-notice-dot {
-  display: inline-block;
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: var(--kg-ink);
-  flex-shrink: 0;
-  transform: translateY(-1px);
-}
-
-.campus-notice-sep,
-.campus-notice-rule {
-  display: none;
-}
-
-@media (min-width: 640px) {
-  .campus-notice-sep,
-  .campus-notice-rule {
-    display: inline;
-  }
-
-  .campus-notice-rule {
-    color: var(--kg-ink-3);
-  }
-}
-
-.campus-notice-actions {
-  display: inline-flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  flex-shrink: 0;
-}
-
-.campus-notice-link {
-  display: inline-flex;
-  align-items: center;
-  min-height: 32px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  font-family: var(--kg-font-sans);
-  font-size: 0.8125rem;
-  font-weight: 400;
-  color: var(--kg-ink-2);
-  text-decoration: underline;
-  text-decoration-thickness: 1px;
-  text-decoration-color: var(--kg-hairline-strong);
-  text-underline-offset: 0.25em;
-  cursor: pointer;
-  white-space: nowrap;
-  transition:
-    color 160ms var(--kg-ease),
-    text-decoration-color 160ms var(--kg-ease);
-}
-
-.campus-notice-link.is-primary {
-  color: var(--kg-ink);
-  font-weight: 500;
-  text-decoration-color: var(--kg-ink);
-}
-
-@media (hover: hover) {
-  .campus-notice-link:hover {
-    color: var(--kg-ink);
-    text-decoration-color: var(--kg-ink);
-  }
-}
-
-.campus-notice-divider {
-  font-size: 0.75rem;
-  color: var(--kg-hairline-strong);
-  user-select: none;
-}
-
 /* ── Product Detail Atelier (PDP) ───────────────────────────────────────── */
 
 .pdp-section {
@@ -2708,21 +2716,6 @@ body:has(.site-header),
 .pdp-price-breakdown {
   font-size: 0.8125rem;
   color: var(--kg-ink-3);
-}
-
-.pdp-campus-alert {
-  margin-top: -8px;
-  padding: 0 0 16px;
-  background: transparent;
-  border-bottom: 1px solid var(--kg-hairline);
-  font-size: 0.8125rem;
-  line-height: 1.55;
-  color: var(--kg-ink-2);
-}
-
-.pdp-campus-alert strong {
-  color: var(--kg-ink);
-  font-weight: 500;
 }
 
 .pdp-option-block {
@@ -4246,11 +4239,120 @@ body:has(.site-header),
   padding-top: 4px;
 }
 
+.cart-uni-cta {
+  display: grid;
+  gap: 10px;
+  padding-top: 4px;
+}
+
 @media (min-width: 960px) {
   .cart-desktop-cta,
   .checkout-aside-cta {
     display: grid;
   }
+}
+
+/* Multi-University Cart Page Stack */
+.cart-uni-stack {
+  display: grid;
+  gap: clamp(36px, 5vw, 56px);
+}
+
+.cart-uni-section {
+  display: grid;
+  gap: 18px;
+  padding-bottom: clamp(28px, 4vw, 44px);
+  border-bottom: 1px solid var(--kg-hairline-strong);
+}
+
+.cart-uni-section:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.cart-uni-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 20px;
+}
+
+.cart-uni-head-copy {
+  display: grid;
+  gap: 3px;
+}
+
+.cart-uni-title {
+  margin: 0;
+  font-family: var(--kg-font-display);
+  font-size: clamp(1.35rem, 2.4vw, 1.8rem);
+  font-weight: 400;
+  line-height: 1.15;
+  color: var(--kg-ink);
+}
+
+.cart-uni-sub {
+  margin: 0;
+  font-size: 0.84375rem;
+  color: var(--kg-ink-2);
+}
+
+.cart-uni-head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Checkout University Selector (when visiting /checkout/* without ?university=) */
+.checkout-uni-picker-list {
+  width: 100%;
+  max-width: 460px;
+  display: grid;
+  gap: 10px;
+  margin: 6px 0 8px;
+}
+
+.checkout-uni-picker-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 14px 16px;
+  background: var(--kg-canvas);
+  border: 1px solid var(--kg-hairline-strong);
+  color: var(--kg-ink);
+  text-align: left;
+  transition:
+    border-color 180ms var(--kg-ease),
+    background-color 180ms var(--kg-ease);
+}
+
+@media (hover: hover) {
+  .checkout-uni-picker-item:hover {
+    border-color: var(--kg-ink);
+    background: var(--kg-surface);
+  }
+}
+
+.checkout-uni-picker-copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.checkout-uni-picker-name {
+  font-family: var(--kg-font-display);
+  font-size: 1.15rem;
+  color: var(--kg-ink);
+  line-height: 1.2;
+}
+
+.checkout-uni-picker-meta {
+  font-size: 0.8125rem;
+  color: var(--kg-ink-2);
+  font-variant-numeric: tabular-nums;
 }
 
 /* Cart Row */

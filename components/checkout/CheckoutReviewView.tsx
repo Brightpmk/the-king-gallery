@@ -5,10 +5,17 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CreditCard, FileText, Shirt, ShoppingBag } from "lucide-react";
 import { useCart } from "@/components/CartProvider";
-import { useCheckout } from "@/components/checkout/CheckoutProvider";
+import {
+  buildCheckoutStepHref,
+  useActiveCheckoutCart,
+  useCheckout
+} from "@/components/checkout/CheckoutProvider";
+import { CheckoutUniversityPicker } from "@/components/checkout/CheckoutUniversityGate";
 import {
   checkOrderQuantityBounds,
-  expandCartToJerseyInstances
+  expandUniversityCartToJerseyInstances,
+  getUniversityCartQuantity,
+  getUniversityCartSubtotalThb
 } from "@/lib/domain/cart";
 import {
   validatePrintedName,
@@ -68,7 +75,10 @@ function submitOrderMultipart(
 
     xhr.upload.onprogress = (event) => {
       if (event.lengthComputable && event.total > 0) {
-        const pct = Math.min(100, Math.round((event.loaded / event.total) * 100));
+        const pct = Math.min(
+          100,
+          Math.round((event.loaded / event.total) * 100)
+        );
         onUploadProgress(pct);
       }
     };
@@ -110,22 +120,19 @@ function submitOrderMultipart(
 
 export function CheckoutReviewView({ initialRules }: CheckoutReviewViewProps) {
   const router = useRouter();
+  const resolution = useActiveCheckoutCart();
+  const { syncCatalogSnapshots, clearUniversityCart } = useCart();
   const {
-    hydrated,
-    cart,
-    totalQuantity,
-    merchandiseSubtotalThb,
-    syncCatalogSnapshots,
-    clearCart
-  } = useCart();
-  const {
-    details,
-    payment,
-    submissionKey,
+    getSession,
     rotateSubmissionKey,
     setConfirmedOrder,
     clearEphemeralCheckout
   } = useCheckout();
+
+  const activeCart =
+    resolution.status === "ready" ? resolution.universityCart : null;
+  const universitySlug = activeCart?.university.slug ?? "";
+  const { details, payment, submissionKey } = getSession(universitySlug);
 
   const [rules, setRules] = useState<StoreOrderRules>(initialRules);
   const [pickupPoints, setPickupPoints] = useState<StorePickupPoint[]>([]);
@@ -136,6 +143,7 @@ export function CheckoutReviewView({ initialRules }: CheckoutReviewViewProps) {
   const [reconcileError, setReconcileError] = useState("");
   const [submitStage, setSubmitStage] = useState<SubmitStage>("idle");
   const [submitProgress, setSubmitProgress] = useState(0);
+  const submittingLockRef = useRef(false);
   const progressRafRef = useRef<number | null>(null);
   const progressValueRef = useRef(0);
   const uploadFractionRef = useRef(0);
@@ -153,18 +161,31 @@ export function CheckoutReviewView({ initialRules }: CheckoutReviewViewProps) {
     number | null
   >(null);
 
-  const universitySlug = cart.university?.slug ?? "";
-  const instances = useMemo(() => expandCartToJerseyInstances(cart), [cart]);
+  const instances = useMemo(
+    () => expandUniversityCartToJerseyInstances(activeCart),
+    [activeCart]
+  );
+  const totalQuantity = useMemo(
+    () => getUniversityCartQuantity(activeCart),
+    [activeCart]
+  );
+  const merchandiseSubtotalThb = useMemo(
+    () => getUniversityCartSubtotalThb(activeCart),
+    [activeCart]
+  );
 
   const productIdsKey = useMemo(() => {
-    const unique = Array.from(new Set(cart.lines.map((line) => line.productId)));
+    if (!activeCart) return "";
+    const unique = Array.from(
+      new Set(activeCart.lines.map((line) => line.productId))
+    );
     unique.sort();
     return unique.join(",");
-  }, [cart.lines]);
+  }, [activeCart]);
 
-  // Reconcile live catalog, rules, and pickup points on Review load.
+  // Reconcile live catalog, rules, and pickup points for the active university on Review load.
   useEffect(() => {
-    if (!hydrated || !universitySlug || !productIdsKey) {
+    if (resolution.status !== "ready" || !universitySlug || !productIdsKey) {
       return;
     }
 
@@ -209,7 +230,11 @@ export function CheckoutReviewView({ initialRules }: CheckoutReviewViewProps) {
 
         setReconcileError("");
         setLiveProducts(cartPayload.products);
-        setRules(ctxPayload.ok && ctxPayload.rules ? ctxPayload.rules : cartPayload.rules);
+        setRules(
+          ctxPayload.ok && ctxPayload.rules
+            ? ctxPayload.rules
+            : cartPayload.rules
+        );
         if (ctxPayload.ok && Array.isArray(ctxPayload.pickupPoints)) {
           setPickupPoints(ctxPayload.pickupPoints);
         }
@@ -227,21 +252,21 @@ export function CheckoutReviewView({ initialRules }: CheckoutReviewViewProps) {
     return () => {
       cancelled = true;
     };
-  }, [hydrated, universitySlug, productIdsKey, syncCatalogSnapshots]);
+  }, [resolution.status, universitySlug, productIdsKey, syncCatalogSnapshots]);
 
   const activeLiveProducts = productIdsKey ? liveProducts : null;
 
   const hasCatalogBlocker = useMemo(() => {
-    if (!activeLiveProducts) return false;
-    return cart.lines.some((line) => {
+    if (!activeLiveProducts || !activeCart) return false;
+    return activeCart.lines.some((line) => {
       const live = activeLiveProducts[line.productId];
       if (!live || live.status !== "available") return true;
-      if (cart.university && live.university.id !== cart.university.id) {
+      if (live.university.id !== activeCart.university.id) {
         return true;
       }
       return !live.availableSizes.includes(line.size);
     });
-  }, [cart.lines, cart.university, activeLiveProducts]);
+  }, [activeCart, activeLiveProducts]);
 
   const capCheck = checkOrderQuantityBounds({
     nextTotalQuantity: totalQuantity,
@@ -258,19 +283,16 @@ export function CheckoutReviewView({ initialRules }: CheckoutReviewViewProps) {
     );
   }, [instances]);
 
-  const detailsComplete = useMemo(() => {
-    const hasContact =
-      details.fullName.trim().length > 0 &&
-      details.phone.replace(/[^0-9]+/g, "").length >= 9;
-    if (!hasContact) return false;
-    if (details.deliveryMethod === "shipping") {
-      return details.shippingAddress.trim().length > 0;
-    }
-    return details.pickupPointId.trim().length > 0;
-  }, [details]);
+  const detailsComplete =
+    details.fullName.trim().length > 0 &&
+    details.phone.replace(/[^0-9]+/g, "").length >= 9 &&
+    (details.deliveryMethod === "shipping"
+      ? details.shippingAddress.trim().length > 0
+      : details.pickupPointId.trim().length > 0);
 
   const parsedTransfer = useMemo(
-    () => parseBangkokTransferDateTime(payment.transferDate, payment.transferTime),
+    () =>
+      parseBangkokTransferDateTime(payment.transferDate, payment.transferTime),
     [payment.transferDate, payment.transferTime]
   );
 
@@ -339,8 +361,6 @@ export function CheckoutReviewView({ initialRules }: CheckoutReviewViewProps) {
 
     const tick = (now: number) => {
       const elapsedSec = Math.max(0, (now - submitStartedAtRef.current) / 1000);
-      // Map actual XHR upload (0..1) into 8..58%, and smoothly ease toward 93%
-      // during server-side validation, private Blob upload, and atomic DB commit.
       const uploadTarget = 8 + uploadFractionRef.current * 50;
       const processingTarget = uploadDoneRef.current
         ? 58 + (93 - 58) * (1 - Math.exp(-elapsedSec * 0.55))
@@ -360,8 +380,9 @@ export function CheckoutReviewView({ initialRules }: CheckoutReviewViewProps) {
 
   async function handleConfirmOrder() {
     if (
+      submittingLockRef.current ||
       isSubmitting ||
-      !cart.university ||
+      !activeCart ||
       !payment.slipFile ||
       hasCatalogBlocker ||
       !capCheck.ok ||
@@ -370,6 +391,10 @@ export function CheckoutReviewView({ initialRules }: CheckoutReviewViewProps) {
       return;
     }
 
+    submittingLockRef.current = true;
+    const purchasedUniversityId = activeCart.university.id;
+    const purchasedUniversitySlug = activeCart.university.slug;
+
     setSubmissionError("");
     setSubmissionFieldErrors([]);
     setSubmitStage("submitting");
@@ -377,7 +402,7 @@ export function CheckoutReviewView({ initialRules }: CheckoutReviewViewProps) {
 
     const payload = {
       submissionKey,
-      universitySlug: cart.university.slug,
+      universitySlug: purchasedUniversitySlug,
       fullName: details.fullName.trim(),
       phone: details.phone.trim(),
       instagram: details.instagram.trim() || null,
@@ -424,14 +449,17 @@ export function CheckoutReviewView({ initialRules }: CheckoutReviewViewProps) {
         setSubmitProgress(100);
         setSubmitStage("complete");
         setConfirmedOrder(body.order);
-        clearCart();
-        clearEphemeralCheckout();
+        // Clear ONLY the purchased university cart & its ephemeral checkout draft;
+        // all other university carts and personalization drafts remain untouched.
+        clearUniversityCart(purchasedUniversityId);
+        clearEphemeralCheckout(purchasedUniversitySlug);
         router.replace("/checkout/success");
         return;
       }
 
       stopProgressAnimation();
       setSubmitProgress(0);
+      submittingLockRef.current = false;
 
       if (!body.ok && (body.code === "QUOTE_CHANGED" || status === 409)) {
         if (body.latestQuote) {
@@ -441,7 +469,7 @@ export function CheckoutReviewView({ initialRules }: CheckoutReviewViewProps) {
           });
           setAcknowledgedQuoteTotal(body.latestQuote.totalThb);
         }
-        rotateSubmissionKey();
+        rotateSubmissionKey(purchasedUniversitySlug);
         setSubmissionError(
           body.message ||
             "ราคาหรือเงื่อนไขการจัดส่งมีการเปลี่ยนแปลง กรุณาตรวจสอบยอดล่าสุดก่อนยืนยันอีกครั้ง"
@@ -463,6 +491,7 @@ export function CheckoutReviewView({ initialRules }: CheckoutReviewViewProps) {
     } catch {
       stopProgressAnimation();
       setSubmitProgress(0);
+      submittingLockRef.current = false;
       // Preserve identical submissionKey on network/timeout errors so retry is safely idempotent!
       setSubmissionError(
         "การเชื่อมต่อขัดข้องหรือหมดเวลา ตะกร้าและข้อมูลของคุณยังอยู่ครบ สามารถกดยืนยันอีกครั้งได้อย่างปลอดภัย (ระบบป้องกันการสั่งซ้ำอัตโนมัติ)"
@@ -472,7 +501,7 @@ export function CheckoutReviewView({ initialRules }: CheckoutReviewViewProps) {
   }
 
   // Keep showing the 100% submission state until `/checkout/success` finishes
-  // mounting so clearing the cart never flashes the empty-cart fallback view.
+  // mounting so clearing this university's cart never flashes an empty-cart view.
   if (submitStage === "complete") {
     return (
       <div
@@ -505,7 +534,7 @@ export function CheckoutReviewView({ initialRules }: CheckoutReviewViewProps) {
     );
   }
 
-  if (!hydrated) {
+  if (resolution.status === "loading") {
     return (
       <div className="checkout-main" aria-busy="true">
         <div
@@ -516,7 +545,20 @@ export function CheckoutReviewView({ initialRules }: CheckoutReviewViewProps) {
     );
   }
 
-  if (cart.lines.length === 0 || !cart.university) {
+  if (resolution.status === "select_university") {
+    return <CheckoutUniversityPicker carts={resolution.carts} />;
+  }
+
+  if (resolution.status === "missing_university") {
+    return (
+      <CheckoutUniversityPicker
+        carts={resolution.remainingCarts}
+        missingRequestedSlug={resolution.requestedSlug}
+      />
+    );
+  }
+
+  if (!activeCart || activeCart.lines.length === 0) {
     return (
       <div className="state">
         <span className="state-mark" aria-hidden="true">
@@ -531,6 +573,19 @@ export function CheckoutReviewView({ initialRules }: CheckoutReviewViewProps) {
     );
   }
 
+  const customizeHref = buildCheckoutStepHref(
+    "customize",
+    activeCart.university.slug
+  );
+  const detailsHref = buildCheckoutStepHref(
+    "details",
+    activeCart.university.slug
+  );
+  const paymentHref = buildCheckoutStepHref(
+    "payment",
+    activeCart.university.slug
+  );
+
   if (!allCustomized) {
     return (
       <div className="state">
@@ -538,10 +593,7 @@ export function CheckoutReviewView({ initialRules }: CheckoutReviewViewProps) {
           <Shirt size={20} strokeWidth={1.5} />
         </span>
         <h2>กรุณากรอกข้อมูลสกรีนให้ครบก่อน</h2>
-        <Link
-          href="/checkout/customize"
-          className="btn btn-primary btn-sm is-thai"
-        >
+        <Link href={customizeHref} className="btn btn-primary btn-sm is-thai">
           กลับไปกรอกข้อมูลสกรีน
         </Link>
       </div>
@@ -555,10 +607,7 @@ export function CheckoutReviewView({ initialRules }: CheckoutReviewViewProps) {
           <FileText size={20} strokeWidth={1.5} />
         </span>
         <h2>กรุณากรอกข้อมูลผู้สั่งซื้อและจัดส่งก่อน</h2>
-        <Link
-          href="/checkout/details"
-          className="btn btn-primary btn-sm is-thai"
-        >
+        <Link href={detailsHref} className="btn btn-primary btn-sm is-thai">
           กลับไปกรอกข้อมูลผู้สั่งซื้อ
         </Link>
       </div>
@@ -573,10 +622,7 @@ export function CheckoutReviewView({ initialRules }: CheckoutReviewViewProps) {
         </span>
         <h2>กรุณาแนบสลิปและระบุเวลาโอนเงินก่อน</h2>
         <p>กรุณากลับไปอัปโหลดสลิปและกรอกวันเวลาโอนเงินให้ครบถ้วน</p>
-        <Link
-          href="/checkout/payment"
-          className="btn btn-primary btn-sm is-thai"
-        >
+        <Link href={paymentHref} className="btn btn-primary btn-sm is-thai">
           กลับไปหน้าชำระเงิน
         </Link>
       </div>
@@ -589,7 +635,8 @@ export function CheckoutReviewView({ initialRules }: CheckoutReviewViewProps) {
         <div className="section-head-text">
           <h1 className="sf-heading">Order Review</h1>
           <p className="sf-lede">
-            ตรวจสอบรายการเสื้อ ชื่อและหมายเลขสกรีน ข้อมูลจัดส่ง และยอดรวมก่อนยืนยัน ({formatEditorialTitle(cart.university.nameEn)})
+            ตรวจสอบรายการเสื้อ ชื่อและหมายเลขสกรีน ข้อมูลจัดส่ง และยอดรวมก่อนยืนยัน
+            ({formatEditorialTitle(activeCart.university.nameEn)})
           </p>
         </div>
       </div>
@@ -612,7 +659,7 @@ export function CheckoutReviewView({ initialRules }: CheckoutReviewViewProps) {
                   : "มีสินค้าในตะกร้าที่ปิดรับพรีออเดอร์หรือไม่พร้อมจำหน่าย กรุณากลับไปตรวจสอบตะกร้า")}
           </span>
           <Link
-            href={pickupMissingAfterSync ? "/checkout/details" : "/cart"}
+            href={pickupMissingAfterSync ? detailsHref : "/cart"}
             className="btn btn-secondary btn-sm is-thai"
             style={{ width: "fit-content" }}
           >
@@ -641,172 +688,172 @@ export function CheckoutReviewView({ initialRules }: CheckoutReviewViewProps) {
       ) : null}
 
       <div className="review-stack">
-      {/* Panel 1: Every individual jersey & customization */}
-      <div className="panel">
-        <div className="panel-head">
-          <span className="panel-title">
-            {`รายการเสื้อและข้อมูลสกรีน (${instances.length} ตัว)`}
-          </span>
-          <Link href="/checkout/customize" className="panel-edit-link">
-            แก้ไขสกรีน
-          </Link>
-        </div>
+        {/* Panel 1: Every individual jersey & customization */}
+        <div className="panel">
+          <div className="panel-head">
+            <span className="panel-title">
+              {`รายการเสื้อและข้อมูลสกรีน (${instances.length} ตัว)`}
+            </span>
+            <Link href={customizeHref} className="panel-edit-link">
+              แก้ไขสกรีน
+            </Link>
+          </div>
 
-        {instances.map((item) => {
-          const nameCheck = validatePrintedName(item.printedName);
-          const numberCheck = validatePrintedNumber(item.printedNumber);
-          return (
-            <div className="line-item" key={item.instanceId}>
-              <div className="line-item-text">
-                <div className="line-item-name">
-                  {`#${item.sequenceNumber} ${formatEditorialTitle(item.productName)} (${formatEditorialTitle(item.color)})`}
+          {instances.map((item) => {
+            const nameCheck = validatePrintedName(item.printedName);
+            const numberCheck = validatePrintedNumber(item.printedNumber);
+            return (
+              <div className="line-item" key={item.instanceId}>
+                <div className="line-item-text">
+                  <div className="line-item-name">
+                    {`#${item.sequenceNumber} ${formatEditorialTitle(item.productName)} (${formatEditorialTitle(item.color)})`}
+                  </div>
+                  <div className="line-item-meta">
+                    {`${item.collectionName} — ไซส์ ${item.size}`}
+                    {item.sizeSurchargeThb > 0
+                      ? ` (รวมค่าไซส์ +${formatThb(item.sizeSurchargeThb)})`
+                      : ""}
+                  </div>
+                  <div className="line-item-custom">
+                    <span className="line-item-chip">
+                      {`ชื่อ: ${nameCheck.ok ? nameCheck.value : item.printedName}`}
+                    </span>
+                    <span className="line-item-chip">
+                      {`เบอร์: ${numberCheck.ok ? numberCheck.value : item.printedNumber}`}
+                    </span>
+                  </div>
                 </div>
-                <div className="line-item-meta">
-                  {`${item.collectionName} — ไซส์ ${item.size}`}
-                  {item.sizeSurchargeThb > 0
-                    ? ` (รวมค่าไซส์ +${formatThb(item.sizeSurchargeThb)})`
-                    : ""}
-                </div>
-                <div className="line-item-custom">
-                  <span className="line-item-chip">
-                    {`ชื่อ: ${nameCheck.ok ? nameCheck.value : item.printedName}`}
-                  </span>
-                  <span className="line-item-chip">
-                    {`เบอร์: ${numberCheck.ok ? numberCheck.value : item.printedNumber}`}
-                  </span>
+                <div className="line-item-total">
+                  {formatThb(item.unitPriceThb)}
                 </div>
               </div>
-              <div className="line-item-total">
-                {formatThb(item.unitPriceThb)}
-              </div>
-            </div>
-          );
-        })}
-      </div>
-
-      {/* Panel 2: Customer & Delivery */}
-      <div className="panel">
-        <div className="panel-head">
-          <span className="panel-title">ข้อมูลผู้สั่งซื้อและวิธีรับสินค้า</span>
-          <Link href="/checkout/details" className="panel-edit-link">
-            แก้ไข
-          </Link>
+            );
+          })}
         </div>
-        <dl className="panel-body">
-          <div className="kv">
-            <dt>ชื่อ-นามสกุล</dt>
-            <dd>{details.fullName.trim()}</dd>
+
+        {/* Panel 2: Customer & Delivery */}
+        <div className="panel">
+          <div className="panel-head">
+            <span className="panel-title">ข้อมูลผู้สั่งซื้อและวิธีรับสินค้า</span>
+            <Link href={detailsHref} className="panel-edit-link">
+              แก้ไข
+            </Link>
           </div>
-          <div className="kv">
-            <dt>เบอร์โทรศัพท์</dt>
-            <dd>{details.phone.trim()}</dd>
-          </div>
-          {details.instagram.trim() ? (
+          <dl className="panel-body">
             <div className="kv">
-              <dt>Instagram</dt>
-              <dd>{details.instagram.trim()}</dd>
+              <dt>ชื่อ-นามสกุล</dt>
+              <dd>{details.fullName.trim()}</dd>
             </div>
-          ) : null}
-          <div className="kv">
-            <dt>มหาวิทยาลัย</dt>
-            <dd>{`${formatEditorialTitle(cart.university.nameEn)} (${cart.university.nameTh})`}</dd>
-          </div>
-          <div className="kv">
-            <dt>วิธีรับสินค้า</dt>
-            <dd>
-              {details.deliveryMethod === "pickup"
-                ? "รับสินค้าด้วยตนเอง (ฟรี)"
-                : "จัดส่งพัสดุ"}
-            </dd>
-          </div>
-          {details.deliveryMethod === "shipping" ? (
             <div className="kv">
-              <dt>ที่อยู่จัดส่ง</dt>
-              <dd>{details.shippingAddress.trim()}</dd>
+              <dt>เบอร์โทรศัพท์</dt>
+              <dd>{details.phone.trim()}</dd>
             </div>
-          ) : selectedPickupPoint ? (
-            <>
+            {details.instagram.trim() ? (
               <div className="kv">
-                <dt>จุดรับสินค้า</dt>
-                <dd>{selectedPickupPoint.label}</dd>
+                <dt>Instagram</dt>
+                <dd>{details.instagram.trim()}</dd>
               </div>
-              {selectedPickupPoint.locationInstructions ? (
+            ) : null}
+            <div className="kv">
+              <dt>มหาวิทยาลัย</dt>
+              <dd>{`${formatEditorialTitle(activeCart.university.nameEn)} (${activeCart.university.nameTh})`}</dd>
+            </div>
+            <div className="kv">
+              <dt>วิธีรับสินค้า</dt>
+              <dd>
+                {details.deliveryMethod === "pickup"
+                  ? "รับสินค้าด้วยตนเอง (ฟรี)"
+                  : "จัดส่งพัสดุ"}
+              </dd>
+            </div>
+            {details.deliveryMethod === "shipping" ? (
+              <div className="kv">
+                <dt>ที่อยู่จัดส่ง</dt>
+                <dd>{details.shippingAddress.trim()}</dd>
+              </div>
+            ) : selectedPickupPoint ? (
+              <>
                 <div className="kv">
-                  <dt>รายละเอียดสถานที่</dt>
-                  <dd>{selectedPickupPoint.locationInstructions}</dd>
+                  <dt>จุดรับสินค้า</dt>
+                  <dd>{selectedPickupPoint.label}</dd>
                 </div>
-              ) : null}
-            </>
-          ) : null}
-        </dl>
-      </div>
+                {selectedPickupPoint.locationInstructions ? (
+                  <div className="kv">
+                    <dt>รายละเอียดสถานที่</dt>
+                    <dd>{selectedPickupPoint.locationInstructions}</dd>
+                  </div>
+                ) : null}
+              </>
+            ) : null}
+          </dl>
+        </div>
 
-      {/* Panel 3: Payment evidence */}
-      <div className="panel">
-        <div className="panel-head">
-          <span className="panel-title">หลักฐานการชำระเงิน</span>
-          <Link href="/checkout/payment" className="panel-edit-link">
-            แก้ไข
-          </Link>
-        </div>
-        <div className="slip-proof">
-          {payment.slipPreviewUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={payment.slipPreviewUrl}
-              alt="สลิปการชำระเงินที่คุณอัปโหลด"
-            />
-          ) : null}
-          <span className="upload-meta">
-            <span className="upload-filename">
-              {payment.slipFile?.name ?? "สลิปการชำระเงิน"}
-            </span>
-            <span className="upload-sub">
-              {payment.slipFile ? formatBytes(payment.slipFile.size) : ""}
-              {parsedTransfer.ok
-                ? ` — โอนเมื่อ ${formatBangkokDateTime(parsedTransfer.iso)} (เวลาไทย)`
-                : ""}
-            </span>
-          </span>
-        </div>
-      </div>
-
-      {/* Panel 4: Complete Price Breakdown */}
-      <div className="panel">
-        <div className="panel-head">
-          <span className="panel-title">สรุปยอดชำระ</span>
-        </div>
-        <dl className="panel-body">
-          <div className="kv">
-            <dt>{`ยอดรวมสินค้า (${totalQuantity} ตัว)`}</dt>
-            <dd>{formatThb(displaySubtotalThb)}</dd>
+        {/* Panel 3: Payment evidence */}
+        <div className="panel">
+          <div className="panel-head">
+            <span className="panel-title">หลักฐานการชำระเงิน</span>
+            <Link href={paymentHref} className="panel-edit-link">
+              แก้ไข
+            </Link>
           </div>
-          {displayDiscountThb > 0 ? (
+          <div className="slip-proof">
+            {payment.slipPreviewUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={payment.slipPreviewUrl}
+                alt="สลิปการชำระเงินที่คุณอัปโหลด"
+              />
+            ) : null}
+            <span className="upload-meta">
+              <span className="upload-filename">
+                {payment.slipFile?.name ?? "สลิปการชำระเงิน"}
+              </span>
+              <span className="upload-sub">
+                {payment.slipFile ? formatBytes(payment.slipFile.size) : ""}
+                {parsedTransfer.ok
+                  ? ` — โอนเมื่อ ${formatBangkokDateTime(parsedTransfer.iso)} (เวลาไทย)`
+                  : ""}
+              </span>
+            </span>
+          </div>
+        </div>
+
+        {/* Panel 4: Complete Price Breakdown */}
+        <div className="panel">
+          <div className="panel-head">
+            <span className="panel-title">สรุปยอดชำระ</span>
+          </div>
+          <dl className="panel-body">
+            <div className="kv">
+              <dt>{`ยอดรวมสินค้า (${totalQuantity} ตัว)`}</dt>
+              <dd>{formatThb(displaySubtotalThb)}</dd>
+            </div>
+            {displayDiscountThb > 0 ? (
+              <div className="kv">
+                <dt>
+                  {`ส่วนลดจำนวน (${rules.quantityDiscount.minQuantity}+ ตัว)`}
+                </dt>
+                <dd className="is-ok">{`-${formatThb(displayDiscountThb)}`}</dd>
+              </div>
+            ) : null}
             <div className="kv">
               <dt>
-                {`ส่วนลดจำนวน (${rules.quantityDiscount.minQuantity}+ ตัว)`}
+                {details.deliveryMethod === "pickup"
+                  ? "ค่าจัดส่ง (รับเอง)"
+                  : "ค่าจัดส่งพัสดุ"}
               </dt>
-              <dd className="is-ok">{`-${formatThb(displayDiscountThb)}`}</dd>
+              <dd>{formatThb(displayShippingThb)}</dd>
             </div>
-          ) : null}
-          <div className="kv">
-            <dt>
-              {details.deliveryMethod === "pickup"
-                ? "ค่าจัดส่ง (รับเอง)"
-                : "ค่าจัดส่งพัสดุ"}
-            </dt>
-            <dd>{formatThb(displayShippingThb)}</dd>
-          </div>
-          <div className="kv">
-            <dt>
-              <strong>ยอดที่ต้องชำระทั้งหมด</strong>
-            </dt>
-            <dd>
-              <strong>{formatThb(displayTotalThb)}</strong>
-            </dd>
-          </div>
-        </dl>
-      </div>
+            <div className="kv">
+              <dt>
+                <strong>ยอดที่ต้องชำระทั้งหมด</strong>
+              </dt>
+              <dd>
+                <strong>{formatThb(displayTotalThb)}</strong>
+              </dd>
+            </div>
+          </dl>
+        </div>
       </div>
 
       <p className="review-note">
@@ -868,7 +915,7 @@ export function CheckoutReviewView({ initialRules }: CheckoutReviewViewProps) {
 
         <div className="action-bar-row">
           <Link
-            href="/checkout/payment"
+            href={paymentHref}
             className="btn btn-secondary is-thai"
             aria-disabled={isSubmitting ? "true" : undefined}
           >

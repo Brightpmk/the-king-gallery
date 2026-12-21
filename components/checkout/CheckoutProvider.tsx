@@ -10,6 +10,12 @@ import {
   useState,
   type ReactNode
 } from "react";
+import { useSearchParams } from "next/navigation";
+import { useCart } from "@/components/CartProvider";
+import {
+  getUniversityCartBySlug,
+  type UniversityCart
+} from "@/lib/domain/cart";
 import type { DeliveryMethod } from "@/lib/domain/pricing";
 import type { StoreConfirmedOrder } from "@/lib/storefront/types";
 
@@ -31,20 +37,41 @@ export type CheckoutPaymentDraft = {
   slipPreviewUrl: string;
 };
 
-type CheckoutContextValue = {
+export type UniversityCheckoutSession = {
   details: CheckoutCustomerDetails;
   payment: CheckoutPaymentDraft;
   submissionKey: string;
+};
+
+export type ActiveCheckoutCartResolution =
+  | { status: "loading" }
+  | { status: "empty" }
+  | { status: "select_university"; carts: UniversityCart[] }
+  | {
+      status: "missing_university";
+      requestedSlug: string;
+      remainingCarts: UniversityCart[];
+    }
+  | { status: "ready"; universityCart: UniversityCart };
+
+type CheckoutContextValue = {
   confirmedOrder: StoreConfirmedOrder | null;
-  updateDetails: (patch: Partial<CheckoutCustomerDetails>) => void;
-  updateTransferDateTime: (patch: {
-    transferDate?: string;
-    transferTime?: string;
-  }) => void;
-  setSlipFile: (file: File | null) => void;
-  rotateSubmissionKey: () => void;
+  getSession: (universitySlug: string) => UniversityCheckoutSession;
+  updateDetails: (
+    universitySlug: string,
+    patch: Partial<CheckoutCustomerDetails>
+  ) => void;
+  updateTransferDateTime: (
+    universitySlug: string,
+    patch: {
+      transferDate?: string;
+      transferTime?: string;
+    }
+  ) => void;
+  setSlipFile: (universitySlug: string, file: File | null) => void;
+  rotateSubmissionKey: (universitySlug: string) => void;
   setConfirmedOrder: (order: StoreConfirmedOrder | null) => void;
-  clearEphemeralCheckout: () => void;
+  clearEphemeralCheckout: (universitySlug?: string) => void;
 };
 
 const CheckoutContext = createContext<CheckoutContextValue | null>(null);
@@ -99,99 +126,192 @@ function createInitialPayment(): CheckoutPaymentDraft {
   };
 }
 
+function createInitialSession(): UniversityCheckoutSession {
+  return {
+    details: createInitialDetails(),
+    payment: createInitialPayment(),
+    submissionKey: generateSubmissionKey()
+  };
+}
+
+const EMPTY_CHECKOUT_SESSION: UniversityCheckoutSession = {
+  details: {
+    fullName: "",
+    phone: "",
+    instagram: "",
+    deliveryMethod: "shipping",
+    shippingAddress: "",
+    pickupPointId: ""
+  },
+  payment: {
+    transferDate: "",
+    transferTime: "",
+    slipFile: null,
+    slipPreviewUrl: ""
+  },
+  submissionKey: ""
+};
+
+function normalizeSlugKey(slug: string): string {
+  return slug.trim().toLowerCase() || "__default__";
+}
+
 /**
  * Ephemeral in-memory checkout provider mounted at `/checkout/layout.tsx`.
  *
- * Preserves customer contact, delivery/pickup selection, transfer date/time,
- * payment slip File/preview, idempotent submissionKey, and confirmed order
- * receipt across `/checkout/*` step navigation without EVER writing customer
- * PII, addresses, transfer timestamps, or slips to localStorage.
+ * Scopes customer contact, delivery/pickup selection, transfer date/time,
+ * payment slip File/preview, and idempotent submissionKey strictly per
+ * university slug without EVER writing PII or payment slips to localStorage.
  */
 export function CheckoutProvider({ children }: { children: ReactNode }) {
-  const [details, setDetails] = useState<CheckoutCustomerDetails>(
-    createInitialDetails
-  );
-  const [payment, setPayment] = useState<CheckoutPaymentDraft>(
-    createInitialPayment
-  );
-  const [submissionKey, setSubmissionKey] = useState<string>(
-    generateSubmissionKey
-  );
+  const [sessions, setSessions] = useState<
+    Record<string, UniversityCheckoutSession>
+  >({});
   const [confirmedOrder, setConfirmedOrder] =
     useState<StoreConfirmedOrder | null>(null);
 
-  const previewUrlRef = useRef<string>("");
+  const previewUrlsRef = useRef<Map<string, string>>(new Map());
 
   useEffect(() => {
+    const map = previewUrlsRef.current;
     return () => {
-      if (previewUrlRef.current) {
-        URL.revokeObjectURL(previewUrlRef.current);
-        previewUrlRef.current = "";
+      for (const url of map.values()) {
+        URL.revokeObjectURL(url);
       }
+      map.clear();
     };
   }, []);
 
-  const rotateSubmissionKey = useCallback(() => {
-    setSubmissionKey(generateSubmissionKey());
+  const getSession = useCallback(
+    (universitySlug: string): UniversityCheckoutSession => {
+      const key = normalizeSlugKey(universitySlug);
+      return sessions[key] ?? EMPTY_CHECKOUT_SESSION;
+    },
+    [sessions]
+  );
+
+  const rotateSubmissionKey = useCallback((universitySlug: string) => {
+    const key = normalizeSlugKey(universitySlug);
+    setSessions((prev) => {
+      const base = prev[key] ?? createInitialSession();
+      return {
+        ...prev,
+        [key]: {
+          ...base,
+          submissionKey: generateSubmissionKey()
+        }
+      };
+    });
   }, []);
 
   const updateDetails = useCallback(
-    (patch: Partial<CheckoutCustomerDetails>) => {
-      setDetails((prev) => ({ ...prev, ...patch }));
-      setSubmissionKey(generateSubmissionKey());
+    (universitySlug: string, patch: Partial<CheckoutCustomerDetails>) => {
+      const key = normalizeSlugKey(universitySlug);
+      setSessions((prev) => {
+        const base = prev[key] ?? createInitialSession();
+        return {
+          ...prev,
+          [key]: {
+            ...base,
+            details: { ...base.details, ...patch },
+            submissionKey: generateSubmissionKey()
+          }
+        };
+      });
     },
     []
   );
 
   const updateTransferDateTime = useCallback(
-    (patch: { transferDate?: string; transferTime?: string }) => {
-      setPayment((prev) => ({
-        ...prev,
-        ...(patch.transferDate !== undefined
-          ? { transferDate: patch.transferDate }
-          : {}),
-        ...(patch.transferTime !== undefined
-          ? { transferTime: patch.transferTime }
-          : {})
-      }));
-      setSubmissionKey(generateSubmissionKey());
+    (
+      universitySlug: string,
+      patch: { transferDate?: string; transferTime?: string }
+    ) => {
+      const key = normalizeSlugKey(universitySlug);
+      setSessions((prev) => {
+        const base = prev[key] ?? createInitialSession();
+        return {
+          ...prev,
+          [key]: {
+            ...base,
+            payment: {
+              ...base.payment,
+              ...(patch.transferDate !== undefined
+                ? { transferDate: patch.transferDate }
+                : {}),
+              ...(patch.transferTime !== undefined
+                ? { transferTime: patch.transferTime }
+                : {})
+            },
+            submissionKey: generateSubmissionKey()
+          }
+        };
+      });
     },
     []
   );
 
-  const setSlipFile = useCallback((file: File | null) => {
-    if (previewUrlRef.current) {
-      URL.revokeObjectURL(previewUrlRef.current);
-      previewUrlRef.current = "";
+  const setSlipFile = useCallback(
+    (universitySlug: string, file: File | null) => {
+      const key = normalizeSlugKey(universitySlug);
+      const prevUrl = previewUrlsRef.current.get(key);
+      if (prevUrl) {
+        URL.revokeObjectURL(prevUrl);
+        previewUrlsRef.current.delete(key);
+      }
+
+      const nextPreview = file ? URL.createObjectURL(file) : "";
+      if (nextPreview) {
+        previewUrlsRef.current.set(key, nextPreview);
+      }
+
+      setSessions((prev) => {
+        const base = prev[key] ?? createInitialSession();
+        return {
+          ...prev,
+          [key]: {
+            ...base,
+            payment: {
+              ...base.payment,
+              slipFile: file,
+              slipPreviewUrl: nextPreview
+            },
+            submissionKey: generateSubmissionKey()
+          }
+        };
+      });
+    },
+    []
+  );
+
+  const clearEphemeralCheckout = useCallback((universitySlug?: string) => {
+    if (universitySlug) {
+      const key = normalizeSlugKey(universitySlug);
+      const prevUrl = previewUrlsRef.current.get(key);
+      if (prevUrl) {
+        URL.revokeObjectURL(prevUrl);
+        previewUrlsRef.current.delete(key);
+      }
+      setSessions((prev) => {
+        if (!(key in prev)) return prev;
+        const next = { ...prev };
+        delete next[key];
+        return next;
+      });
+      return;
     }
 
-    const nextPreview = file ? URL.createObjectURL(file) : "";
-    previewUrlRef.current = nextPreview;
-
-    setPayment((prev) => ({
-      ...prev,
-      slipFile: file,
-      slipPreviewUrl: nextPreview
-    }));
-    setSubmissionKey(generateSubmissionKey());
-  }, []);
-
-  const clearEphemeralCheckout = useCallback(() => {
-    if (previewUrlRef.current) {
-      URL.revokeObjectURL(previewUrlRef.current);
-      previewUrlRef.current = "";
+    for (const url of previewUrlsRef.current.values()) {
+      URL.revokeObjectURL(url);
     }
-    setDetails(createInitialDetails());
-    setPayment(createInitialPayment());
-    setSubmissionKey(generateSubmissionKey());
+    previewUrlsRef.current.clear();
+    setSessions({});
   }, []);
 
   const value = useMemo<CheckoutContextValue>(
     () => ({
-      details,
-      payment,
-      submissionKey,
       confirmedOrder,
+      getSession,
       updateDetails,
       updateTransferDateTime,
       setSlipFile,
@@ -200,10 +320,8 @@ export function CheckoutProvider({ children }: { children: ReactNode }) {
       clearEphemeralCheckout
     }),
     [
-      details,
-      payment,
-      submissionKey,
       confirmedOrder,
+      getSession,
       updateDetails,
       updateTransferDateTime,
       setSlipFile,
@@ -225,4 +343,51 @@ export function useCheckout(): CheckoutContextValue {
     throw new Error("useCheckout must be used within CheckoutProvider.");
   }
   return ctx;
+}
+
+/**
+ * Resolves the single active `UniversityCart` for the current checkout step
+ * from `?university=<slug>`, falling back automatically when exactly one
+ * university cart exists, or prompting university selection when multiple exist.
+ */
+export function useActiveCheckoutCart(): ActiveCheckoutCartResolution {
+  const searchParams = useSearchParams();
+  const { hydrated, cart, universityCarts } = useCart();
+
+  return useMemo<ActiveCheckoutCartResolution>(() => {
+    if (!hydrated) {
+      return { status: "loading" };
+    }
+
+    if (universityCarts.length === 0) {
+      return { status: "empty" };
+    }
+
+    const requestedSlug = (searchParams.get("university") ?? "").trim();
+
+    if (requestedSlug) {
+      const matched = getUniversityCartBySlug(cart, requestedSlug);
+      if (matched) {
+        return { status: "ready", universityCart: matched };
+      }
+      return {
+        status: "missing_university",
+        requestedSlug,
+        remainingCarts: universityCarts
+      };
+    }
+
+    if (universityCarts.length === 1 && universityCarts[0]) {
+      return { status: "ready", universityCart: universityCarts[0] };
+    }
+
+    return { status: "select_university", carts: universityCarts };
+  }, [hydrated, cart, universityCarts, searchParams]);
+}
+
+export function buildCheckoutStepHref(
+  step: "customize" | "details" | "payment" | "review",
+  universitySlug: string
+): string {
+  return `/checkout/${step}?university=${encodeURIComponent(universitySlug)}`;
 }

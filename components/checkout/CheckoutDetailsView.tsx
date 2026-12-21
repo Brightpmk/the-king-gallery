@@ -4,9 +4,17 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Shirt, ShoppingBag } from "lucide-react";
-import { useCart } from "@/components/CartProvider";
-import { useCheckout } from "@/components/checkout/CheckoutProvider";
-import { expandCartToJerseyInstances } from "@/lib/domain/cart";
+import {
+  buildCheckoutStepHref,
+  useActiveCheckoutCart,
+  useCheckout
+} from "@/components/checkout/CheckoutProvider";
+import { CheckoutUniversityPicker } from "@/components/checkout/CheckoutUniversityGate";
+import {
+  expandUniversityCartToJerseyInstances,
+  getUniversityCartQuantity,
+  getUniversityCartSubtotalThb
+} from "@/lib/domain/cart";
 import {
   validatePrintedName,
   validatePrintedNumber
@@ -40,8 +48,14 @@ export function CheckoutDetailsView({
   initialRules
 }: CheckoutDetailsViewProps) {
   const router = useRouter();
-  const { hydrated, cart, totalQuantity, merchandiseSubtotalThb } = useCart();
-  const { details, updateDetails } = useCheckout();
+  const resolution = useActiveCheckoutCart();
+  const { getSession, updateDetails } = useCheckout();
+
+  const activeCart =
+    resolution.status === "ready" ? resolution.universityCart : null;
+  const universitySlug = activeCart?.university.slug ?? "";
+  const session = getSession(universitySlug);
+  const { details } = session;
 
   const [rules, setRules] = useState<StoreOrderRules>(initialRules);
   const [pickupPoints, setPickupPoints] = useState<StorePickupPoint[]>([]);
@@ -54,8 +68,18 @@ export function CheckoutDetailsView({
   const instagramRef = useRef<HTMLInputElement | null>(null);
   const addressRef = useRef<HTMLTextAreaElement | null>(null);
 
-  const universitySlug = cart.university?.slug ?? "";
-  const instances = useMemo(() => expandCartToJerseyInstances(cart), [cart]);
+  const instances = useMemo(
+    () => expandUniversityCartToJerseyInstances(activeCart),
+    [activeCart]
+  );
+  const totalQuantity = useMemo(
+    () => getUniversityCartQuantity(activeCart),
+    [activeCart]
+  );
+  const merchandiseSubtotalThb = useMemo(
+    () => getUniversityCartSubtotalThb(activeCart),
+    [activeCart]
+  );
 
   const allCustomized = useMemo(() => {
     if (instances.length === 0) return false;
@@ -67,7 +91,7 @@ export function CheckoutDetailsView({
   }, [instances]);
 
   useEffect(() => {
-    if (!hydrated || !universitySlug) {
+    if (resolution.status !== "ready" || !universitySlug) {
       return;
     }
 
@@ -99,13 +123,16 @@ export function CheckoutDetailsView({
         setPickupPoints(points);
 
         if (points.length === 0 && details.deliveryMethod === "pickup") {
-          updateDetails({ deliveryMethod: "shipping", pickupPointId: "" });
+          updateDetails(universitySlug, {
+            deliveryMethod: "shipping",
+            pickupPointId: ""
+          });
         } else if (
           details.deliveryMethod === "pickup" &&
           details.pickupPointId &&
           !points.some((p) => p.id === details.pickupPointId)
         ) {
-          updateDetails({ pickupPointId: points[0]?.id ?? "" });
+          updateDetails(universitySlug, { pickupPointId: points[0]?.id ?? "" });
         }
       } catch {
         if (!cancelled) {
@@ -124,9 +151,9 @@ export function CheckoutDetailsView({
     return () => {
       cancelled = true;
     };
-    // Intentionally keyed on hydrated + active universitySlug
+    // Intentionally keyed on ready status + active universitySlug
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hydrated, universitySlug]);
+  }, [resolution.status, universitySlug]);
 
   const effectiveDeliveryMethod =
     details.deliveryMethod === "pickup" && pickupPoints.length > 0
@@ -162,6 +189,8 @@ export function CheckoutDetailsView({
 
   function handleContinue(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!activeCart) return;
+
     const nextErrors: DetailsFieldErrors = {};
 
     const fullName = details.fullName.trim();
@@ -210,10 +239,10 @@ export function CheckoutDetailsView({
     }
 
     setErrors({});
-    router.push("/checkout/payment");
+    router.push(buildCheckoutStepHref("payment", activeCart.university.slug));
   }
 
-  if (!hydrated) {
+  if (resolution.status === "loading") {
     return (
       <div className="checkout-main" aria-busy="true">
         <div
@@ -224,7 +253,20 @@ export function CheckoutDetailsView({
     );
   }
 
-  if (cart.lines.length === 0 || !cart.university) {
+  if (resolution.status === "select_university") {
+    return <CheckoutUniversityPicker carts={resolution.carts} />;
+  }
+
+  if (resolution.status === "missing_university") {
+    return (
+      <CheckoutUniversityPicker
+        carts={resolution.remainingCarts}
+        missingRequestedSlug={resolution.requestedSlug}
+      />
+    );
+  }
+
+  if (!activeCart || activeCart.lines.length === 0) {
     return (
       <div className="state">
         <span className="state-mark" aria-hidden="true">
@@ -239,6 +281,11 @@ export function CheckoutDetailsView({
     );
   }
 
+  const customizeHref = buildCheckoutStepHref(
+    "customize",
+    activeCart.university.slug
+  );
+
   if (!allCustomized) {
     return (
       <div className="state">
@@ -246,13 +293,8 @@ export function CheckoutDetailsView({
           <Shirt size={20} strokeWidth={1.5} />
         </span>
         <h2>กรุณากรอกชื่อและหมายเลขสกรีนให้ครบก่อน</h2>
-        <p>
-          ยังมีรายการเสื้อที่ยังไม่ได้ระบุชื่อหรือหมายเลขสกรีนครบทุกตัว
-        </p>
-        <Link
-          href="/checkout/customize"
-          className="btn btn-primary btn-sm is-thai"
-        >
+        <p>ยังมีรายการเสื้อที่ยังไม่ได้ระบุชื่อหรือหมายเลขสกรีนครบทุกตัว</p>
+        <Link href={customizeHref} className="btn btn-primary btn-sm is-thai">
           กลับไปกรอกข้อมูลสกรีน
         </Link>
       </div>
@@ -265,7 +307,9 @@ export function CheckoutDetailsView({
         <div className="section-head-text">
           <h1 className="sf-heading">Order Details</h1>
           <p className="sf-lede">
-            กรอกข้อมูลสำหรับติดต่อและวิธีรับสินค้า ({formatEditorialTitle(cart.university.nameEn)} — {cart.university.nameTh})
+            กรอกข้อมูลสำหรับติดต่อและวิธีรับสินค้า (
+            {formatEditorialTitle(activeCart.university.nameEn)} —{" "}
+            {activeCart.university.nameTh})
           </p>
         </div>
       </div>
@@ -304,7 +348,9 @@ export function CheckoutDetailsView({
                   placeholder="กรอกชื่อและนามสกุล"
                   value={details.fullName}
                   onChange={(event) => {
-                    updateDetails({ fullName: event.target.value });
+                    updateDetails(universitySlug, {
+                      fullName: event.target.value
+                    });
                     clearFieldError("fullName");
                   }}
                   aria-invalid={Boolean(errors.fullName)}
@@ -313,7 +359,11 @@ export function CheckoutDetailsView({
                   }
                 />
                 {errors.fullName ? (
-                  <p className="field-error" id="checkout-name-error" role="alert">
+                  <p
+                    className="field-error"
+                    id="checkout-name-error"
+                    role="alert"
+                  >
                     {errors.fullName}
                   </p>
                 ) : (
@@ -341,16 +391,24 @@ export function CheckoutDetailsView({
                   placeholder="08xxxxxxxx"
                   value={details.phone}
                   onChange={(event) => {
-                    updateDetails({ phone: event.target.value });
+                    updateDetails(universitySlug, {
+                      phone: event.target.value
+                    });
                     clearFieldError("phone");
                   }}
                   aria-invalid={Boolean(errors.phone)}
                   aria-describedby={
-                    errors.phone ? "checkout-phone-error" : "checkout-phone-hint"
+                    errors.phone
+                      ? "checkout-phone-error"
+                      : "checkout-phone-hint"
                   }
                 />
                 {errors.phone ? (
-                  <p className="field-error" id="checkout-phone-error" role="alert">
+                  <p
+                    className="field-error"
+                    id="checkout-phone-error"
+                    role="alert"
+                  >
                     {errors.phone}
                   </p>
                 ) : (
@@ -378,7 +436,9 @@ export function CheckoutDetailsView({
                 placeholder="@yourhandle"
                 value={details.instagram}
                 onChange={(event) => {
-                  updateDetails({ instagram: event.target.value });
+                  updateDetails(universitySlug, {
+                    instagram: event.target.value
+                  });
                   clearFieldError("instagram");
                 }}
                 aria-invalid={Boolean(errors.instagram)}
@@ -413,7 +473,9 @@ export function CheckoutDetailsView({
                     value="shipping"
                     checked={effectiveDeliveryMethod === "shipping"}
                     onChange={() => {
-                      updateDetails({ deliveryMethod: "shipping" });
+                      updateDetails(universitySlug, {
+                        deliveryMethod: "shipping"
+                      });
                       clearFieldError("deliveryMethod");
                       clearFieldError("pickupPointId");
                     }}
@@ -442,7 +504,7 @@ export function CheckoutDetailsView({
                       value="pickup"
                       checked={effectiveDeliveryMethod === "pickup"}
                       onChange={() => {
-                        updateDetails({
+                        updateDetails(universitySlug, {
                           deliveryMethod: "pickup",
                           pickupPointId:
                             details.pickupPointId &&
@@ -463,7 +525,7 @@ export function CheckoutDetailsView({
                         <span className="choice-price">ไม่มีค่าจัดส่ง</span>
                       </span>
                       <span className="choice-desc">
-                        {`เลือกรับที่จุดนัดรับของ ${cart.university.nameTh}`}
+                        {`เลือกรับที่จุดนัดรับของ ${activeCart.university.nameTh}`}
                       </span>
                     </span>
                   </label>
@@ -473,7 +535,7 @@ export function CheckoutDetailsView({
 
             {!loadingContext && pickupPoints.length === 0 ? (
               <p className="field-hint flush-bottom">
-                {`ขณะนี้ ${cart.university.nameTh} เปิดรับเฉพาะการจัดส่งพัสดุ`}
+                {`ขณะนี้ ${activeCart.university.nameTh} เปิดรับเฉพาะการจัดส่งพัสดุ`}
               </p>
             ) : null}
 
@@ -496,12 +558,16 @@ export function CheckoutDetailsView({
                   }
                   value={details.shippingAddress}
                   onChange={(event) => {
-                    updateDetails({ shippingAddress: event.target.value });
+                    updateDetails(universitySlug, {
+                      shippingAddress: event.target.value
+                    });
                     clearFieldError("shippingAddress");
                   }}
                   aria-invalid={Boolean(errors.shippingAddress)}
                   aria-describedby={
-                    errors.shippingAddress ? "checkout-address-error" : undefined
+                    errors.shippingAddress
+                      ? "checkout-address-error"
+                      : undefined
                   }
                 />
                 {errors.shippingAddress ? (
@@ -517,7 +583,7 @@ export function CheckoutDetailsView({
             ) : (
               <div className="field">
                 <span className="field-label" id="pickup-points-label">
-                  เลือกจุดรับสินค้า ({cart.university.nameTh})
+                  เลือกจุดรับสินค้า ({activeCart.university.nameTh})
                 </span>
                 <div
                   className="choice-list is-stacked"
@@ -537,7 +603,9 @@ export function CheckoutDetailsView({
                           value={point.id}
                           checked={selected}
                           onChange={() => {
-                            updateDetails({ pickupPointId: point.id });
+                            updateDetails(universitySlug, {
+                              pickupPointId: point.id
+                            });
                             clearFieldError("pickupPointId");
                           }}
                         />
@@ -568,6 +636,10 @@ export function CheckoutDetailsView({
           <div className="summary">
             <h2 className="summary-title">Order Summary</h2>
             <dl className="summary-list">
+              <div className="summary-row">
+                <dt>University</dt>
+                <dd>{formatEditorialTitle(activeCart.university.nameEn)}</dd>
+              </div>
               <div className="summary-row">
                 <dt>{`Items (${totalQuantity})`}</dt>
                 <dd>{formatThb(merchandiseSubtotalThb)}</dd>
@@ -603,7 +675,7 @@ export function CheckoutDetailsView({
                 ถัดไป: ชำระเงิน
               </button>
               <Link
-                href="/checkout/customize"
+                href={customizeHref}
                 className="btn btn-secondary btn-block is-thai"
               >
                 ย้อนกลับไปหน้าสกรีน
@@ -621,10 +693,7 @@ export function CheckoutDetailsView({
           </dl>
 
           <div className="action-bar-row">
-            <Link
-              href="/checkout/customize"
-              className="btn btn-secondary is-thai"
-            >
+            <Link href={customizeHref} className="btn btn-secondary is-thai">
               ย้อนกลับ
             </Link>
             <button

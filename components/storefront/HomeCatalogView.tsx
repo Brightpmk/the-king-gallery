@@ -7,7 +7,6 @@ import { Shirt } from "lucide-react";
 import { useBagDrawer } from "@/components/BagDrawerProvider";
 import { useCart } from "@/components/CartProvider";
 import { StoreImage } from "@/components/StoreImage";
-import { CampusSwitchNotice } from "@/components/storefront/CampusSwitchNotice";
 import { HomeServiceStrip } from "@/components/storefront/HomeServiceStrip";
 import { ProductCard } from "@/components/storefront/ProductCard";
 import { Reveal, RevealHeading } from "@/components/storefront/Reveal";
@@ -74,7 +73,7 @@ export function HomeCatalogView({
   catalog,
   initialCampusSlug
 }: HomeCatalogViewProps) {
-  const { hydrated, cart } = useCart();
+  const { hydrated, universityCarts } = useCart();
   const { setRules } = useBagDrawer();
 
   const [userSelectedSlug, setUserSelectedSlug] = useState<string | null>(null);
@@ -82,6 +81,11 @@ export function HomeCatalogView({
   useEffect(() => {
     setRules(catalog.rules);
   }, [catalog.rules, setRules]);
+
+  const singleCartUniversitySlug =
+    hydrated && universityCarts.length === 1
+      ? (universityCarts[0]?.university.slug ?? null)
+      : null;
 
   const selectedSlug = useMemo(() => {
     if (
@@ -97,22 +101,18 @@ export function HomeCatalogView({
       return initialCampusSlug;
     }
     if (
-      hydrated &&
-      cart.university &&
-      cart.lines.length > 0 &&
+      singleCartUniversitySlug &&
       catalog.universities.some(
-        (u) => u.university.slug === cart.university?.slug
+        (u) => u.university.slug === singleCartUniversitySlug
       )
     ) {
-      return cart.university.slug;
+      return singleCartUniversitySlug;
     }
     return pickDefaultUniversitySlug(catalog);
   }, [
     userSelectedSlug,
     initialCampusSlug,
-    hydrated,
-    cart.university,
-    cart.lines.length,
+    singleCartUniversitySlug,
     catalog
   ]);
 
@@ -403,10 +403,6 @@ export function HomeCatalogView({
 
       {/* Collection-Grouped Product Galleries */}
       <div className="content-container" id="collections">
-        <div className="home-catalog-notice">
-          <CampusSwitchNotice viewingUniversity={university} />
-        </div>
-
         {orderedCollections.length === 0 ? (
           <div className="state">
             <span className="state-mark" aria-hidden="true">

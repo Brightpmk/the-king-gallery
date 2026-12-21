@@ -13,8 +13,13 @@ import type { StoreOrderRules } from "@/lib/storefront/types";
 type BagDrawerContextValue = {
   isOpen: boolean;
   lastAddedLabel: string | null;
+  lastAddedUniversityId: string | null;
   rules: StoreOrderRules | null;
-  openBag: (options?: { addedLabel?: string; rules?: StoreOrderRules }) => void;
+  openBag: (options?: {
+    addedLabel?: string;
+    addedUniversityId?: string;
+    rules?: StoreOrderRules;
+  }) => void;
   closeBag: () => void;
   setRules: (rules: StoreOrderRules) => void;
 };
@@ -24,14 +29,22 @@ const BagDrawerContext = createContext<BagDrawerContextValue | null>(null);
 export function BagDrawerProvider({ children }: { children: ReactNode }) {
   const [isOpen, setIsOpen] = useState(false);
   const [lastAddedLabel, setLastAddedLabel] = useState<string | null>(null);
+  const [lastAddedUniversityId, setLastAddedUniversityId] = useState<
+    string | null
+  >(null);
   const [rules, setRulesState] = useState<StoreOrderRules | null>(null);
 
   const openBag = useCallback(
-    (options?: { addedLabel?: string; rules?: StoreOrderRules }) => {
+    (options?: {
+      addedLabel?: string;
+      addedUniversityId?: string;
+      rules?: StoreOrderRules;
+    }) => {
       if (options?.rules) {
         setRulesState(options.rules);
       }
       setLastAddedLabel(options?.addedLabel ?? null);
+      setLastAddedUniversityId(options?.addedUniversityId ?? null);
       setIsOpen(true);
     },
     []
@@ -49,12 +62,21 @@ export function BagDrawerProvider({ children }: { children: ReactNode }) {
     () => ({
       isOpen,
       lastAddedLabel,
+      lastAddedUniversityId,
       rules,
       openBag,
       closeBag,
       setRules
     }),
-    [isOpen, lastAddedLabel, rules, openBag, closeBag, setRules]
+    [
+      isOpen,
+      lastAddedLabel,
+      lastAddedUniversityId,
+      rules,
+      openBag,
+      closeBag,
+      setRules
+    ]
   );
 
   return (

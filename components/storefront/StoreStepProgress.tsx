@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { Check } from "lucide-react";
 
@@ -43,6 +44,8 @@ type StoreStepProgressProps = {
 };
 
 export function StoreStepProgress({ current }: StoreStepProgressProps) {
+  const searchParams = useSearchParams();
+  const universitySlug = (searchParams.get("university") ?? "").trim();
   const railRef = useRef<HTMLDivElement | null>(null);
   const currentIndex = Math.max(
     0,
@@ -87,10 +90,13 @@ export function StoreStepProgress({ current }: StoreStepProgressProps) {
           );
 
           if (isPast) {
+            const href = universitySlug
+              ? `${step.href}?university=${encodeURIComponent(universitySlug)}`
+              : step.href;
             return (
               <Link
                 key={step.id}
-                href={step.href}
+                href={href}
                 className="progress-step"
                 data-past="true"
               >

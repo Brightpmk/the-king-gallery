@@ -5,7 +5,6 @@ import { useEffect } from "react";
 import { Shirt } from "lucide-react";
 import { useBagDrawer } from "@/components/BagDrawerProvider";
 import { StoreImage } from "@/components/StoreImage";
-import { CampusSwitchNotice } from "@/components/storefront/CampusSwitchNotice";
 import { ProductCard } from "@/components/storefront/ProductCard";
 import { Reveal, RevealHeading } from "@/components/storefront/Reveal";
 import { SizeChartModal } from "@/components/storefront/SizeChartModal";
@@ -71,8 +70,6 @@ export function UniversityCatalogView({ view }: UniversityCatalogViewProps) {
             </nav>
           ) : null}
         </header>
-
-        <CampusSwitchNotice viewingUniversity={university} />
 
         {orderedCollections.length === 0 ? (
           <div className="state">

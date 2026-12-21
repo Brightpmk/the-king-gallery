@@ -5,10 +5,17 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { ArrowLeft, Shirt } from "lucide-react";
 import { useCart } from "@/components/CartProvider";
-import { useCheckout } from "@/components/checkout/CheckoutProvider";
+import {
+  buildCheckoutStepHref,
+  useActiveCheckoutCart,
+  useCheckout
+} from "@/components/checkout/CheckoutProvider";
+import { CheckoutUniversityPicker } from "@/components/checkout/CheckoutUniversityGate";
 import {
   checkOrderQuantityBounds,
-  expandCartToJerseyInstances,
+  expandUniversityCartToJerseyInstances,
+  getUniversityCartQuantity,
+  getUniversityCartSubtotalThb,
   type ExpandedJerseyInstance
 } from "@/lib/domain/cart";
 import {
@@ -36,15 +43,14 @@ export function JerseyCustomizationView({
   initialRules
 }: JerseyCustomizationViewProps) {
   const router = useRouter();
+  const resolution = useActiveCheckoutCart();
   const { rotateSubmissionKey } = useCheckout();
-  const {
-    hydrated,
-    cart,
-    totalQuantity,
-    merchandiseSubtotalThb,
-    updateDraft,
-    syncCatalogSnapshots
-  } = useCart();
+  const { updateDraft, syncCatalogSnapshots } = useCart();
+
+  const activeCart =
+    resolution.status === "ready" ? resolution.universityCart : null;
+  const universityId = activeCart?.university.id ?? "";
+  const universitySlug = activeCart?.university.slug ?? "";
 
   const [rules, setRules] = useState<StoreOrderRules>(initialRules);
   const [liveProducts, setLiveProducts] = useState<Record<
@@ -57,16 +63,31 @@ export function JerseyCustomizationView({
 
   const inputRefs = useRef<Record<string, HTMLInputElement | null>>({});
 
-  const instances = useMemo(() => expandCartToJerseyInstances(cart), [cart]);
+  const instances = useMemo(
+    () => expandUniversityCartToJerseyInstances(activeCart),
+    [activeCart]
+  );
+
+  const totalQuantity = useMemo(
+    () => getUniversityCartQuantity(activeCart),
+    [activeCart]
+  );
+  const merchandiseSubtotalThb = useMemo(
+    () => getUniversityCartSubtotalThb(activeCart),
+    [activeCart]
+  );
 
   const productIdsKey = useMemo(() => {
-    const unique = Array.from(new Set(cart.lines.map((line) => line.productId)));
+    if (!activeCart) return "";
+    const unique = Array.from(
+      new Set(activeCart.lines.map((line) => line.productId))
+    );
     unique.sort();
     return unique.join(",");
-  }, [cart.lines]);
+  }, [activeCart]);
 
   useEffect(() => {
-    if (!hydrated || !productIdsKey) {
+    if (resolution.status !== "ready" || !productIdsKey) {
       return;
     }
 
@@ -89,7 +110,7 @@ export function JerseyCustomizationView({
         if (!response.ok || !payload.ok || !payload.products || !payload.rules) {
           setValidationError(
             payload.message ||
-            "ไม่สามารถตรวจสอบความพร้อมของสินค้าล่าสุดได้ กรุณากลับไปตรวจสอบที่หน้าตะกร้า"
+              "ไม่สามารถตรวจสอบความพร้อมของสินค้าล่าสุดได้ กรุณากลับไปตรวจสอบที่หน้าตะกร้า"
           );
           return;
         }
@@ -111,22 +132,22 @@ export function JerseyCustomizationView({
     return () => {
       cancelled = true;
     };
-  }, [hydrated, productIdsKey, syncCatalogSnapshots]);
+  }, [resolution.status, productIdsKey, syncCatalogSnapshots]);
 
   const activeLiveProducts = productIdsKey ? liveProducts : null;
   const activeValidationError = productIdsKey ? validationError : "";
 
   const hasCatalogBlocker = useMemo(() => {
-    if (!activeLiveProducts) return false;
-    return cart.lines.some((line) => {
+    if (!activeLiveProducts || !activeCart) return false;
+    return activeCart.lines.some((line) => {
       const live = activeLiveProducts[line.productId];
       if (!live || live.status !== "available") return true;
-      if (cart.university && live.university.id !== cart.university.id) {
+      if (live.university.id !== activeCart.university.id) {
         return true;
       }
       return !live.availableSizes.includes(line.size);
     });
-  }, [cart.lines, cart.university, activeLiveProducts]);
+  }, [activeCart, activeLiveProducts]);
 
   const capCheck = checkOrderQuantityBounds({
     nextTotalQuantity: totalQuantity,
@@ -188,7 +209,12 @@ export function JerseyCustomizationView({
     event.preventDefault();
     setSubmittedAttempt(true);
 
-    if (hasCatalogBlocker || !capCheck.ok || Boolean(activeValidationError)) {
+    if (
+      !activeCart ||
+      hasCatalogBlocker ||
+      !capCheck.ok ||
+      Boolean(activeValidationError)
+    ) {
       return;
     }
 
@@ -205,10 +231,10 @@ export function JerseyCustomizationView({
       }
     }
 
-    router.push("/checkout/details");
+    router.push(buildCheckoutStepHref("details", activeCart.university.slug));
   }
 
-  if (!hydrated) {
+  if (resolution.status === "loading") {
     return (
       <div className="checkout-main" aria-busy="true">
         {[0, 1].map((key) => (
@@ -222,7 +248,20 @@ export function JerseyCustomizationView({
     );
   }
 
-  if (instances.length === 0 || !cart.university) {
+  if (resolution.status === "select_university") {
+    return <CheckoutUniversityPicker carts={resolution.carts} />;
+  }
+
+  if (resolution.status === "missing_university") {
+    return (
+      <CheckoutUniversityPicker
+        carts={resolution.remainingCarts}
+        missingRequestedSlug={resolution.requestedSlug}
+      />
+    );
+  }
+
+  if (!activeCart || instances.length === 0) {
     return (
       <div className="state">
         <span className="state-mark" aria-hidden="true">
@@ -243,7 +282,8 @@ export function JerseyCustomizationView({
         <div className="section-head-text">
           <h1 className="sf-heading">Personalize Jerseys</h1>
           <p className="sf-lede">
-            กรอกชื่อและหมายเลขสกรีนสำหรับเสื้อทั้ง {instances.length} ตัว ({formatEditorialTitle(cart.university.nameEn)}) — บันทึกอัตโนมัติ
+            กรอกชื่อและหมายเลขสกรีนสำหรับเสื้อทั้ง {instances.length} ตัว (
+            {formatEditorialTitle(activeCart.university.nameEn)}) — บันทึกอัตโนมัติ
           </p>
         </div>
 
@@ -317,8 +357,8 @@ export function JerseyCustomizationView({
                       {formatEditorialTitle(item.productName)}
                     </p>
                     <p className="cart-row-meta flush-bottom">
-                      {item.collectionName} — {formatEditorialTitle(item.color)}, Size{" "}
-                      <strong>{item.size}</strong>
+                      {item.collectionName} — {formatEditorialTitle(item.color)},
+                      Size <strong>{item.size}</strong>
                     </p>
                   </div>
 
@@ -356,8 +396,8 @@ export function JerseyCustomizationView({
                       }
                       value={item.printedName}
                       onChange={(event) => {
-                        rotateSubmissionKey();
-                        updateDraft(item.instanceId, {
+                        rotateSubmissionKey(universitySlug);
+                        updateDraft(universityId, item.instanceId, {
                           printedName: event.target.value
                         });
                       }}
@@ -405,8 +445,8 @@ export function JerseyCustomizationView({
                       }
                       value={item.printedNumber}
                       onChange={(event) => {
-                        rotateSubmissionKey();
-                        updateDraft(item.instanceId, {
+                        rotateSubmissionKey(universitySlug);
+                        updateDraft(universityId, item.instanceId, {
                           printedNumber: event.target.value
                         });
                       }}
@@ -437,6 +477,10 @@ export function JerseyCustomizationView({
           <div className="summary">
             <h2 className="summary-title">Progress &amp; Summary</h2>
             <dl className="summary-list">
+              <div className="summary-row">
+                <dt>University</dt>
+                <dd>{formatEditorialTitle(activeCart.university.nameEn)}</dd>
+              </div>
               <div className="summary-row">
                 <dt>Completed</dt>
                 <dd>

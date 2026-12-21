@@ -5,7 +5,6 @@ import { useEffect } from "react";
 import { m } from "motion/react";
 import { Shirt } from "lucide-react";
 import { useBagDrawer } from "@/components/BagDrawerProvider";
-import { CampusSwitchNotice } from "@/components/storefront/CampusSwitchNotice";
 import { ProductCard } from "@/components/storefront/ProductCard";
 import { SizeChartModal } from "@/components/storefront/SizeChartModal";
 import { LUXURY_EASE } from "@/components/storefront/StorefrontMotion";
@@ -71,8 +70,6 @@ export function CollectionShopView({ view, rules }: CollectionShopViewProps) {
           })}
         </nav>
       ) : null}
-
-      <CampusSwitchNotice viewingUniversity={university} />
 
       <header className="catalog-page-head">
         <div className="catalog-page-head-copy">
