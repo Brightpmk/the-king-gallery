@@ -63,10 +63,6 @@ export function CheckoutSuccessView() {
         สั่งซื้อสำเร็จ เราได้รับคำสั่งซื้อและสลิปการโอนเงินของคุณเรียบร้อยแล้ว
       </p>
 
-      <p className="order-success-status">
-        สถานะ: รอทีมงานตรวจสอบสลิปการโอนเงินก่อนเริ่มดำเนินการผลิต
-      </p>
-
       <span className="order-success-rule" aria-hidden="true" />
 
       <div className="order-success-note">
