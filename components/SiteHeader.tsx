@@ -137,7 +137,7 @@ export function SiteHeader({
             {minimalCheckout ? (
               <Link href="/" className="nav-link nav-back-link">
                 <ArrowLeft size={15} strokeWidth={1.5} aria-hidden="true" />
-                <span>Shop</span>
+                <span>Store</span>
               </Link>
             ) : (
               <>
@@ -165,7 +165,7 @@ export function SiteHeader({
                     className={`nav-link${isHomeActive ? " is-active" : ""}`}
                     aria-current={isHomeActive ? "page" : undefined}
                   >
-                    Shop All
+                    Store
                   </Link>
 
                   {universities.length > 0 ? (
@@ -367,7 +367,7 @@ export function SiteHeader({
                   className="mobile-nav-primary"
                   onClick={() => setMobileMenuOpen(false)}
                 >
-                  Shop All
+                  Store
                 </Link>
 
                 {universities.length > 0 ? (

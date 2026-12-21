@@ -129,8 +129,9 @@ export function SizeChartModal({
                     <StoreImage
                       src={sizeChartImageUrl}
                       alt={`Size chart — ${collectionName}`}
-                      sizes="(min-width: 720px) 680px, 95vw"
+                      sizes="(min-width: 720px) 640px, 92vw"
                       fit="contain"
+                      autoAspect
                     />
                   </figure>
                 ) : (
@@ -139,7 +140,7 @@ export function SizeChartModal({
                   </p>
                 )}
 
-                <div>
+                <div className="size-chart-surcharges">
                   <p className="surcharge-heading">Size Surcharges (THB)</p>
                   <div className="surcharge-table">
                     {JERSEY_SIZES.map((size) => {

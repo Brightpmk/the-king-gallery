@@ -51,7 +51,7 @@ export function SiteFooter({ nav }: SiteFooterProps = {}) {
                 aria-label="Customer service links"
               >
                 <Link className="site-footer-link" href="/">
-                  Shop All
+                  Store
                 </Link>
                 <Link className="site-footer-link" href="/cart">
                   Shopping Bag
