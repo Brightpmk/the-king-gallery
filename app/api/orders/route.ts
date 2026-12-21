@@ -3,7 +3,7 @@ import type { OrderJerseyRequestItem, OrderSubmissionDraft } from "@/lib/domain/
 import { VERCEL_FUNCTION_BODY_LIMIT_BYTES } from "@/lib/media/limits";
 import {
   AppError,
-  RateLimitError,
+  ConflictError,
   ValidationError,
   toSafeErrorResponse
 } from "@/lib/server/errors";
@@ -15,13 +15,14 @@ import {
 } from "@/lib/server/security/request";
 import {
   persistOrderWithPaymentSlip,
-  prepareAuthoritativeOrderSubmission,
-  type PersistOrderTimings
+  prepareAuthoritativeOrderSubmission
 } from "@/lib/server/services/order-service";
 import {
   RATE_LIMIT_POLICIES,
-  consumeRequestRateLimit
+  enforceRequestRateLimit
 } from "@/lib/server/services/rate-limit-service";
+import { PAYMENT_UPLOAD_ID_PATTERN, verifyPaymentUpload } from "@/lib/server/services/checkout-payment-upload";
+import { createOrderWithItemsAtomic, findOrderBySubmissionKey } from "@/lib/server/supabase/order-repository";
 import type { StoreConfirmedOrder } from "@/lib/storefront/types";
 
 export const runtime = "nodejs";
@@ -45,7 +46,9 @@ function readOptionalStringField(
   return typeof value === "string" ? value : null;
 }
 
-function parseOrderSubmissionPayload(rawPayload: unknown): OrderSubmissionDraft {
+function parseOrderSubmissionPayload(
+  rawPayload: unknown
+): OrderSubmissionDraft & { uploadId: string } {
   if (typeof rawPayload !== "string" || rawPayload.trim().length === 0) {
     throw new ValidationError("ไม่พบข้อมูลคำสั่งซื้อ กรุณาลองใหม่อีกครั้ง");
   }
@@ -104,6 +107,7 @@ function parseOrderSubmissionPayload(rawPayload: unknown): OrderSubmissionDraft 
   });
 
   return {
+    uploadId: readStringField(record, "uploadId"),
     submissionKey: readStringField(record, "submissionKey"),
     universitySlug: readStringField(record, "universitySlug"),
     fullName: readStringField(record, "fullName"),
@@ -123,109 +127,98 @@ export async function POST(request: Request) {
   const startedAt = Date.now();
   let parseMs = 0;
   let wave1Ms = 0;
-  let persistTimings: PersistOrderTimings = { blobUploadMs: 0, rpcCommitMs: 0 };
+  let blobUploadMs = 0;
+  let rpcCommitMs = 0;
+  let blobReadMs = 0;
+  let slipValidationMs = 0;
+  let slipBytes = 0;
 
   try {
     assertSameOriginRequest(request, "ไม่อนุญาตให้ส่งคำสั่งซื้อจากโดเมนภายนอก");
+    const mediaType = request.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase();
+    const earlyUpload = mediaType === "application/json";
     assertDeclaredContentLengthWithinLimit(
       request,
-      VERCEL_FUNCTION_BODY_LIMIT_BYTES,
+      earlyUpload ? MAX_ORDER_PAYLOAD_JSON_BYTES : VERCEL_FUNCTION_BODY_LIMIT_BYTES,
       "ขนาดข้อมูลคำสั่งซื้อและไฟล์สลิปเกินขีดจำกัดของระบบ กรุณาลดขนาดรูปสลิปหรือติดต่อทีมงาน"
     );
 
-    // Start durable rate-limit check immediately so it overlaps with multipart
-    // parsing and read-only catalog/slip validation. Rate-limit rejection still
-    // takes strict precedence before any validation feedback, Blob upload, or DB write.
-    const rateLimitPromise = consumeRequestRateLimit(
+    const rateLimit = enforceRequestRateLimit(
       request,
-      RATE_LIMIT_POLICIES.checkoutSubmit
+      RATE_LIMIT_POLICIES.checkoutSubmit,
+      "มีการส่งคำสั่งซื้อถี่เกินไป กรุณารอสักครู่แล้วลองใหม่อีกครั้ง"
     );
 
-    let formData: FormData;
-    try {
-      formData = await request.formData();
-    } catch {
-      const limitCheck = await rateLimitPromise;
-      if (!limitCheck.allowed) {
-        throw new RateLimitError(
-          "มีการส่งคำสั่งซื้อถี่เกินไป กรุณารอสักครู่แล้วลองใหม่อีกครั้ง",
-          Math.max(1, limitCheck.retryAfterSeconds)
-        );
-      }
-      throw new ValidationError(
-        "ไม่สามารถอ่านข้อมูลคำสั่งซื้อและไฟล์สลิปได้ กรุณาลองใหม่อีกครั้ง"
-      );
-    }
-    parseMs = Date.now() - startedAt;
-
-    let draft: OrderSubmissionDraft;
-    try {
-      draft = parseOrderSubmissionPayload(formData.get("payload"));
-    } catch (parseError) {
-      const limitCheck = await rateLimitPromise;
-      if (!limitCheck.allowed) {
-        throw new RateLimitError(
-          "มีการส่งคำสั่งซื้อถี่เกินไป กรุณารอสักครู่แล้วลองใหม่อีกครั้ง",
-          Math.max(1, limitCheck.retryAfterSeconds)
-        );
-      }
-      throw parseError;
+    // Keep multipart support for shoppers still running the previous deployment.
+    const parsedBody = (async () => {
+      const formData = earlyUpload ? null : await request.formData().catch(() => {
+        throw new ValidationError("ไม่สามารถอ่านข้อมูลคำสั่งซื้อและไฟล์สลิปได้ กรุณาลองใหม่อีกครั้ง");
+      });
+      const draft = parseOrderSubmissionPayload(formData ? formData.get("payload") : await request.text());
+      parseMs = Date.now() - startedAt;
+      return { formData, draft };
+    })();
+    const [limitOutcome, bodyOutcome] = await Promise.allSettled([rateLimit, parsedBody]);
+    if (limitOutcome.status === "rejected") throw limitOutcome.reason;
+    if (bodyOutcome.status === "rejected") throw bodyOutcome.reason;
+    const { formData, draft } = bodyOutcome.value;
+    const { uploadId } = draft;
+    if (earlyUpload && !PAYMENT_UPLOAD_ID_PATTERN.test(uploadId)) {
+      const message = "กรุณาอัปโหลดสลิปการชำระเงินก่อนยืนยัน";
+      throw new ValidationError(message, { slip: message });
     }
 
-    const slipEntry = formData.get("slip");
-    const slipFile = slipEntry instanceof File ? slipEntry : null;
-
-    // Wave 1 (all read-only checks overlapped in 1 single DB round trip):
-    // durable rate limit + Sharp slip header validation + live catalog/pricing/idempotency reads.
+    const slipEntry = formData?.get("slip");
     const wave1StartedAt = Date.now();
-    const [rateLimitOutcome, slipOutcome, preparedOutcome] =
-      await Promise.allSettled([
-        rateLimitPromise,
-        validatePaymentSlipUpload(slipFile),
-        prepareAuthoritativeOrderSubmission(draft)
-      ]);
+    const [{ snapshot, existingSubmission }, legacySlip] = await Promise.all([
+      prepareAuthoritativeOrderSubmission(draft),
+      formData ? validatePaymentSlipUpload(slipEntry instanceof File ? slipEntry : null) : null
+    ]);
     wave1Ms = Date.now() - wave1StartedAt;
 
-    if (rateLimitOutcome.status === "rejected") {
-      throw rateLimitOutcome.reason;
-    }
-    if (!rateLimitOutcome.value.allowed) {
-      throw new RateLimitError(
-        "มีการส่งคำสั่งซื้อถี่เกินไป กรุณารอสักครู่แล้วลองใหม่อีกครั้ง",
-        Math.max(1, rateLimitOutcome.value.retryAfterSeconds)
-      );
-    }
-
-    if (slipOutcome.status === "rejected") {
-      throw slipOutcome.reason;
-    }
-    if (!slipOutcome.value.ok) {
-      throw new ValidationError(slipOutcome.value.message, {
-        slip: slipOutcome.value.message
+    let confirmation;
+    if (earlyUpload && existingSubmission) {
+      if (existingSubmission.requestFingerprint !== snapshot.requestFingerprint) {
+        throw new ConflictError("รหัสการส่งคำสั่งซื้อนี้ถูกใช้งานแล้ว");
+      }
+      confirmation = existingSubmission.confirmation;
+    } else if (earlyUpload) {
+      const verified = await verifyPaymentUpload(uploadId, snapshot.submissionKey).catch(async (error: unknown) => {
+        if (!(error instanceof ValidationError)) throw error;
+        // A concurrent submission can consume the reservation after preflight.
+        const committed = await findOrderBySubmissionKey(snapshot.submissionKey);
+        if (!committed) throw error;
+        if (committed.requestFingerprint !== snapshot.requestFingerprint) {
+          throw new ConflictError("รหัสการส่งคำสั่งซื้อนี้ถูกใช้งานแล้ว");
+        }
+        return { replay: committed.confirmation };
+      });
+      if ("replay" in verified) {
+        confirmation = verified.replay;
+      } else {
+        ({ blobReadMs, slipValidationMs, slipBytes } = verified);
+        const rpcStartedAt = Date.now();
+        try {
+          confirmation = await createOrderWithItemsAtomic(snapshot, verified.slipFileId, uploadId);
+        } finally {
+          rpcCommitMs = Date.now() - rpcStartedAt;
+        }
+      }
+    } else {
+      if (!legacySlip?.ok) {
+        const message = legacySlip?.message ?? "กรุณาอัปโหลดสลิปการชำระเงิน";
+        throw new ValidationError(message, { slip: message });
+      }
+      slipBytes = legacySlip.slip.bytes;
+      confirmation = await persistOrderWithPaymentSlip({
+        snapshot,
+        preloadedExistingSubmission: existingSubmission,
+        slip: legacySlip.slip,
+        onTimings: (timings) => {
+          ({ blobUploadMs, rpcCommitMs } = timings);
+        }
       });
     }
-
-    if (preparedOutcome.status === "rejected") {
-      throw preparedOutcome.reason;
-    }
-
-    const { snapshot, existingSubmission } = preparedOutcome.value;
-    const validSlip = slipOutcome.value.slip;
-
-    // Wave 2 + Wave 3: fast-path idempotency reuse (0 RTT if already committed),
-    // private Blob OIDC upload, atomic PostgreSQL RPC commit, and safe cleanup.
-    const confirmation = await persistOrderWithPaymentSlip({
-      snapshot,
-      preloadedExistingSubmission: existingSubmission,
-      slip: {
-        buffer: validSlip.buffer,
-        mimeType: validSlip.mimeType,
-        extension: validSlip.extension
-      },
-      onTimings: (timings) => {
-        persistTimings = timings;
-      }
-    });
 
     const responseOrder: StoreConfirmedOrder = {
       outcome: confirmation.outcome,
@@ -262,11 +255,13 @@ export async function POST(request: Request) {
       operation: "create-order",
       outcome: confirmation.outcome,
       itemCount: confirmation.itemCount,
-      slipBytes: validSlip.bytes,
+      slipBytes,
       parseMs,
       wave1Ms,
-      blobUploadMs: persistTimings.blobUploadMs,
-      rpcCommitMs: persistTimings.rpcCommitMs,
+      blobUploadMs,
+      blobReadMs,
+      slipValidationMs,
+      rpcCommitMs,
       durationMs: Date.now() - startedAt
     });
 
@@ -284,8 +279,10 @@ export async function POST(request: Request) {
       status: error instanceof AppError ? error.status : 500,
       parseMs,
       wave1Ms,
-      blobUploadMs: persistTimings.blobUploadMs,
-      rpcCommitMs: persistTimings.rpcCommitMs,
+      blobUploadMs,
+      blobReadMs,
+      slipValidationMs,
+      rpcCommitMs,
       durationMs: Date.now() - startedAt
     });
 

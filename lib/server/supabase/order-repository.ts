@@ -161,7 +161,8 @@ export async function findOrderBySubmissionKey(
  */
 export async function createOrderWithItemsAtomic(
   snapshot: ValidatedOrderSnapshot,
-  slipFileId: string
+  slipFileId: string,
+  uploadId?: string
 ): Promise<OrderPersistenceConfirmation> {
   const client = getSupabaseServiceClient();
 
@@ -202,10 +203,13 @@ export async function createOrderWithItemsAtomic(
     line_total_thb: item.lineTotalThb
   }));
 
-  const { data, error } = await client.rpc("create_order_with_items", {
-    p_order: pOrder,
-    p_items: pItems
-  });
+  const { data, error } = await (uploadId
+    ? client.rpc("create_order_with_payment_upload", {
+        p_order: pOrder,
+        p_items: pItems,
+        p_upload_id: uploadId
+      })
+    : client.rpc("create_order_with_items", { p_order: pOrder, p_items: pItems }));
 
   if (error) {
     const diagnostics = extractSafeDatabaseDiagnostics(
@@ -224,6 +228,11 @@ export async function createOrderWithItemsAtomic(
       throw new QuoteChangedError(
         "ราคา สินค้า หรือเงื่อนไขการจัดส่งมีการเปลี่ยนแปลง กรุณาตรวจสอบยอดชำระล่าสุดอีกครั้งก่อนยืนยัน"
       );
+    }
+
+    if (error.message?.includes("payment_upload_unavailable")) {
+      const message = "สลิปการชำระเงินหมดอายุหรือไม่พร้อมใช้งาน กรุณาอัปโหลดอีกครั้ง";
+      throw new ValidationError(message, { slip: message });
     }
 
     if (error.code === "23514" || error.code === "22023") {

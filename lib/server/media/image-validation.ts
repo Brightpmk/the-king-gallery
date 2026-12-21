@@ -150,10 +150,16 @@ export async function validatePaymentSlipUpload(
     };
   }
 
-  const buffer = Buffer.from(await file.arrayBuffer());
+  return validatePaymentSlipBytes(Buffer.from(await file.arrayBuffer()), file.type);
+}
+
+export async function validatePaymentSlipBytes(
+  buffer: Buffer,
+  mimeType: AcceptedImageMimeType
+): Promise<PaymentSlipValidationResult> {
   const detected = detectImageSignature(buffer);
 
-  if (!detected || detected.mimeType !== file.type) {
+  if (!detected || detected.mimeType !== mimeType || buffer.byteLength > MAX_PAYMENT_SLIP_BYTES) {
     return {
       ok: false,
       message: "ไม่สามารถตรวจสอบไฟล์สลิปนี้ได้ กรุณาเลือกรูปภาพใหม่"

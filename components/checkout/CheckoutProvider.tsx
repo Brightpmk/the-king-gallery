@@ -18,6 +18,7 @@ import {
 } from "@/lib/domain/cart";
 import type { DeliveryMethod } from "@/lib/domain/pricing";
 import type { StoreConfirmedOrder } from "@/lib/storefront/types";
+import { usePaymentSlipUpload, type PaymentSlipUpload } from "./usePaymentSlipUpload";
 
 export type CheckoutCustomerDetails = {
   fullName: string;
@@ -69,7 +70,9 @@ type CheckoutContextValue = {
     }
   ) => void;
   setSlipFile: (universitySlug: string, file: File | null) => void;
-  rotateSubmissionKey: (universitySlug: string) => void;
+  getSlipUpload: (universitySlug: string) => PaymentSlipUpload;
+  retrySlipUpload: (universitySlug: string) => void;
+  resetSlipUpload: (universitySlug: string) => void;
   setConfirmedOrder: (order: StoreConfirmedOrder | null) => void;
   clearEphemeralCheckout: (universitySlug?: string) => void;
 };
@@ -83,7 +86,8 @@ function generateSubmissionKey(): string {
   ) {
     return crypto.randomUUID();
   }
-  return `kg_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 14)}`;
+  const bytes = crypto.getRandomValues(new Uint8Array(24));
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
 function getTodayBangkokDate(): string {
@@ -169,6 +173,7 @@ export function CheckoutProvider({ children }: { children: ReactNode }) {
   >({});
   const [confirmedOrder, setConfirmedOrder] =
     useState<StoreConfirmedOrder | null>(null);
+  const { uploads, startUpload, resetUpload, idleUpload } = usePaymentSlipUpload();
 
   const previewUrlsRef = useRef<Map<string, string>>(new Map());
 
@@ -190,20 +195,6 @@ export function CheckoutProvider({ children }: { children: ReactNode }) {
     [sessions]
   );
 
-  const rotateSubmissionKey = useCallback((universitySlug: string) => {
-    const key = normalizeSlugKey(universitySlug);
-    setSessions((prev) => {
-      const base = prev[key] ?? createInitialSession();
-      return {
-        ...prev,
-        [key]: {
-          ...base,
-          submissionKey: generateSubmissionKey()
-        }
-      };
-    });
-  }, []);
-
   const updateDetails = useCallback(
     (universitySlug: string, patch: Partial<CheckoutCustomerDetails>) => {
       const key = normalizeSlugKey(universitySlug);
@@ -213,8 +204,7 @@ export function CheckoutProvider({ children }: { children: ReactNode }) {
           ...prev,
           [key]: {
             ...base,
-            details: { ...base.details, ...patch },
-            submissionKey: generateSubmissionKey()
+            details: { ...base.details, ...patch }
           }
         };
       });
@@ -242,8 +232,7 @@ export function CheckoutProvider({ children }: { children: ReactNode }) {
               ...(patch.transferTime !== undefined
                 ? { transferTime: patch.transferTime }
                 : {})
-            },
-            submissionKey: generateSubmissionKey()
+            }
           }
         };
       });
@@ -254,6 +243,7 @@ export function CheckoutProvider({ children }: { children: ReactNode }) {
   const setSlipFile = useCallback(
     (universitySlug: string, file: File | null) => {
       const key = normalizeSlugKey(universitySlug);
+      const submissionKey = sessions[key]?.submissionKey ?? generateSubmissionKey();
       const prevUrl = previewUrlsRef.current.get(key);
       if (prevUrl) {
         URL.revokeObjectURL(prevUrl);
@@ -276,17 +266,43 @@ export function CheckoutProvider({ children }: { children: ReactNode }) {
               slipFile: file,
               slipPreviewUrl: nextPreview
             },
-            submissionKey: generateSubmissionKey()
+            submissionKey
           }
         };
       });
+      if (file) void startUpload(key, submissionKey, file);
+      else resetUpload(key);
     },
-    []
+    [resetUpload, sessions, startUpload]
   );
+
+  const getSlipUpload = useCallback(
+    (slug: string) => uploads[normalizeSlugKey(slug)] ?? idleUpload,
+    [idleUpload, uploads]
+  );
+
+  const retrySlipUpload = useCallback((slug: string) => {
+    const key = normalizeSlugKey(slug);
+    const session = sessions[key];
+    const upload = uploads[key];
+    if (session?.payment.slipFile && upload?.status !== "uploading") {
+      void startUpload(
+        key,
+        session.submissionKey,
+        session.payment.slipFile,
+        upload?.status === "failed" ? upload.retryUploadId : undefined
+      );
+    }
+  }, [sessions, startUpload, uploads]);
+
+  const resetSlipUpload = useCallback((slug: string) => {
+    resetUpload(normalizeSlugKey(slug));
+  }, [resetUpload]);
 
   const clearEphemeralCheckout = useCallback((universitySlug?: string) => {
     if (universitySlug) {
       const key = normalizeSlugKey(universitySlug);
+      resetUpload(key);
       const prevUrl = previewUrlsRef.current.get(key);
       if (prevUrl) {
         URL.revokeObjectURL(prevUrl);
@@ -305,8 +321,9 @@ export function CheckoutProvider({ children }: { children: ReactNode }) {
       URL.revokeObjectURL(url);
     }
     previewUrlsRef.current.clear();
+    resetUpload();
     setSessions({});
-  }, []);
+  }, [resetUpload]);
 
   const value = useMemo<CheckoutContextValue>(
     () => ({
@@ -315,7 +332,9 @@ export function CheckoutProvider({ children }: { children: ReactNode }) {
       updateDetails,
       updateTransferDateTime,
       setSlipFile,
-      rotateSubmissionKey,
+      getSlipUpload,
+      retrySlipUpload,
+      resetSlipUpload,
       setConfirmedOrder,
       clearEphemeralCheckout
     }),
@@ -325,7 +344,9 @@ export function CheckoutProvider({ children }: { children: ReactNode }) {
       updateDetails,
       updateTransferDateTime,
       setSlipFile,
-      rotateSubmissionKey,
+      getSlipUpload,
+      retrySlipUpload,
+      resetSlipUpload,
       clearEphemeralCheckout
     ]
   );

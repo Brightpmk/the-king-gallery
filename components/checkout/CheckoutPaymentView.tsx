@@ -32,6 +32,7 @@ import {
 } from "@/lib/domain/pricing";
 import { formatThb } from "@/lib/format";
 import { optimizePaymentSlipForUpload } from "@/lib/media/client-image-optimizer";
+import { PaymentSlipUploadStatus } from "./PaymentSlipUploadStatus";
 import {
   ACCEPTED_IMAGE_MIME_TYPES,
   validatePaymentSlipClientFile
@@ -60,12 +61,14 @@ export function CheckoutPaymentView({
 }: CheckoutPaymentViewProps) {
   const router = useRouter();
   const resolution = useActiveCheckoutCart();
-  const { getSession, updateTransferDateTime, setSlipFile } = useCheckout();
+  const { getSession, updateTransferDateTime, setSlipFile, getSlipUpload, retrySlipUpload } =
+    useCheckout();
 
   const activeCart =
     resolution.status === "ready" ? resolution.universityCart : null;
   const universitySlug = activeCart?.university.slug ?? "";
   const { details, payment } = getSession(universitySlug);
+  const slipUpload = getSlipUpload(universitySlug);
 
   const [rules, setRules] = useState<StoreOrderRules>(initialRules);
   const [merchantPayment, setMerchantPayment] =
@@ -78,6 +81,7 @@ export function CheckoutPaymentView({
   const dateRef = useRef<HTMLInputElement | null>(null);
   const timeRef = useRef<HTMLInputElement | null>(null);
   const slipSelectionSeqRef = useRef(0);
+  useEffect(() => () => { slipSelectionSeqRef.current += 1; }, [universitySlug]);
 
   const instances = useMemo(
     () => expandUniversityCartToJerseyInstances(activeCart),
@@ -161,7 +165,9 @@ export function CheckoutPaymentView({
     setSlipError("");
     setOptimizingSlip(true);
 
+    const started = performance.now();
     const result = await optimizePaymentSlipForUpload(file);
+    performance.measure("checkout:slip-optimization", { start: started });
     if (selectionSeq !== slipSelectionSeqRef.current) {
       return;
     }
@@ -519,15 +525,21 @@ export function CheckoutPaymentView({
           </label>
 
           {payment.slipFile && !optimizingSlip ? (
-            <div className="upload-actions">
-              <button
-                className="btn btn-quiet is-thai"
-                type="button"
-                onClick={() => void handleSelectSlip(null)}
-              >
-                ลบสลิป
-              </button>
-            </div>
+            <>
+              <PaymentSlipUploadStatus
+                status={slipUpload.status}
+                onRetry={() => retrySlipUpload(universitySlug)}
+              />
+              <div className="upload-actions">
+                <button
+                  className="btn btn-quiet is-thai"
+                  type="button"
+                  onClick={() => void handleSelectSlip(null)}
+                >
+                  ลบสลิป
+                </button>
+              </div>
+            </>
           ) : null}
 
           {slipError ? (

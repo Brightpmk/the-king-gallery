@@ -83,7 +83,9 @@ Do **not** configure `BLOB_READ_WRITE_TOKEN` or any Google Drive/Sheets variable
 
 ### 2. Supabase Migrations
 
-The Singapore restore already contains the schema for all six [repository migrations](supabase/migrations/README.md). With the Supabase CLI linked to Singapore, run `supabase migration list --remote` and `supabase db push --dry-run --remote` to confirm the local and remote histories agree before deploying.
+The Singapore restore contains the first six [repository migrations](supabase/migrations/README.md). Apply `20261221000200_checkout_payment_uploads.sql` before deploying early payment-slip uploads. With the Supabase CLI linked to the intended project, review `supabase migration list --remote` and `supabase db push --dry-run --remote` before making schema changes.
+
+Set a high-entropy server-only `CRON_SECRET` in Vercel Production to enable the daily abandoned-slip cleanup. Each run handles at most 32 expired reservations. Upload authorization also schedules one bounded cleanup pass after responding. The upload URL grants only PUT access to one unique private object for two minutes. The checkout reservation is usable for two hours, and cleanup waits another 15 minutes before claiming it. Order creation consumes the reservation in the same transaction as the order and its items; cleanup permanently blocks a claimed reservation from being used to create an order.
 
 ### 3. Pre-Launch Owner Verification Checklist
 

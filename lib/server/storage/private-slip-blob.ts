@@ -1,6 +1,6 @@
 import "server-only";
 
-import { del, get, put } from "@vercel/blob";
+import { BlobNotFoundError, del, get, head, issueSignedToken, presignUrl, put } from "@vercel/blob";
 import type {
   DeleteCommandOptions,
   GetCommandOptions,
@@ -9,11 +9,12 @@ import type {
 import { randomUUID } from "node:crypto";
 import {
   isAcceptedImageMimeType,
+  MAX_PAYMENT_SLIP_BYTES,
   type AcceptedImageExtension,
   type AcceptedImageMimeType
 } from "@/lib/media/limits";
 import { getPaymentSlipBlobStoreEnv } from "@/lib/server/env";
-import { StorageError } from "@/lib/server/errors";
+import { StorageError, ValidationError } from "@/lib/server/errors";
 
 export const PAYMENT_SLIP_BLOB_PREFIX = "payment-slips/";
 export const PAYMENT_SLIP_BLOB_REFERENCE_PREFIX = "blob:v1:";
@@ -49,6 +50,53 @@ export type PrivatePaymentSlipStorage = {
   read(fileId: string): Promise<StoredPaymentSlipContent>;
   delete(fileId: string): Promise<void>;
 };
+
+export async function signPaymentSlipUpload(
+  pathname: string,
+  mimeType: AcceptedImageMimeType,
+  bytes: number
+): Promise<string> {
+  const constraints = {
+    allowedContentTypes: [mimeType],
+    maximumSizeInBytes: bytes,
+    validUntil: Date.now() + 2 * 60_000
+  };
+  const token = await issueSignedToken({
+    ...resolveSlipBlobAuth(),
+    ...constraints,
+    pathname,
+    operations: ["put"]
+  });
+  const { presignedUrl } = await presignUrl(token, {
+    ...constraints,
+    pathname,
+    operation: "put",
+    access: "private",
+    allowOverwrite: false,
+    addRandomSuffix: false,
+    cacheControlMaxAge: 60
+  });
+  return presignedUrl;
+}
+
+export async function deletePaymentSlipBatch(fileIds: string[]): Promise<void> {
+  await del(fileIds.map(decodeBlobSlipReference), resolveSlipBlobAuth());
+}
+
+export async function hasUploadedPaymentSlip(
+  fileId: string,
+  mimeType: AcceptedImageMimeType,
+  bytes: number
+): Promise<boolean> {
+  try {
+    const pathname = decodeBlobSlipReference(fileId);
+    const blob = await head(pathname, resolveSlipBlobAuth());
+    return blob.pathname === pathname && blob.contentType === mimeType && blob.size === bytes;
+  } catch (error) {
+    if (error instanceof BlobNotFoundError) return false;
+    throw error;
+  }
+}
 
 export function buildSlipBlobPath(
   orderId: string,
@@ -98,6 +146,9 @@ function resolveSlipBlobAuth(
     overrides?.storeId?.trim() ||
     getPaymentSlipBlobStoreEnv().PAYMENT_SLIP_BLOB_STORE_ID;
   const oidcToken = overrides?.oidcToken?.trim();
+  if (!oidcToken && process.env.BLOB_READ_WRITE_TOKEN) {
+    throw new StorageError("Private payment storage requires OIDC-only credentials.");
+  }
 
   return {
     storeId,
@@ -143,12 +194,13 @@ export class VercelBlobPaymentSlipStorage implements PrivatePaymentSlipStorage {
     }
   }
 
-  async read(fileId: string): Promise<StoredPaymentSlipContent> {
+  async read(fileId: string, fresh = false): Promise<StoredPaymentSlipContent> {
     const pathname = decodeBlobSlipReference(fileId);
 
     try {
       const result = await get(pathname, {
         access: "private",
+        ...(fresh ? { useCache: false } : {}),
         ...resolveSlipBlobAuth(this.options.blobAuth)
       });
 
@@ -157,20 +209,47 @@ export class VercelBlobPaymentSlipStorage implements PrivatePaymentSlipStorage {
         result.statusCode !== 200 ||
         result.blob.pathname !== pathname
       ) {
+        if (fresh) {
+          const message = "ไม่พบสลิปการชำระเงิน กรุณาอัปโหลดอีกครั้ง";
+          throw new ValidationError(message, { slip: message });
+        }
         throw new Error("Payment slip was not found in private storage.");
       }
 
-      if (!isAcceptedImageMimeType(result.blob.contentType)) {
+      if (
+        !isAcceptedImageMimeType(result.blob.contentType) ||
+        result.blob.size <= 0 ||
+        result.blob.size > MAX_PAYMENT_SLIP_BYTES
+      ) {
+        await result.stream.cancel();
         throw new Error(
           "Payment slip storage returned an unsupported content type."
         );
       }
 
+      const reader = result.stream.getReader();
+      const chunks: Uint8Array[] = [];
+      let size = 0;
+      try {
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          size += value.byteLength;
+          if (size > MAX_PAYMENT_SLIP_BYTES) {
+            await reader.cancel();
+            throw new Error("Payment slip exceeded the storage read limit.");
+          }
+          chunks.push(value);
+        }
+      } finally {
+        reader.releaseLock();
+      }
       return {
-        buffer: Buffer.from(await new Response(result.stream).arrayBuffer()),
+        buffer: Buffer.concat(chunks, size),
         mimeType: result.blob.contentType
       };
     } catch (error) {
+      if (error instanceof ValidationError) throw error;
       console.error("Private payment slip read failed", {
         errorName: error instanceof Error ? error.name : "UnknownError"
       });

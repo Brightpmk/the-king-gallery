@@ -7,8 +7,7 @@ import { Shirt } from "lucide-react";
 import { useCart } from "@/components/CartProvider";
 import {
   buildCheckoutStepHref,
-  useActiveCheckoutCart,
-  useCheckout
+  useActiveCheckoutCart
 } from "@/components/checkout/CheckoutProvider";
 import { CheckoutUniversityPicker } from "@/components/checkout/CheckoutUniversityGate";
 import {
@@ -44,13 +43,11 @@ export function JerseyCustomizationView({
 }: JerseyCustomizationViewProps) {
   const router = useRouter();
   const resolution = useActiveCheckoutCart();
-  const { rotateSubmissionKey } = useCheckout();
   const { updateDraft, syncCatalogSnapshots } = useCart();
 
   const activeCart =
     resolution.status === "ready" ? resolution.universityCart : null;
   const universityId = activeCart?.university.id ?? "";
-  const universitySlug = activeCart?.university.slug ?? "";
 
   const [rules, setRules] = useState<StoreOrderRules>(initialRules);
   const [liveProducts, setLiveProducts] = useState<Record<
@@ -385,7 +382,6 @@ export function JerseyCustomizationView({
                       }
                       value={item.printedName}
                       onChange={(event) => {
-                        rotateSubmissionKey(universitySlug);
                         updateDraft(universityId, item.instanceId, {
                           printedName: event.target.value
                         });
@@ -434,7 +430,6 @@ export function JerseyCustomizationView({
                       }
                       value={item.printedNumber}
                       onChange={(event) => {
-                        rotateSubmissionKey(universitySlug);
                         updateDraft(universityId, item.instanceId, {
                           printedNumber: event.target.value
                         });

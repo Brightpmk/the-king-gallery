@@ -12,7 +12,7 @@ import {
 } from "@/lib/server/supabase/rate-limit-repository";
 
 export type RateLimitPolicy = {
-  scope: "admin_login" | "public_tracking" | "checkout_submit";
+  scope: "admin_login" | "public_tracking" | "checkout_submit" | "checkout_slip_upload";
   limit: number;
   windowSeconds: number;
 };
@@ -36,6 +36,11 @@ export const RATE_LIMIT_POLICIES = {
   },
   checkoutSubmit: {
     scope: "checkout_submit",
+    limit: 10,
+    windowSeconds: 5 * 60
+  },
+  checkoutSlipUpload: {
+    scope: "checkout_slip_upload",
     limit: 10,
     windowSeconds: 5 * 60
   }

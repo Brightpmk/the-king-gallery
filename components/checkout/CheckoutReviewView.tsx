@@ -11,6 +11,7 @@ import {
   useCheckout
 } from "@/components/checkout/CheckoutProvider";
 import { CheckoutUniversityPicker } from "@/components/checkout/CheckoutUniversityGate";
+import { PaymentSlipUploadStatus } from "./PaymentSlipUploadStatus";
 import {
   checkOrderQuantityBounds,
   expandUniversityCartToJerseyInstances,
@@ -63,68 +64,15 @@ function formatBytes(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
 
-function submitOrderMultipart(
-  formData: FormData,
-  onUploadProgress: (percent: number) => void,
-  onUploadComplete: () => void
-): Promise<{ status: number; body: OrderApiResponse }> {
-  return new Promise((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
-    xhr.open("POST", "/api/orders");
-    xhr.responseType = "text";
-
-    xhr.upload.onprogress = (event) => {
-      if (event.lengthComputable && event.total > 0) {
-        const pct = Math.min(
-          100,
-          Math.round((event.loaded / event.total) * 100)
-        );
-        onUploadProgress(pct);
-      }
-    };
-
-    xhr.upload.onload = () => {
-      onUploadProgress(100);
-      onUploadComplete();
-    };
-
-    xhr.onload = () => {
-      let parsed: OrderApiResponse;
-      try {
-        parsed = JSON.parse(xhr.responseText) as OrderApiResponse;
-      } catch {
-        parsed = {
-          ok: false,
-          code: xhr.status === 413 ? "PAYLOAD_TOO_LARGE" : "INTERNAL_ERROR",
-          message:
-            xhr.status === 413
-              ? "ขนาดข้อมูลคำสั่งซื้อหรือรูปสลิปเกินขีดจำกัดของระบบ กรุณาลดขนาดรูปสลิปแล้วลองใหม่"
-              : "ไม่สามารถอ่านผลลัพธ์จากเซิร์ฟเวอร์ได้ กรุณาลองใหม่อีกครั้ง"
-        };
-      }
-      resolve({ status: xhr.status, body: parsed });
-    };
-
-    xhr.onerror = () => {
-      reject(new Error("NETWORK_ERROR"));
-    };
-
-    xhr.ontimeout = () => {
-      reject(new Error("TIMEOUT_ERROR"));
-    };
-
-    xhr.timeout = 60_000;
-    xhr.send(formData);
-  });
-}
-
 export function CheckoutReviewView({ initialRules }: CheckoutReviewViewProps) {
   const router = useRouter();
   const resolution = useActiveCheckoutCart();
   const { syncCatalogSnapshots, clearUniversityCart } = useCart();
   const {
     getSession,
-    rotateSubmissionKey,
+    getSlipUpload,
+    retrySlipUpload,
+    resetSlipUpload,
     setConfirmedOrder,
     clearEphemeralCheckout
   } = useCheckout();
@@ -133,6 +81,7 @@ export function CheckoutReviewView({ initialRules }: CheckoutReviewViewProps) {
     resolution.status === "ready" ? resolution.universityCart : null;
   const universitySlug = activeCart?.university.slug ?? "";
   const { details, payment, submissionKey } = getSession(universitySlug);
+  const slipUpload = getSlipUpload(universitySlug);
 
   const [rules, setRules] = useState<StoreOrderRules>(initialRules);
   const [pickupPoints, setPickupPoints] = useState<StorePickupPoint[]>([]);
@@ -142,14 +91,7 @@ export function CheckoutReviewView({ initialRules }: CheckoutReviewViewProps) {
   > | null>(null);
   const [reconcileError, setReconcileError] = useState("");
   const [submitStage, setSubmitStage] = useState<SubmitStage>("idle");
-  const [submitProgress, setSubmitProgress] = useState(0);
   const submittingLockRef = useRef(false);
-  const progressRafRef = useRef<number | null>(null);
-  const progressValueRef = useRef(0);
-  const uploadFractionRef = useRef(0);
-  const uploadDoneRef = useRef(false);
-  const uploadDoneAtRef = useRef(0);
-  const [uploadPhaseDone, setUploadPhaseDone] = useState(false);
   const [submissionError, setSubmissionError] = useState("");
   const [submissionFieldErrors, setSubmissionFieldErrors] = useState<string[]>(
     []
@@ -336,53 +278,9 @@ export function CheckoutReviewView({ initialRules }: CheckoutReviewViewProps) {
 
   const isSubmitting = submitStage !== "idle";
 
-  function stopProgressAnimation() {
-    if (progressRafRef.current !== null) {
-      window.cancelAnimationFrame(progressRafRef.current);
-      progressRafRef.current = null;
-    }
-  }
-
   useEffect(() => {
     router.prefetch("/checkout/success");
-    return () => {
-      if (progressRafRef.current !== null) {
-        window.cancelAnimationFrame(progressRafRef.current);
-      }
-    };
   }, [router]);
-
-  function startSmoothProgressAnimation() {
-    stopProgressAnimation();
-    progressValueRef.current = 6;
-    uploadFractionRef.current = 0;
-    uploadDoneRef.current = false;
-    uploadDoneAtRef.current = 0;
-    setUploadPhaseDone(false);
-    setSubmitProgress(6);
-
-    const tick = (now: number) => {
-      let target: number;
-      if (!uploadDoneRef.current) {
-        // Phase 1: honest upload progress driven directly by XHR bytes sent (6% -> 48%).
-        target = 6 + uploadFractionRef.current * 42;
-      } else {
-        // Phase 2: calm server verification & persistence phase (48% -> 86%)
-        // starting strictly when upload finishes, never racing ahead to stall at 92%.
-        const postUploadSec = Math.max(0, (now - uploadDoneAtRef.current) / 1000);
-        target = 48 + (86 - 48) * (1 - Math.exp(-postUploadSec * 0.28));
-      }
-
-      const current = progressValueRef.current;
-      const next = current + (target - current) * 0.12;
-      progressValueRef.current = Math.min(86, Math.max(current, next));
-      setSubmitProgress(Math.round(progressValueRef.current));
-
-      progressRafRef.current = window.requestAnimationFrame(tick);
-    };
-
-    progressRafRef.current = window.requestAnimationFrame(tick);
-  }
 
   async function handleConfirmOrder() {
     if (
@@ -390,6 +288,8 @@ export function CheckoutReviewView({ initialRules }: CheckoutReviewViewProps) {
       isSubmitting ||
       !activeCart ||
       !payment.slipFile ||
+      slipUpload.status !== "ready" ||
+      slipUpload.expiresAt <= Date.now() ||
       hasCatalogBlocker ||
       !capCheck.ok ||
       pickupMissingAfterSync
@@ -404,10 +304,11 @@ export function CheckoutReviewView({ initialRules }: CheckoutReviewViewProps) {
     setSubmissionError("");
     setSubmissionFieldErrors([]);
     setSubmitStage("submitting");
-    startSmoothProgressAnimation();
+    const confirmStarted = performance.now();
 
     const payload = {
       submissionKey,
+      uploadId: slipUpload.uploadId,
       universitySlug: purchasedUniversitySlug,
       fullName: details.fullName.trim(),
       phone: details.phone.trim(),
@@ -430,31 +331,17 @@ export function CheckoutReviewView({ initialRules }: CheckoutReviewViewProps) {
       }))
     };
 
-    const formData = new FormData();
-    formData.append("payload", JSON.stringify(payload));
-    formData.append("slip", payment.slipFile);
-
     try {
-      const { status, body } = await submitOrderMultipart(
-        formData,
-        (pct) => {
-          uploadFractionRef.current = Math.max(
-            uploadFractionRef.current,
-            Math.min(1, pct / 100)
-          );
-        },
-        () => {
-          uploadFractionRef.current = 1;
-          uploadDoneRef.current = true;
-          uploadDoneAtRef.current = performance.now();
-          setUploadPhaseDone(true);
-        }
-      );
+      const response = await fetch("/api/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(60_000)
+      });
+      const body = await response.json() as OrderApiResponse;
+      performance.measure("checkout:confirm-response", { start: confirmStarted });
 
       if (body.ok && body.order) {
-        stopProgressAnimation();
-        progressValueRef.current = 100;
-        setSubmitProgress(100);
         setSubmitStage("complete");
         setConfirmedOrder(body.order);
         // Clear ONLY the purchased university cart & its ephemeral checkout draft;
@@ -465,11 +352,9 @@ export function CheckoutReviewView({ initialRules }: CheckoutReviewViewProps) {
         return;
       }
 
-      stopProgressAnimation();
-      setSubmitProgress(0);
       submittingLockRef.current = false;
 
-      if (!body.ok && (body.code === "QUOTE_CHANGED" || status === 409)) {
+      if (!body.ok && body.code === "QUOTE_CHANGED") {
         if (body.latestQuote) {
           setQuoteChangeAlert({
             previousTotalThb: effectiveReviewedTotalThb,
@@ -477,7 +362,6 @@ export function CheckoutReviewView({ initialRules }: CheckoutReviewViewProps) {
           });
           setAcknowledgedQuoteTotal(body.latestQuote.totalThb);
         }
-        rotateSubmissionKey(purchasedUniversitySlug);
         setSubmissionError(
           body.message ||
             "ราคาหรือเงื่อนไขการจัดส่งมีการเปลี่ยนแปลง กรุณาตรวจสอบยอดล่าสุดก่อนยืนยันอีกครั้ง"
@@ -486,6 +370,7 @@ export function CheckoutReviewView({ initialRules }: CheckoutReviewViewProps) {
         return;
       }
 
+      if (!body.ok && body.fieldErrors?.slip) resetSlipUpload(purchasedUniversitySlug);
       const fieldMessages =
         !body.ok && body.fieldErrors
           ? Array.from(new Set(Object.values(body.fieldErrors).filter(Boolean)))
@@ -497,8 +382,6 @@ export function CheckoutReviewView({ initialRules }: CheckoutReviewViewProps) {
       );
       setSubmitStage("idle");
     } catch {
-      stopProgressAnimation();
-      setSubmitProgress(0);
       submittingLockRef.current = false;
       // Preserve identical submissionKey on network/timeout errors so retry is safely idempotent!
       setSubmissionError(
@@ -882,33 +765,15 @@ export function CheckoutReviewView({ initialRules }: CheckoutReviewViewProps) {
       ) : null}
 
       {submitStage === "submitting" ? (
-        <div className="submit-status" role="status" aria-live="polite">
-          <div className="submit-status-head">
-            <span className="submit-status-label">
-              {!uploadPhaseDone
-                ? "กำลังส่งข้อมูลและสลิปการโอนเงิน…"
-                : "กำลังตรวจสอบและบันทึกคำสั่งซื้อ…"}
-            </span>
-            <span className="submit-status-percent">{`${submitProgress}%`}</span>
-          </div>
-          <div
-            className="submit-progress"
-            role="progressbar"
-            aria-label="ความคืบหน้าการบันทึกคำสั่งซื้อ"
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={submitProgress}
-          >
-            <span
-              className="submit-progress-fill"
-              style={{ width: `${submitProgress}%` }}
-            />
-          </div>
-          <p className="submit-status-note">
-            กรุณาเปิดหน้านี้ค้างไว้ อย่าปิดหรือรีเฟรชหน้าจอ
-          </p>
+        <div className="submit-status" role="status">
+          ????????????????????????????????
         </div>
-      ) : null}
+      ) : (
+        <PaymentSlipUploadStatus
+          status={slipUpload.status}
+          onRetry={() => retrySlipUpload(universitySlug)}
+        />
+      )}
 
       <div className="checkout-footer-bar">
         <dl className="action-bar-total">
@@ -929,6 +794,7 @@ export function CheckoutReviewView({ initialRules }: CheckoutReviewViewProps) {
             type="button"
             disabled={
               isSubmitting ||
+              slipUpload.status !== "ready" ||
               hasCatalogBlocker ||
               !capCheck.ok ||
               pickupMissingAfterSync

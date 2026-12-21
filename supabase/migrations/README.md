@@ -32,6 +32,10 @@ Supabase project.
    `public.universities` with backward-compatible defaults (`enabled = true`,
    `4:5` / `contain`), and updates `kg_filter_unreferenced_media` and
    `delete_university_cascade` to include campaign image references.
+7. `20261221000200_checkout_payment_uploads.sql` — Adds private checkout
+   upload reservations, atomic reservation consumption during order creation,
+   and bounded expiry claims for abandoned-slip cleanup. Existing orders and
+   their slip references require no backfill.
 
 ## Applying Migrations Safely
 
