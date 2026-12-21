@@ -355,8 +355,10 @@ export function JerseyCustomizationView({
                       </p>
                       <p className="cart-row-meta flush-bottom">
                         {item.collectionName} —{" "}
-                        {formatEditorialTitle(item.color)}, Size{" "}
-                        <strong>{item.size}</strong>
+                        {formatEditorialTitle(item.color)}
+                      </p>
+                      <p className="cart-row-meta flush-bottom">
+                        Size: <strong>{item.size}</strong>
                       </p>
                     </div>
                   </div>
@@ -412,7 +414,8 @@ export function JerseyCustomizationView({
                       </p>
                     ) : (
                       <span className="field-hint">
-                        A–Z และ 0–9 เท่านั้น
+                        ตัวอักษรภาษาอังกฤษ (A–Z) เท่านั้น สูงสุด{" "}
+                        {MAX_PRINTED_NAME_LENGTH} ตัวอักษร
                       </span>
                     )}
                   </div>
@@ -430,13 +433,13 @@ export function JerseyCustomizationView({
                       }}
                       id={numberInputId}
                       type="text"
-                      inputMode="text"
+                      inputMode="numeric"
                       required
-                      maxLength={MAX_PRINTED_NUMBER_LENGTH}
+                      maxLength={MAX_PRINTED_NUMBER_LENGTH + 3}
                       autoComplete="off"
                       spellCheck={false}
                       className="field-input"
-                      placeholder="เช่น 07, 00, 99"
+                      placeholder="เช่น 007, 07, 99"
                       aria-invalid={showNumberError ? "true" : "false"}
                       aria-describedby={
                         showNumberError ? `${numberInputId}-err` : undefined
@@ -458,7 +461,12 @@ export function JerseyCustomizationView({
                       >
                         {check.number.message}
                       </p>
-                    ) : null}
+                    ) : (
+                      <span className="field-hint">
+                        ตัวเลข 0–9 จำนวน 1–{MAX_PRINTED_NUMBER_LENGTH} หลัก
+                        (รองรับเลขนำหน้า 0 เช่น 007)
+                      </span>
+                    )}
                   </div>
                 </div>
               </section>

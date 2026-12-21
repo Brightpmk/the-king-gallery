@@ -31,11 +31,11 @@ import {
   calculateShippingFeeThb
 } from "@/lib/domain/pricing";
 import { formatThb } from "@/lib/format";
-import { optimizePaymentSlipForUpload } from "@/lib/media/client-image-optimizer";
+import { MAX_PAYMENT_SLIP_SOURCE_BYTES } from "@/lib/media/client-image-optimizer";
 import { PaymentSlipUploadStatus } from "./PaymentSlipUploadStatus";
 import {
   ACCEPTED_IMAGE_MIME_TYPES,
-  validatePaymentSlipClientFile
+  isAcceptedImageMimeType
 } from "@/lib/media/limits";
 import { formatEditorialTitle } from "@/lib/storefront/color-swatch";
 import type {
@@ -74,14 +74,17 @@ export function CheckoutPaymentView({
   const [merchantPayment, setMerchantPayment] =
     useState<StorePaymentInfo>(initialPayment);
   const [slipError, setSlipError] = useState("");
-  const [optimizingSlip, setOptimizingSlip] = useState(false);
   const [transferError, setTransferError] = useState("");
   const [dragOver, setDragOver] = useState(false);
 
   const dateRef = useRef<HTMLInputElement | null>(null);
   const timeRef = useRef<HTMLInputElement | null>(null);
-  const slipSelectionSeqRef = useRef(0);
-  useEffect(() => () => { slipSelectionSeqRef.current += 1; }, [universitySlug]);
+
+  useEffect(() => {
+    if (universitySlug) {
+      router.prefetch(buildCheckoutStepHref("review", universitySlug));
+    }
+  }, [router, universitySlug]);
 
   const instances = useMemo(
     () => expandUniversityCartToJerseyInstances(activeCart),
@@ -152,46 +155,46 @@ export function CheckoutPaymentView({
   );
   const payableTotalThb = netMerchandiseThb + shippingFeeThb;
 
-  async function handleSelectSlip(file: File | null) {
-    const selectionSeq = ++slipSelectionSeqRef.current;
-
+  function handleSelectSlip(file: File | null) {
     if (!file) {
-      setOptimizingSlip(false);
       setSlipFile(universitySlug, null);
       setSlipError("");
       return;
     }
 
+    const normalizedType = (file.type || "").toLowerCase().trim();
+    const lowerName = file.name.toLowerCase().trim();
+    const validType =
+      isAcceptedImageMimeType(normalizedType) ||
+      lowerName.endsWith(".jpg") ||
+      lowerName.endsWith(".jpeg") ||
+      lowerName.endsWith(".png") ||
+      lowerName.endsWith(".webp");
+
+    if (!validType) {
+      setSlipError("ไฟล์ไม่รองรับ กรุณาอัปโหลดรูปภาพนามสกุล JPG, PNG หรือ WEBP");
+      return;
+    }
+
+    if (file.size <= 0) {
+      setSlipError("ไฟล์สลิปว่างเปล่า กรุณาเลือกรูปภาพใหม่");
+      return;
+    }
+
+    if (file.size > MAX_PAYMENT_SLIP_SOURCE_BYTES) {
+      setSlipError("ไฟล์มีขนาดใหญ่เกินไป กรุณาใช้รูปภาพขนาดไม่เกิน 25 MB");
+      return;
+    }
+
     setSlipError("");
-    setOptimizingSlip(true);
-
-    const started = performance.now();
-    const result = await optimizePaymentSlipForUpload(file);
-    performance.measure("checkout:slip-optimization", { start: started });
-    if (selectionSeq !== slipSelectionSeqRef.current) {
-      return;
-    }
-
-    setOptimizingSlip(false);
-
-    if (!result.ok) {
-      setSlipError(result.message);
-      return;
-    }
-
-    const check = validatePaymentSlipClientFile(result.file);
-    if (!check.ok) {
-      setSlipError(check.message);
-      return;
-    }
-
-    setSlipError("");
-    setSlipFile(universitySlug, result.file);
+    // Immediately attach slip & start background optimization + upload inside
+    // CheckoutProvider so navigation to Review is never blocked.
+    setSlipFile(universitySlug, file);
   }
 
   function handleContinue(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!activeCart || optimizingSlip) return;
+    if (!activeCart) return;
 
     const parsedTransfer = parseBangkokTransferDateTime(
       payment.transferDate,
@@ -215,13 +218,7 @@ export function CheckoutPaymentView({
       setSlipError("กรุณาอัปโหลดสลิปการชำระเงิน");
       hasError = true;
     } else {
-      const slipCheck = validatePaymentSlipClientFile(payment.slipFile);
-      if (!slipCheck.ok) {
-        setSlipError(slipCheck.message);
-        hasError = true;
-      } else {
-        setSlipError("");
-      }
+      setSlipError("");
     }
 
     if (hasError) return;
@@ -468,21 +465,11 @@ export function CheckoutPaymentView({
               setDragOver(false);
               const dropped = event.dataTransfer.files?.item(0) ?? null;
               if (dropped) {
-                void handleSelectSlip(dropped);
+                handleSelectSlip(dropped);
               }
             }}
           >
-            {optimizingSlip ? (
-              <>
-                <span className="upload-mark" aria-hidden="true">
-                  <span className="spinner" />
-                </span>
-                <span className="upload-title">กำลังเตรียมรูปสลิป…</span>
-                <span className="upload-hint">
-                  ปรับขนาดรูปภาพให้คมชัดและอัปโหลดได้รวดเร็ว
-                </span>
-              </>
-            ) : payment.slipFile ? (
+            {payment.slipFile ? (
               <>
                 <span className="upload-thumb">
                   {payment.slipPreviewUrl ? (
@@ -518,23 +505,24 @@ export function CheckoutPaymentView({
               type="file"
               accept={ACCEPTED_IMAGE_MIME_TYPES.join(",")}
               onChange={(event) => {
-                void handleSelectSlip(event.target.files?.item(0) ?? null);
+                handleSelectSlip(event.target.files?.item(0) ?? null);
                 event.target.value = "";
               }}
             />
           </label>
 
-          {payment.slipFile && !optimizingSlip ? (
+          {payment.slipFile ? (
             <>
               <PaymentSlipUploadStatus
-                status={slipUpload.status}
+                upload={slipUpload}
                 onRetry={() => retrySlipUpload(universitySlug)}
+                showIdlePrompt
               />
               <div className="upload-actions">
                 <button
                   className="btn btn-quiet is-thai"
                   type="button"
-                  onClick={() => void handleSelectSlip(null)}
+                  onClick={() => handleSelectSlip(null)}
                 >
                   ลบสลิป
                 </button>
@@ -560,13 +548,8 @@ export function CheckoutPaymentView({
           <Link href={detailsHref} className="btn btn-secondary is-thai">
             ย้อนกลับ
           </Link>
-          <button
-            className="btn btn-primary is-thai"
-            type="submit"
-            disabled={optimizingSlip}
-            aria-busy={optimizingSlip}
-          >
-            {optimizingSlip ? "กำลังเตรียมสลิป…" : "ตรวจสอบคำสั่งซื้อ"}
+          <button className="btn btn-primary is-thai" type="submit">
+            ตรวจสอบคำสั่งซื้อ
           </button>
         </div>
       </div>

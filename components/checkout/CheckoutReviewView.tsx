@@ -91,7 +91,11 @@ export function CheckoutReviewView({ initialRules }: CheckoutReviewViewProps) {
   > | null>(null);
   const [reconcileError, setReconcileError] = useState("");
   const [submitStage, setSubmitStage] = useState<SubmitStage>("idle");
+  const [submitProgress, setSubmitProgress] = useState(0);
   const submittingLockRef = useRef(false);
+  const progressRafRef = useRef<number | null>(null);
+  const progressValueRef = useRef(0);
+  const submitStartedAtRef = useRef(0);
   const [submissionError, setSubmissionError] = useState("");
   const [submissionFieldErrors, setSubmissionFieldErrors] = useState<string[]>(
     []
@@ -277,9 +281,42 @@ export function CheckoutReviewView({ initialRules }: CheckoutReviewViewProps) {
   const effectiveReviewedTotalThb = acknowledgedQuoteTotal ?? displayTotalThb;
 
   const isSubmitting = submitStage !== "idle";
+  const isSlipPending =
+    slipUpload.status === "optimizing" || slipUpload.status === "uploading";
+
+  function stopProgressAnimation() {
+    if (progressRafRef.current !== null) {
+      window.cancelAnimationFrame(progressRafRef.current);
+      progressRafRef.current = null;
+    }
+  }
+
+  function startConfirmProgressAnimation() {
+    stopProgressAnimation();
+    progressValueRef.current = 18;
+    submitStartedAtRef.current = performance.now();
+    setSubmitProgress(18);
+
+    const tick = (now: number) => {
+      const elapsedSec = Math.max(0, (now - submitStartedAtRef.current) / 1000);
+      const target = 18 + (88 - 18) * (1 - Math.exp(-elapsedSec * 0.65));
+      const current = progressValueRef.current;
+      const next = current + (target - current) * 0.14;
+      progressValueRef.current = Math.min(88, Math.max(current, next));
+      setSubmitProgress(Math.round(progressValueRef.current));
+      progressRafRef.current = window.requestAnimationFrame(tick);
+    };
+
+    progressRafRef.current = window.requestAnimationFrame(tick);
+  }
 
   useEffect(() => {
     router.prefetch("/checkout/success");
+    return () => {
+      if (progressRafRef.current !== null) {
+        window.cancelAnimationFrame(progressRafRef.current);
+      }
+    };
   }, [router]);
 
   async function handleConfirmOrder() {
@@ -304,6 +341,7 @@ export function CheckoutReviewView({ initialRules }: CheckoutReviewViewProps) {
     setSubmissionError("");
     setSubmissionFieldErrors([]);
     setSubmitStage("submitting");
+    startConfirmProgressAnimation();
     const confirmStarted = performance.now();
 
     const payload = {
@@ -331,17 +369,29 @@ export function CheckoutReviewView({ initialRules }: CheckoutReviewViewProps) {
       }))
     };
 
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), 60_000);
+
     try {
       const response = await fetch("/api/orders", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
-        signal: AbortSignal.timeout(60_000)
+        signal: controller.signal
       });
-      const body = await response.json() as OrderApiResponse;
-      performance.measure("checkout:confirm-response", { start: confirmStarted });
+      const body = (await response.json()) as OrderApiResponse;
+      try {
+        performance.measure("checkout:confirm-response", {
+          start: confirmStarted
+        });
+      } catch {
+        // Ignore Performance API limitations.
+      }
 
       if (body.ok && body.order) {
+        stopProgressAnimation();
+        progressValueRef.current = 100;
+        setSubmitProgress(100);
         setSubmitStage("complete");
         setConfirmedOrder(body.order);
         // Clear ONLY the purchased university cart & its ephemeral checkout draft;
@@ -352,6 +402,8 @@ export function CheckoutReviewView({ initialRules }: CheckoutReviewViewProps) {
         return;
       }
 
+      stopProgressAnimation();
+      setSubmitProgress(0);
       submittingLockRef.current = false;
 
       if (!body.ok && body.code === "QUOTE_CHANGED") {
@@ -370,7 +422,9 @@ export function CheckoutReviewView({ initialRules }: CheckoutReviewViewProps) {
         return;
       }
 
-      if (!body.ok && body.fieldErrors?.slip) resetSlipUpload(purchasedUniversitySlug);
+      if (!body.ok && body.fieldErrors?.slip) {
+        resetSlipUpload(purchasedUniversitySlug);
+      }
       const fieldMessages =
         !body.ok && body.fieldErrors
           ? Array.from(new Set(Object.values(body.fieldErrors).filter(Boolean)))
@@ -382,12 +436,16 @@ export function CheckoutReviewView({ initialRules }: CheckoutReviewViewProps) {
       );
       setSubmitStage("idle");
     } catch {
+      stopProgressAnimation();
+      setSubmitProgress(0);
       submittingLockRef.current = false;
       // Preserve identical submissionKey on network/timeout errors so retry is safely idempotent!
       setSubmissionError(
         "การเชื่อมต่อขัดข้องหรือหมดเวลา ตะกร้าและข้อมูลของคุณยังอยู่ครบ สามารถกดยืนยันอีกครั้งได้อย่างปลอดภัย (ระบบป้องกันการสั่งซ้ำอัตโนมัติ)"
       );
       setSubmitStage("idle");
+    } finally {
+      window.clearTimeout(timeoutId);
     }
   }
 
@@ -765,14 +823,38 @@ export function CheckoutReviewView({ initialRules }: CheckoutReviewViewProps) {
       ) : null}
 
       {submitStage === "submitting" ? (
-        <div className="submit-status" role="status">
-          ????????????????????????????????
+        <div className="submit-status" role="status" aria-live="polite">
+          <div className="submit-status-head">
+            <span className="submit-status-label">
+              กำลังตรวจสอบและบันทึกคำสั่งซื้อ…
+            </span>
+            <span className="submit-status-percent">{`${submitProgress}%`}</span>
+          </div>
+          <div
+            className="submit-progress"
+            role="progressbar"
+            aria-label="ความคืบหน้าการบันทึกคำสั่งซื้อ"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={submitProgress}
+          >
+            <span
+              className="submit-progress-fill"
+              style={{ width: `${submitProgress}%` }}
+            />
+          </div>
+          <p className="submit-status-note">
+            กรุณาเปิดหน้านี้ค้างไว้ อย่าปิดหรือรีเฟรชหน้าจอ
+          </p>
         </div>
       ) : (
-        <PaymentSlipUploadStatus
-          status={slipUpload.status}
-          onRetry={() => retrySlipUpload(universitySlug)}
-        />
+        <div style={{ marginTop: "16px" }}>
+          <PaymentSlipUploadStatus
+            upload={slipUpload}
+            onRetry={() => retrySlipUpload(universitySlug)}
+            showIdlePrompt
+          />
+        </div>
       )}
 
       <div className="checkout-footer-bar">
@@ -799,13 +881,18 @@ export function CheckoutReviewView({ initialRules }: CheckoutReviewViewProps) {
               !capCheck.ok ||
               pickupMissingAfterSync
             }
-            aria-busy={isSubmitting}
+            aria-busy={isSubmitting || isSlipPending}
             onClick={handleConfirmOrder}
           >
             {isSubmitting ? (
               <>
                 <span className="spinner" aria-hidden="true" />
-                กำลังดำเนินการ
+                กำลังบันทึกคำสั่งซื้อ
+              </>
+            ) : isSlipPending ? (
+              <>
+                <span className="spinner" aria-hidden="true" />
+                กำลังอัปโหลดสลิป…
               </>
             ) : quoteChangeAlert ? (
               "ยืนยันคำสั่งซื้อตามยอดล่าสุด"

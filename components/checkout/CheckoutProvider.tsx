@@ -171,9 +171,19 @@ export function CheckoutProvider({ children }: { children: ReactNode }) {
   const [sessions, setSessions] = useState<
     Record<string, UniversityCheckoutSession>
   >({});
+  const sessionsRef = useRef(sessions);
   const [confirmedOrder, setConfirmedOrder] =
     useState<StoreConfirmedOrder | null>(null);
   const { uploads, startUpload, resetUpload, idleUpload } = usePaymentSlipUpload();
+  const uploadsRef = useRef(uploads);
+
+  useEffect(() => {
+    sessionsRef.current = sessions;
+  }, [sessions]);
+
+  useEffect(() => {
+    uploadsRef.current = uploads;
+  }, [uploads]);
 
   const previewUrlsRef = useRef<Map<string, string>>(new Map());
 
@@ -243,7 +253,9 @@ export function CheckoutProvider({ children }: { children: ReactNode }) {
   const setSlipFile = useCallback(
     (universitySlug: string, file: File | null) => {
       const key = normalizeSlugKey(universitySlug);
-      const submissionKey = sessions[key]?.submissionKey ?? generateSubmissionKey();
+      const existingSession = sessionsRef.current[key];
+      const submissionKey =
+        existingSession?.submissionKey || generateSubmissionKey();
       const prevUrl = previewUrlsRef.current.get(key);
       if (prevUrl) {
         URL.revokeObjectURL(prevUrl);
@@ -270,10 +282,33 @@ export function CheckoutProvider({ children }: { children: ReactNode }) {
           }
         };
       });
-      if (file) void startUpload(key, submissionKey, file);
-      else resetUpload(key);
+
+      if (file) {
+        void startUpload(key, submissionKey, file, {
+          onFileOptimized: (optimizedFile) => {
+            setSessions((prev) => {
+              const current = prev[key];
+              if (!current || current.payment.slipFile !== file) {
+                return prev;
+              }
+              return {
+                ...prev,
+                [key]: {
+                  ...current,
+                  payment: {
+                    ...current.payment,
+                    slipFile: optimizedFile
+                  }
+                }
+              };
+            });
+          }
+        });
+      } else {
+        resetUpload(key);
+      }
     },
-    [resetUpload, sessions, startUpload]
+    [resetUpload, startUpload]
   );
 
   const getSlipUpload = useCallback(
@@ -281,19 +316,26 @@ export function CheckoutProvider({ children }: { children: ReactNode }) {
     [idleUpload, uploads]
   );
 
-  const retrySlipUpload = useCallback((slug: string) => {
-    const key = normalizeSlugKey(slug);
-    const session = sessions[key];
-    const upload = uploads[key];
-    if (session?.payment.slipFile && upload?.status !== "uploading") {
-      void startUpload(
-        key,
-        session.submissionKey,
-        session.payment.slipFile,
-        upload?.status === "failed" ? upload.retryUploadId : undefined
-      );
-    }
-  }, [sessions, startUpload, uploads]);
+  const retrySlipUpload = useCallback(
+    (slug: string) => {
+      const key = normalizeSlugKey(slug);
+      const session = sessionsRef.current[key];
+      const upload = uploadsRef.current[key];
+      if (
+        session?.payment.slipFile &&
+        upload?.status !== "optimizing" &&
+        upload?.status !== "uploading"
+      ) {
+        const submissionKey = session.submissionKey || generateSubmissionKey();
+        void startUpload(key, submissionKey, session.payment.slipFile, {
+          retryUploadId:
+            upload?.status === "failed" ? upload.retryUploadId : undefined,
+          forceRetry: true
+        });
+      }
+    },
+    [startUpload]
+  );
 
   const resetSlipUpload = useCallback((slug: string) => {
     resetUpload(normalizeSlugKey(slug));

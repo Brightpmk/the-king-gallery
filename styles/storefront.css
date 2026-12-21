@@ -5003,6 +5003,29 @@ body:has(.site-header),
   justify-content: flex-end;
 }
 
+.upload-status {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  color: var(--kg-ink-2);
+}
+
+.upload-status.is-ok {
+  color: var(--kg-ok);
+}
+
+.upload-status.is-error {
+  padding: 10px 12px;
+  background: var(--kg-bad-bg);
+  border: 1px solid var(--kg-bad-line);
+  color: var(--kg-bad);
+  justify-content: space-between;
+}
+
 /* ── Review Step ────────────────────────────────────────────────────────── */
 
 .checkout-narrow-flow {

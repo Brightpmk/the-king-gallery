@@ -1,21 +1,22 @@
 import { isJerseySize, type JerseySize } from "@/lib/domain/sizes";
 
 /**
- * Jersey customization and safety ceilings per PROJECT_SPEC.md Section 4.
+ * Jersey customization and safety ceilings.
  *
- * - Printed name: required, English letters and digits, single ASCII spaces
- *   between words allowed, trimmed, max 15 characters, preserves casing.
- * - Printed number: required, unrestricted literal text preserving leading
- *   zeros and punctuation, rejects control characters, technical ceiling 128.
+ * - Printed name: required, English letters (A–Z, a–z) and single ASCII spaces
+ *   between words only, trimmed, max 15 characters, preserves casing.
+ *   Rejects numbers, special characters, and non-English characters.
+ * - Printed number: required, 1–3 ASCII digits (0–9) only, stored as literal
+ *   string preserving leading zeros (e.g. "007", "07", "00").
  * - Server resource ceiling: technical upper bound on jerseys per single
  *   request, distinct from optional admin business cap (`maxOrderQuantity`).
  */
 export const MAX_PRINTED_NAME_LENGTH = 15;
-export const MAX_PRINTED_NUMBER_LENGTH = 128;
+export const MAX_PRINTED_NUMBER_LENGTH = 3;
 export const SERVER_MAX_JERSEYS_PER_ORDER_CEILING = 200;
 
-const PRINTED_NAME_PATTERN = /^[A-Za-z0-9]+( [A-Za-z0-9]+)*$/;
-const ASCII_CONTROL_CHAR_PATTERN = /[\u0000-\u001F\u007F]/;
+const PRINTED_NAME_PATTERN = /^[A-Za-z]+( [A-Za-z]+)*$/;
+const PRINTED_NUMBER_DIGITS_ONLY_PATTERN = /^[0-9]+$/;
 
 export type FieldValidationResult<T> =
   | { ok: true; value: T }
@@ -58,7 +59,7 @@ export function validatePrintedName(raw: string): FieldValidationResult<string> 
     return {
       ok: false,
       message:
-        "ชื่อสกรีนต้องเป็นตัวอักษรภาษาอังกฤษหรือตัวเลขเท่านั้น (เว้นวรรคระหว่างคำได้ 1 ช่อง)"
+        "ชื่อสกรีนต้องเป็นตัวอักษรภาษาอังกฤษ (A–Z) เท่านั้น เว้นวรรคระหว่างคำได้ 1 ช่อง ห้ามใส่ตัวเลขหรืออักขระพิเศษ"
     };
   }
 
@@ -66,8 +67,8 @@ export function validatePrintedName(raw: string): FieldValidationResult<string> 
 }
 
 /**
- * Validates printed number as unrestricted literal text (preserving leading
- * zeroes and punctuation). Never converts to Number or restricts to digits.
+ * Validates printed number as 1–3 ASCII digits (0–9) stored as literal text,
+ * strictly preserving leading zeros (e.g. "007", "07", "00").
  */
 export function validatePrintedNumber(raw: string): FieldValidationResult<string> {
   const trimmed = raw.trim();
@@ -79,17 +80,18 @@ export function validatePrintedNumber(raw: string): FieldValidationResult<string
     };
   }
 
-  if (trimmed.length > MAX_PRINTED_NUMBER_LENGTH) {
+  if (!PRINTED_NUMBER_DIGITS_ONLY_PATTERN.test(trimmed)) {
     return {
       ok: false,
-      message: `ข้อความหมายเลขสกรีนต้องไม่เกิน ${MAX_PRINTED_NUMBER_LENGTH} ตัวอักษร`
+      message:
+        "หมายเลขสกรีนต้องเป็นตัวเลข 0–9 เท่านั้น ห้ามใส่ตัวอักษรหรืออักขระพิเศษ"
     };
   }
 
-  if (ASCII_CONTROL_CHAR_PATTERN.test(trimmed)) {
+  if (trimmed.length > MAX_PRINTED_NUMBER_LENGTH) {
     return {
       ok: false,
-      message: "หมายเลขสกรีนมีอักขระควบคุมที่ไม่อนุญาต"
+      message: `หมายเลขสกรีนต้องเป็นตัวเลข 1–${MAX_PRINTED_NUMBER_LENGTH} หลักเท่านั้น`
     };
   }
 

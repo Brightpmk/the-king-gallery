@@ -36,6 +36,11 @@ Supabase project.
    upload reservations, atomic reservation consumption during order creation,
    and bounded expiry claims for abandoned-slip cleanup. Existing orders and
    their slip references require no backfill.
+8. `20261221000300_strict_jersey_personalization_constraints.sql` — Tightens
+   `public.order_items` check constraints for screen names (English letters
+   `A–Z`/`a–z` with single internal spaces, max 15 chars) and screen numbers
+   (1–3 ASCII digits `0–9` preserving leading zeros) using `NOT VALID` so all
+   historical orders remain untouched.
 
 ## Applying Migrations Safely
 
